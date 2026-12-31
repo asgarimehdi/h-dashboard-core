@@ -16,7 +16,6 @@ definition of **behavioural** coverage and added a per-PR ratchet.
 A test is **behavioural for a component** when both are true:
 
 1. **Attribution** — the test names the component:
-   - `Livewire::test('tickets.inbox')` or `->test('tickets/inbox')` (both
      separators are accepted; the `⚡` SFC marker is stripped), **or**
    - the test consumes a dataset (`->with('readOnlyPages')`) whose rows name
      the component, **or**
@@ -44,7 +43,6 @@ they do not prove the action did anything.
 ## Partial views
 
 A Blade file with no `new class extends Component` is a **partial view**
-(`hardware.table`, `tickets._comment-node`, `partials.unit-tree-picker`, …).
 Partials run inside a parent component's tests and are never named by
 `Livewire::test()`, so they are:
 
@@ -86,7 +84,6 @@ php scripts/livewire-coverage.php --json=/tmp/livewire-coverage.json
   },
   "components": [
     {
-      "name": "tickets.inbox", "file": "resources/views/livewire/tickets/⚡inbox.blade.php",
       "kind": "component-class", "parents": [],
       "public_methods": 23, "executable_lines": 0,
       "references": 0, "behavioral_tests": 0, "smoke_only": false
@@ -117,7 +114,6 @@ php scripts/livewire-test-guard.php --base=origin/beta
 
 # Local check of specific files.
 php scripts/livewire-test-guard.php \
-  --files=resources/views/livewire/tickets/⚡inbox.blade.php
 ```
 
 Exit codes: `0` every changed component has one (or none changed), `1` at
@@ -152,19 +148,11 @@ write/auth risk list, which is why #2048 does not add decorative tests to them.
 | `auth.login` | 2 | 23 | 15 |
 | `backup.index` | 5 | 14 | 1 |
 | `dashboard` | 7 | 26 | 0 |
-| `disease.create` | 10 | 37 | 20 |
-| `disease.index` | 13 | 38 | 8 |
-| `disease.manage` | 21 | 40 | 19 |
-| `disease.patients` | 16 | 26 | 10 |
-| `hardware.import-hardware.import-hardware` | 1 | 38 | 17 |
-| `hardware.index` | 20 | 250 | 58 |
 | `hr.dashboard` | 2 | 13 | 1 |
 | `hr.org-chart` | 4 | 26 | 2 |
 | `it.multi-gauge` | 1 | 11 | 0 |
 | `it.network-traffic-chart` | 1 | 7 | 0 |
 | `it.networks` | 2 | 15 | 3 |
-| `it.wireless` | 3 | 18 | 3 |
-| `it.zabbix-devices` | 15 | 27 | 3 |
 | `kargozini.estekhdam` | 10 | 9 | 6 |
 | `kargozini.import-persons.import-persons` | 1 | 33 | 14 |
 | `kargozini.person` | 10 | 64 | 22 |
@@ -172,7 +160,6 @@ write/auth risk list, which is why #2048 does not add decorative tests to them.
 | `kargozini.semat` | 10 | 13 | 6 |
 | `kargozini.tahsil` | 10 | 9 | 6 |
 | `maintenance.index` | 13 | 30 | 13 |
-| `map.map-dashboard` | 8 | 24 | 3 |
 | `maps.county` | 4 | 12 | 1 |
 | `maps.map` | 1 | 6 | 0 |
 | `maps.point` | 3 | 18 | 1 |
@@ -191,10 +178,6 @@ write/auth risk list, which is why #2048 does not add decorative tests to them.
 | `search.index` | 4 | 17 | 0 |
 | `select-context` | 3 | 4 | 0 |
 | `settings.index` | 9 | 21 | 2 |
-| `tickets.create` | 8 | 45 | 29 |
-| `tickets.inbox` | 23 | 151 | 88 |
-| `tickets.monitoring` | 9 | 39 | 2 |
-| `tickets.ticket-comments` | 13 | 42 | 25 |
 | `todo.todo` | 13 | 83 | 53 |
 | `tools.tools` | 4 | 25 | 15 |
 | `unit.tree` | 10 | 41 | 2 |
@@ -211,22 +194,13 @@ assert on the database, never on component status alone — see
 halves of the definition:
 
 ```php
-public function test_cancel_disease_edit_leaves_the_row_untouched(): void
 {
-    ['user' => $user] = $this->createUserWithUnit(['manage_diseases']);
     $this->actingAs($user);
 
-    $disease = Disease::factory()->create(['name_fa' => 'آنفلوانزا']);
 
-    Livewire::test('disease.manage')
-        ->call('editDisease', $disease->id)
         ->set('nameFa', 'نام ذخیره‌نشده')
-        ->call('cancelDiseaseEdit')
-        ->assertSet('editingDiseaseId', null);
 
     // The effect: the unsaved edit never reached the row.
-    $this->assertDatabaseHas('diseases', [
-        'id' => $disease->id,
         'name_fa' => 'آنفلوانزا',
     ]);
 }

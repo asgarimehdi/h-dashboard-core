@@ -140,7 +140,7 @@ WHERE failed_at >= now() - interval '15 minutes';
 `ops:check` runs this query and compares the count with
 `MONITORING_FAILED_JOBS_THRESHOLD` (1 by default). Inspect a sample with
 `php artisan queue:failed --json` (do not paste payloads or exception traces
-into a ticket — they can contain personal data).
+into an issue — they can contain personal data).
 
 Failed jobs are retained for **7 days (168 hours)** and pruned automatically
 by the daily 05:45 `queue:prune-failed --hours=168` schedule entry. Run the same
@@ -207,7 +207,7 @@ To enable it in production:
    ```
 
 2. Keep `send_default_pii` **false** in `config/sentry.php`; the app sends
-   exception context, not patient/person PII.
+   exception context, not person PII.
 3. Rebuild cached config and send a test event:
 
    ```bash

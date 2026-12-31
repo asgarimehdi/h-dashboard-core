@@ -127,7 +127,6 @@ confirm its off-host copy exists before starting.
    - row counts look right (see the verification queries below);
    - roles and permissions are present and the admin account can reach the
      management pages;
-   - an attachment in a ticket downloads successfully;
    - `php artisan up`, restart queue workers, then log in again with a fresh
      browser session.
 

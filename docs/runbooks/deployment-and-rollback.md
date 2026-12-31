@@ -270,7 +270,7 @@ curl -fsS <base-url>/ready && echo READY
 | 2 | readiness | `curl -fsS <base-url>/ready` | 200 و `status=ok`؛ 503 یعنی DB/Redis/queue ناسالم است (از #2279) |
 | 3 | صفحهٔ ورود | `curl -sI <base-url>/login` | 200 |
 | 4 | ورود واقعی | ورود با یک حساب غیرادمین و یک ادمین | داشبورد بدون 500 |
-| 5 | صفحات کلیدی | `/dashboard`، `/hr-dashboard`، `/tickets/inbox`، `/units`، `/map` | 200 و بدون خطای کنسول مرورگر |
+| 5 | صفحات کلیدی | `/dashboard`، `/hr-dashboard`، `/units`، `/map` | 200 و بدون خطای کنسول مرورگر |
 | 6 | هدر CSP | `curl -sI <base-url>/login \| grep -i '^content-security-policy'` | مطابق حالت مورد انتظار deployment (enforcing یا report-only؛ `install-guid.md` §13) — بدون تغییر ناخواسته |
 | 7 | وضعیت migration | `php artisan migrate:status` | هیچ `Pending` |
 | 8 | workerها | `systemctl status h-dashboard-queue h-dashboard-queue-maintenance h-dashboard-queue-reports --no-pager` | همه `active (running)`، بدون restart loop |
@@ -296,7 +296,6 @@ curl -fsS <base-url>/ready && echo READY
 | خطای CSP در کنسول یا منبع first-party مسدود می‌شود | توقف؛ rollback به مقدار قبلی CSP با `config:clear && optimize` و ثبت دلیل (طبق `install-guid.md` §13) |
 | فضای دیسک کمتر از 10٪ یا رشد غیرعادی `laravel-*.log` / حجم آرشیوها | توقف؛ پاک‌سازی مجاز و بررسی ریشهٔ رشد پیش از ادامه |
 | dump/restore ناموفق، فایل ناقص یا عدم تطابق checksum | توقف کامل؛ تا سالم‌شدن نسخهٔ پشتیبان هیچ کار دیگری روی DB انجام نشود |
-| تفاوت شمارش جداول کلیدی (مثلاً `tickets`، `persons`، `users`) با قبل از release | توقف؛ rollback داده از snapshot (بخش 7) |
 | هر نشانهٔ نشت اطلاعات (PII در لاگ/پاسخ، هدر امنیتی ناخواسته، خطای دسترسی) | توقف فوری؛ rollback، اطلاع به مسئول امنیت و ثبت رخداد |
 
 همچنین این کارها در production ممنوع است: `migrate:fresh`، `migrate:refresh`، `db:wipe`، `migrate:reset`، `git reset --hard` بدون بررسی، حذف دستی آرشیوها یا dumpها، و تغییر `.env` بدون `config:clear`.

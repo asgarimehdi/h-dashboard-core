@@ -57,7 +57,7 @@ The **Classification** column keeps the finer-grained document type/label for co
 | `design/conceptual-core-v0.3.md` | `docs/contracts/design/conceptual-core-v0.3.md` | نیازمند تطبیق با کد | معتبر مفهومی | بدون ادعای پیاده‌سازی؛ تطبیق با مفاهیم پیاده‌سازی فعلی پیش از استناد الزامی است. |
 | `domain/domain-model-and-glossary-v0.4.md` | `docs/contracts/domain/domain-model-and-glossary-v0.4.md` | نیازمند تطبیق با کد | معتبر مفهومی | با واژه‌نامه AGENTS.md تطبیق داده شود. |
 | `integrations/zabbix-monitoring-integration-v3.3.md` | `docs/contracts/integrations/zabbix-monitoring-integration-v3.3.md` | نیازمند تطبیق با کد | یکپارچه‌سازی | با `docs/agents/zabbix.md` تطبیق داده شود. |
-| `modules/assets-and-equipment-module-v2.5.md` | `docs/contracts/modules/assets-and-equipment-module-v2.5.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق با پیاده‌سازی فعلی. |
+| `modules/assets-and-equipment-module-v2.5.md` | — (حذف‌شده از core) | منسوخ/جایگزین‌شده | قرارداد هدف | ماژول سخت‌افزار/دارایی در h-dashboard-core نیست؛ سند از مخزن حذف شد. |
 | `modules/bulk-data-import-module-v3.2.md` | `docs/contracts/modules/bulk-data-import-module-v3.2.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق با import فعلی. |
 | `modules/calendar-planning-and-events-module-v2.7.md` | `docs/contracts/modules/calendar-planning-and-events-module-v2.7.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/dashboard-and-operational-reporting-module-v2.8.md` | `docs/contracts/modules/dashboard-and-operational-reporting-module-v2.8.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |

@@ -16,7 +16,6 @@ Uses **Spatie Permission** package:
   | Spelling | Why it fails open |
   |---|---|
   | `->when($accessibleIds, fn ($q) => …)` | `Conditionable::when()` runs the callback only for a **truthy** value, so `[]` drops the predicate — the #819 leak in five `/reports/*` components |
-  | `if (! empty($accessibleIds)) { $q->whereIn(…); }` | the predicate is simply never added — #839, all **8** sites in `PersonImport` / `HardwareImport` (as of #839) |
   | `if (! empty($accessibleIds) && ! in_array($id, $accessibleIds)) { reject }` | the **first conjunct is false**, so `&&` short-circuits and the row is **ACCEPTED** — the same bug with extra steps, and the most dangerous spelling because it *looks* like a scope check |
 
   `AccessibleUnitIds()` is legitimately `[]` for an account with no `user_units` row and no `person.u_id`, and such a user is deliberately allowed through `ValidateUnitContext`. **`[]` means "in scope of nothing", never "unrestricted".** Use a plain `->whereIn($column, $accessibleIds)` (or `->accessible($column)`) instead — an empty array compiles to `0 = 1`. The two-`when` form in `UnitsExportController` / `PersonsExportController` (`when($accessibleIds === [], whereRaw('1 = 0'))`) is also correct — but the unconditional one is one condition instead of two that must both stay right.
@@ -26,23 +25,17 @@ Uses **Spatie Permission** package:
   ```
   The blind sweep above cannot see the third leak shape: a scoping
   precondition that is simply **absent** — no `when`, no empty guard, no
-  predicate at all, just an unscoped query. The ticket unit pickers
   looked like this shape, but #980 was closed as wrongly framed: per
-  the settled #818 decision the ticket destination is eligibility
-  (`can_receive_tickets` + `is_active`, `TicketTargetUnit`), not
-  accessibility — ticketing is cross-unit, so no `whereIn(... unitIds())`
   was ever added there (PR #988 closed unmerged). The `whereIn`
   occurrences in those two files scope other things (the todo picker,
   #847; inbox bulk actions), not the unit pickers.
   Grep for suspicious models too, not only for fail-open spellings:
   ```bash
-  grep -rnE 'Unit::query\(\)|Person::query\(\)|Ticket::query\(\)' resources/views/ app/
   ```
   and read each hit: a unit/person picker that goes to the DB with no
   `whereIn(... unitIds())` at all is the same leak this section is about,
   just silent — no fail-open spelling to catch. Read **every** hit; the
   two sweeps together catch the `when`/`empty` shapes **and** absence.
-  Exception: the ticket unit picker is deliberately eligibility-filtered,
   not accessibility-scoped (#818/#980) — do not "fix" it with a `whereIn`.
 
 ### Guard (issue #1306)
@@ -155,15 +148,12 @@ exactly `manage_roles`. Pinned by the `#1607` blocks in `tests/Feature/UsersMana
   - The scope check lives in the **mutators** (`createUser`, `updateUser`, `delete`, `restore`) *and* in `edit()`. An `edit()`-only check is bypassable: `editing_user_id` is public, client-settable Livewire state with no `#[Locked]`. `updateUser()` checks the loaded target, the target's **current** units (because `units()->sync()` is a full replace, not an append) and every submitted `unit_id` — same rule as `kargozini.person` validating both the stored and the submitted `u_id`. Violations are `abort(403)`, not a toast.
   - **Closed decision (#849):** `manage_users` may change a user's units *inside its own scope* — the real gap was *which* units, not *whether*, and scoping answers it. No new permission was added (a permission missing from a deployment's DB silently 403s every non-admin). **`createUser()` now requires `role_ids` (`required|array|min:1`, identical to `updateUser()`'s rule)** — role-less account creation is gone; do not relax it back to `nullable|array`.
   - Pinned by the `#849` block in `tests/Feature/UsersManagementTest.php`. That block grants the attacker `manage_roles` **on purpose**: otherwise the permission gate, not the unit scope, would be what answers with a 403 and the assertion would prove nothing.
-- Permission `manage_hardware` required for hardware CRUD
 - Roles: admin, unit_manager, expert, user
 
 **AccessService** provides `accessibleUnitIds()` → unit IDs the current user can access (unit + descendants via recursive CTE). Results are cached and version-invalidated. It also provides `allUnitIds()` → every unit id, with **no actor and no session**, deliberately uncached (#836) — use it in scheduler/worker paths, where `accessibleUnitIds()` is always `[]`.
 
 ### Region scope on unit write (issue #2111)
 
-`units.region_id` is an **authorization boundary**, not just an FK: the disease aggregates
-(`DiseaseAggregationService`, `DiseaseMapService`) and the exported county column group by it, so a
 unit written into a region the caller cannot see pollutes org-wide numbers. `region_id`/`province_id`
 are client-settable Livewire props, and the stored value comes from
 `units.index::determineRegionId()` — an `exists:regions,id` rule is not a scope check.
@@ -194,7 +184,6 @@ Pinned by the `#2111` blocks in `tests/Feature/UnitsIndexLivewireTest.php` (fore
 added per-test — the shared `provinces()` list is pinned elsewhere) and `tests/Feature/UnitApiTest.php`.
 
 
-**Key permissions:** `manage_users`, `organization`, `kargozini`, `map`, `manage_zabbix`, `calendar`, `view_all_tickets`, `create_ticket`, `view_assigned_tickets`, `manage_roles`, `op-cache`, `manage_hardware`, `bw`, `view_hr_dashboard`, `manage_personnel`, `manage_unit_tickets`, `manage_org_chart`, `manage_diseases`.
 
 ### Sidebar ↔ route permission contract
 
@@ -204,10 +193,6 @@ invited to click; a hidden link for a permission the route accepts is a lost fea
 `tests/Feature/SidebarPermissionsTest.php`, which renders the sidebar per permission and asserts each
 link's visibility in both directions, plus a real `GET` per link.
 
-- Groups: **ابزارهای مدیریتی** (`map`|`bw` → `/it/networks` + `/it/wireless`؛ `manage_zabbix` →
-  `/it/zabbix-devices`؛ `op-cache` → `/op` فقط در محیط local؛ `manage_users` → `/tools`), **سخت افزار** (`manage_hardware` →
-  `/hardware` + `/maintenance`), **گزارش ها** (`manage_personnel`, plus `manage_users` for `/activity-log`).
-- `/it/networks` and `/it/wireless` live in their **own** `role_or_permission:map|bw` group — **not**
   nested inside the `map` group. Nesting re-adds `map` as an extra requirement and 403s a `bw`-only user
   (there is a regression test for exactly this). Nested `middleware(['a', 'b'])` means **AND**, not OR.
 - `role_or_permission` syntax is `a|b` = ANY. It is **not** the `ability:a,b` / `abilities:a,b` comma form
@@ -243,10 +228,8 @@ link's visibility in both directions, plus a real `GET` per link.
   also governs the list surfaces (#917): `Api\TodoController::index()` (written out in the
   controller; the shared form is the `Todo::accessibleTo()` scope that `isTodoAccessible()`
   delegates to), the profile counters and `getUserTodosProperty()`, the global search todos
-  branch, and the `tickets.create` picker — the owner constraint sits inside the grouped
   predicate, so UI and API agree row-for-row and cannot drift again.
 - `resources/views/components/help/content/permissions.blade.php` used to list permissions that never
-  existed (`view_hardware`, `view_tickets`, `create_tickets`, `assign_tickets`, `manage_units`,
   `view_units`, `manage_permissions`, `view_reports`, …). Do not re-add them; keep that page in sync with
   `PermissionSeeder`.
 
@@ -255,9 +238,6 @@ link's visibility in both directions, plus a real `GET` per link.
 | Gotcha | Details |
 |---|---|
 | `map-no-boundary`'s early return is load-bearing | Its predicate is now an unconditional `whereIn('id', $accessibleIds)` at :36; the :28 guard is still load-bearing because it keeps an empty result out of `Cache::remember('report:no_boundary:'.md5(''))` — ONE shared cache slot for every empty-scope user |
-| Nested route middleware is **AND**, not OR | `Route::middleware(['a','b'])->group(...)` — and nesting a route inside another permission group — requires **both**. To accept either, use ONE `role_or_permission:a|b` in a group of its own. This bit `/it/networks` + `/it/wireless`: putting them inside the `role_or_permission:map` group re-added `map` and 403'd a `bw`-only user. `php artisan route:list --path=X -v` prints every resolved middleware — read it instead of guessing |
 | Vendor routes registered by a package must be stripped on `booted`, and **from inside a booted hook** | The maryUI `POST /mary/upload` route (#951) is registered by `MaryServiceProvider::boot()` via `loadRoutesFrom()` — no app-side toggle removes it, and it wrote an unvalidated file to a request-chosen disk and folder behind nothing but `auth`. `App\Support\VendorRouteGuard::strip()` removes it from `AppServiceProvider::boot()`. Two non-obvious parts: (1) `route:cache` swaps the router's collection for a `CompiledRouteCollection` whose `match()` reads a flat pre-built index and whose Route objects are rebuilt from `$attributes` on every call — so **mutating a Route does nothing**; the guard rebuilds and recompiles the collection instead (~4 ms, once per process, only while a pre-fix cache is on disk). (2) Routes are populated by booted callbacks (`AppRouteServiceProvider`, and the `require` of the cached file), so the hook is registered from inside another booted callback — a hook added straight from `boot()` runs **before** the vendor route exists and silently strips nothing. Keep `mary.toogle-sidebar` and `mary.spotlight`: `<x-main>` calls the first on every page render |
 | Spatie `canAny` is FALSE for an unknown permission name | `hasAnyPermission(['nosuchperm'])` returns `false` — it does **not** throw `PermissionDoesNotExist`. So a route gated on a permission that is missing from a deployment's DB 403s **every non-admin** (only role bypasses), silently. Before adding a NEW permission to a gate, either seed it everywhere or reuse an existing one — and remember `PermissionSeeder` alone only re-grants the permissions it explicitly lists |
 | `@can`/`@canany` nesting prunes child items | A menu item can be hidden by an ancestor gate, not just its own: `/hr/org-chart` is gated `manage_org_chart|view_hr_dashboard` **and** sits inside the «مدیریت سازمان» group's `@canany`, and «تقویم» sits inside «مدیریت تیکتها». When you add an item or change a gate, add its permission to the parent `@canany` too or the item is unreachable |
-| Hardware audit scope is resolved by ONE service (#816) | `App\Services\HardwareAuditScope` (live `n_code` → audit `n_code` snapshot → `persons.u_id`) is shared by `HardwareAuditController` and `HardwareIndexHelpers`. **Deny by default** — a null unit id means out of scope, so a trash row with no `n_code` in its snapshot is *hidden*, never listed (this deliberately changed the old `test_not_restorable_warning…` behaviour). Scope checks run **inside** `rollbackHistoryField()`/`restoreRecord()` before the shape/existence guards, never through `historyHardwareId` (the caller primes it with an authorized `loadHistory()`), and `restoreRecord()` reuses the **original** primary key, and there are **two** implementations of it — `HardwareAuditController::restoreRecord()` (API) and `HardwareIndexHelpers::restoreRecord()` (Livewire) — which must both build the row with `(new Hardware)->forceFill($restoreData)->save()` and then advance the sequence. `Hardware::create()` is **wrong** here: `id` is not in `$fillable`, so it drops the key silently, the row lands under a fresh auto-increment id, the `exists` guard can never see it and the audit trail orphans (#888). The `setval`/`advanceHardwareSequence()` step is **not** redundant once the id is reused — `MAX(id)` already includes the restored row, and advancing the sequence is what stops the next auto-increment colliding with it. |
-| `#[Locked]` on `historyHardwareId` (#816) | First use of the attribute in this repo (it lives on the property in `app/Traits/HardwareIndexHelpers.php`, and trait attributes do reach the class). It is **defence in depth only**: the property is written server-side by `loadHistory()`/`fetchHistory()`, and `Locked` throws `CannotUpdateLockedPropertyException` (a 500, not a 422) if a legitimate flow ever lets the client set it. Do not cite it as the scope mitigation |

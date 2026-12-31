@@ -591,3 +591,11 @@ Ticketing, diseases/disease management, existing GIS dashboard (disease map/heat
 - `typescript`
 - `vite`
 - `vitest`
+
+## Stage 5 — documentation + dependency/config cleanup
+
+- Docs updated to core reality (README EN/FA, AGENTS.md, install-guid.md, docs/README.md index, `docs/agents/*`, `references/*`); obsolete removed-module docs/sections deleted, including the assets/equipment contract. Contracts analysis/roadmap docs and ADR 0001 are historical and carry a core banner — their references to removed modules do not describe current core.
+- Dependencies: no composer/npm package was provably used only by removed modules (all remaining packages have preserved-module or tooling usage; `temporal-polyfill` is a FullCalendar peer). Manifests unchanged, so no lockfile regeneration is needed.
+- Config/env/workflows: no removed-module keys remained in `config/`, `.env*.example*`, `bootstrap/` or workflows (already cleaned in stages 1–4); only dead comment references in `test.yml` were trimmed. CI gates unchanged.
+- `ExcelCell::escapeForCsv()` has no production caller but is covered by `ExcelFormulaEscapeTest`; kept and noted here rather than deleted with its tests.
+- `docs/api/openapi.json` was NOT hand-edited; it still describes removed endpoints until regenerated with PHP (`composer openapi`) on a runner/CI.

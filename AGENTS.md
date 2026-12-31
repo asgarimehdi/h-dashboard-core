@@ -1,16 +1,16 @@
-# Health Dashboard (داشبورد سلامت) — Agent Rules
+# h-dashboard-core — Agent Rules
 
 > **How this file works:** one fact lives in exactly one file. This file keeps what *every*
 > session needs — the project, vocabulary, **hard rules** (one line each, linked to detail),
 > commands, and the map below. Everything else lives in `references/` and `docs/agents/`; add
 > links, never copies. Split from a 96 KB file (2026-10-16) — keep under **200 lines / 22 KB**. Future growth must move detail to a linked doc, never raise this cap again.
 >
-> **Canonical repo: https://github.com/asgarimehdi/h-dashboard** (`beta`). Every other copy is
+> **Canonical repo: https://github.com/asgarimehdi/h-dashboard-core** (`feat/core-cleanup` until merged). Every other copy is
 > a fork — never hardcode a fork URL or branch; read `git remote -v` / `git branch --show-current`.
 
 ## Project Overview
 
-Health Dashboard is a Laravel 13.x app for hospital/healthcare hardware inventory, organizational units, tickets, and todos. Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
+h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, todos/calendar, periodic maintenance, generic notifications, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, and hardware inventory. Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
 
 ### Tech Stack
 
@@ -52,23 +52,18 @@ Each line is the whole rule; the link holds the detail and the evidence.
 - **A page on a read-union gate that also writes must authorize inside the component** (`$this->authorize('…')`), not only at the route — and must re-validate the *submitted* unit id, not just the stored one. → [access-control](docs/agents/access-control.md)
 - **A delegated role/user manager can never hand out a privilege it lacks** — and the `admin` role is admin-only (it carries `role:admin` routes, not a permission). → [access-control](docs/agents/access-control.md)
 - **`/api/*` needs `auth:sanctum` *and* a token ability** (`ability:a,b` = ANY, `abilities:a,b` = ALL); reads and writes are independent groups (#895); tokens are scoped and revoked on password change and when a role/permission edit changes the holder's ability set (#1823). Five intentional exemptions: `POST /login` (public — it mints the token), plus the self-scoped `GET /user`, `GET /me`, `POST /logout` and `POST /token/refresh` that act on the caller, not a resource — `/me` by #2137 (token abilities + masked `n_code` + units, no raw roles/permissions), logout by #1071, refresh by #2138, following the pre-existing `/user` precedent. → [api-auth](docs/agents/api-auth.md)
-- **Disease map aggregates are PII-free and small-cell suppressed** — the three `GET /api/gis/disease*` endpoints ride the `gis` gate (`gis:read` + `map|bw`) and return counts/rates/organizational names only, never patient identifiers, names or dynamic field values; no `manage_diseases` requirement. Counts 1–4 (K=5, one `DiseaseAggregationService::MIN_CELL` constant) are `cases: null, suppressed: true` (region `rate`/`class` null and excluded from `QuantileBuckets::breaks`; stats `rate: null`, population kept; `meta.unmapped_cases` null + `meta.unmapped_suppressed: true`), while 0 and ≥5 stay exact; disease windows snap to full Jalali months (#2430). → [api-auth](docs/agents/api-auth.md)
 - **Sanctum refresh tokens carry lineage** — `personal_access_tokens.family_id` is one UUID per login; rotation soft-revokes (`rotated_at`/`revoked_at`) instead of deleting, a replayed rotated token revokes only that family with a generic 401, and revoked rows never count toward `SANCTUM_MAX_TOKENS_PER_USER`. Never log a token, its hash or the Authorization header. → [api-auth](docs/agents/api-auth.md)
-- **Controllers, queued jobs and console commands depend on `ZabbixClient`, never `ZabbixService`.** Controllers map a failed `ZabbixResult` to **503**; `SyncZabbixJob` records a failure row; `zabbix:sync` exits 1. → [zabbix](docs/agents/zabbix.md)
 - **The Leaflet instance is owned by `Alpine.store('map')`** — never `window.map`, never a "wait until a map exists" loop, never a Leaflet instance in Alpine reactive state. `maps/map.blade.php` is the only place allowed to call `L.map()`. → [maps](docs/agents/maps.md)
 - **`units.boundary_id` is `ON DELETE CASCADE`** — null it out (`$unit->update(['boundary_id' => null])`) **before** deleting the boundary row, or that unit row is deleted (#702). Child units do not vanish: `units_parent_fk` is `RESTRICT` and makes the cascade fail. `Boundary::geojson` is a **bare geometry** (no `Feature`, and MultiPolygon must be unwrapped) or `fitBounds` throws. → [maps](docs/agents/maps.md)
-- **The disease map layer is read-only and two-group** — it consumes `/api/gis/disease-map` GeoJSON plus the server's `class`/`meta.breaks`, and lives in `diseaseRegions`/`diseaseUnits` panes at `ZOOM_SWITCH=9`; never copy the `units/map` edit flow (`Boundary::geojson`, `_mapGeojson`, `saveMapBoundary`). → [maps](docs/agents/maps.md)
 - **`descendantIds` CTE uses `UNION`, not `UNION ALL`** — deliberate: `UNION` dedupes so a `parent_id` cycle terminates instead of hanging the connection. Do not "optimize" it back. → [features](docs/agents/features.md)
 - **`units.region_id` is an authorization boundary, checked by `RegionScope`** (one definition for `units.index::saveUnit` and `Api\UnitController`) — a non-null region is writable only when an accessible unit already sits in it, `[]` means "no region", `null` stays writable, org-wide scope (root in `accessibleUnitIds()`) is exempt, and re-submitting a stored region is exempt. Never guard it with `when()`/`! empty()`. → [access-control](docs/agents/access-control.md)
 - **Livewire components are single-file, referenced by dot-name; there is no `app/Livewire/*.php`.** A typed Livewire model parameter binds by the model's **route key** — `Person`'s is `n_code` — so prefer `int $id` + `findOrFail($id)` in component methods. **Livewire cannot return file downloads** — export buttons are plain `<a href>`, never `wire:click`. → [features](docs/agents/features.md)
 - **By-day charts use `DailySeries`** (`generate_series` + left-join the caller's own filtered query — fills empty days, keeps the picked range), and `['days' => $days]` belongs in the **cache key**. → [features](docs/agents/features.md)
-- **Ticket archiving is a timestamp, never a status** — `status = 'completed'` + `archived_at` stamped, one-way (#929). → [features](docs/agents/features.md)
-- **"Open ticket" has exactly one definition** — `Ticket::open()` (Eloquent) or `Ticket::openSql()` (raw/`DB::table`), i.e. `created`/`forwarded`/`accepted` and not archived (#1728). Never re-spell it as `status IN ('created','forwarded')` or `!= 'completed'`; the one deliberate `!= 'completed'` is `GenerateDueMaintenance`'s idempotency guard. → [features](docs/agents/features.md)
 - **Never write children onto a model in a tree build** — `$unit->children` is a real `hasMany` relation; accumulate into a `$childrenByParent` map keyed by parent id and never read the relation (#933). → [features](docs/agents/features.md)
-- **Persian search folds the COLUMN in a stored generated column, never at query time.** `*_folded` on persons/units/semats (#1482) and patients (#1971) (`GENERATED STORED`, `gin_trgm`). Term: `normalizeForSearch()` once, `foldedTerm()` per term; a second list indexed by raw positions walks off the end (#940). `normalizeForQuery()` only for hook-normalized columns. → [search](docs/agents/search.md)
+- **Persian search folds the COLUMN in a stored generated column, never at query time.** `*_folded` on persons/units/semats (#1482) (`GENERATED STORED`, `gin_trgm`). Term: `normalizeForSearch()` once, `foldedTerm()` per term; a second list indexed by raw positions walks off the end (#940). `normalizeForQuery()` only for hook-normalized columns. → [search](docs/agents/search.md)
 - **Every `$x->user` in a view is nullable** (`SoftDeletes` keeps the row and resolves `null`) — labels via `App\Support\ActorLabel` («سیستم» / «کاربر غیرفعال»). → [features](docs/agents/features.md)
 - **`NotificationService::send()` is the static primitive** (creates the row, invalidates the bell cache); `SendNotificationJob` is only its queued per-recipient wrapper and has no `send()` of its own. → [features](docs/agents/features.md)
-- **The schedule lives in `bootstrap/app.php` (`->withSchedule(...)`)** — `app/Console/Kernel.php` was never bound and is deleted. `SyncZabbixJob` every 5 min (not the `zabbix:sync` command, which is manual-only). No `->timeout(N)` on schedule entries — throws `BadMethodCallException`. → [features](docs/agents/features.md)
+- **The schedule lives in `bootstrap/app.php` (`->withSchedule(...)`)** — `app/Console/Kernel.php` was never bound and is deleted. No `->timeout(N)` on schedule entries — throws `BadMethodCallException`. → [features](docs/agents/features.md)
 - **New Feature tests use `InteractsWithTestSetup`** — never re-implement user/unit/lookup seeding. After seeding rows with **explicit IDs**, resync the Postgres sequence (`SELECT setval(...)`) or later inserts hit duplicate keys. Assert on the **database**, never on component status. → [testing](docs/agents/testing.md)
 - **Run Pest only via `composer test`** — it bakes in `config:clear` + `route:clear` + `CACHE_STORE=array` + `XDEBUG_MODE=off`; a bare run fails on any of those. Stale `routes-v7.php` causes the ~75-failure Livewire endpoint-hash mismatch. → [testing](docs/agents/testing.md)
 - **PHPStan baseline is line-keyed** — after editing baselined code, regenerate it and verify `git diff phpstan-baseline.neon` adds **0** entries; start chains `Model::query()->with([...])` and put IN-filters inside `where(Closure)`. → [testing](docs/agents/testing.md)
@@ -90,7 +85,7 @@ Each line is the whole rule; the link holds the detail and the evidence.
 - **x-select key mapping:** MaryUI defaults to `optionValue='id'` / `optionLabel='name'`; for `value`/`label` options pass `option-value="value" option-label="label"`, or every `<option>` renders **empty** (#706). Build the list in a component method (`typeOptions()`); a bare `$typeOptions` is undefined in Blade.
 - **Modal:** `x-modal` with `close-on-backdrop`
 - **Test Review Rule:** Every code change MUST include test review. Before finalizing: (1) check if existing tests cover the changed code, (2) add/update tests for new behavior, bug fixes, or contract changes. No code change ships without corresponding test coverage verification.
-- **Factories:** 18 factories exist under `database/factories/` — `Ticket` DOES use `HasFactory`, so `Ticket::factory()` works (old 'no `HasFactory`' gotcha was wrong, #983); `created_at` is not fillable — back-date with `forceFill([...])->saveQuietly()`.
+- **Factories:** 10 factories exist under `database/factories/`; `created_at` is not fillable — back-date with `forceFill([...])->saveQuietly()`.
 - **Formatting:** run `vendor/bin/pint --dirty --format agent` before finalizing PHP changes.
 - **Tinker:** `php artisan tinker --execute '...'` — single quotes to prevent shell expansion. Prefer `database-query`/`database-schema` Boost MCP over raw SQL.
 - **Artisan:** New migrations use `YYYY_MM_DD_000001_description.php` (sequential daily counter); pass `--no-interaction`.
@@ -153,10 +148,9 @@ When code fails or tests break, follow this order:
 
 | Topic | File |
 |---|---|
-| Access control, scope semantics, sidebar ↔ route contract, hardware-audit scoping | `docs/agents/access-control.md` |
+| Access control, scope semantics, sidebar ↔ route contract | `docs/agents/access-control.md` |
 | API endpoints & token abilities, security headers, CSP reporting, notification API, CORS | `docs/agents/api-auth.md` |
 | OpenAPI contract (`docs/api/openapi.json`, Scramble, error envelope, drift check) | `docs/agents/api-contract.md` |
-| Zabbix integration (`ZabbixClient`/`ZabbixResult`, sync logs, connection test, polling) | `docs/agents/zabbix.md` |
 | Leaflet maps & GIS (map-store lifecycle, boundaries, draw toolbar) | `docs/agents/maps.md` |
 | Feature contracts (exports, queued jobs, scheduler, unit tree, daily windows, settings) | `docs/agents/features.md` |
 | Testing & verification detail (Pest counts, PHPStan baseline, git hooks, CI job table) | `docs/agents/testing.md` |
@@ -169,7 +163,7 @@ When code fails or tests break, follow this order:
 
 ### Issue tracker
 
-Issues and specs live as GitHub Issues on `asgarimehdi/h-dashboard`. `.scratch/` is a local scratch directory, not a tracker. See `docs/agents/issue-tracker.md`.
+Issues and specs live as GitHub Issues on `asgarimehdi/h-dashboard-core`. `.scratch/` is a local scratch directory, not a tracker. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

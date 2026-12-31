@@ -1,6 +1,11 @@
-# مستندات h-dashboard
+# مستندات h-dashboard-core
 
 ایندکس مرکزی اسناد (#2258). اسناد contracts حقیقت قطعی نسخه فعلی نیستند؛ وضعیت هر سند در [ماتریس ردیابی](contracts-traceability.md) است (نیازمند تطبیق با کد / هدف معماری آینده). پیاده‌سازی فعلی Laravel + Livewire (Modular Monolith) است؛ اپ Flutter وجود ندارد؛ Rust و backend مستقل هدف آینده‌اند.
+
+
+## هستهٔ فعلی (core)
+
+ماژول‌های موجود: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS، نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، کارها و تقویم، نگهداری دوره‌ای، اعلان‌های عمومی، تم/رابط کاربری مشترک و پشتیبان‌گیری (رجیستری پشتیبان: ۲۴ جدول). حذف‌شده‌ها: تیکتینگ، بیماری‌ها/بیماران، داشبورد GIS بیماری و نقشهٔ حرارتی، Zabbix و سخت‌افزار — جزئیات در [core-removal-plan.md](core-removal-plan.md). اسناد contracts و تحلیل‌های تاریخی ممکن است به ماژول‌های حذف‌شده اشاره کنند؛ آن اشاره‌ها توصیف وضعیت فعلی هسته نیستند. `docs/api/openapi.json` تولیدی است (`composer openapi`) و دستی ویرایش نمی‌شود؛ بازتولید آن با PHP بعد از هر تغییر مسیر/پاسخ لازم است.
 
 ## قراردادها (contracts)
 
@@ -13,7 +18,6 @@
 - [contracts/analysis/api-endpoint-inventory-and-core-mapping-v3.6.md](contracts/analysis/api-endpoint-inventory-and-core-mapping-v3.6.md)
 - [contracts/analysis/api-gap-analysis-v0.2.md](contracts/analysis/api-gap-analysis-v0.2.md)
 - [contracts/analysis/api-module-coverage-and-completion-roadmap-v2.9.md](contracts/analysis/api-module-coverage-and-completion-roadmap-v2.9.md)
-- [contracts/analysis/current-api-files-notifications-reporting-audit-zabbix-audit-v4.1.md](contracts/analysis/current-api-files-notifications-reporting-audit-zabbix-audit-v4.1.md)
 - [contracts/analysis/current-api-iam-roles-permissions-audit-v3.9.md](contracts/analysis/current-api-iam-roles-permissions-audit-v3.9.md)
 - [contracts/analysis/current-api-identity-and-session-audit-v3.7.md](contracts/analysis/current-api-identity-and-session-audit-v3.7.md)
 - [contracts/analysis/current-api-implementation-baseline-v3.5.md](contracts/analysis/current-api-implementation-baseline-v3.5.md)
@@ -32,12 +36,9 @@
 - [contracts/api/workflow-contract-v1.2.md](contracts/api/workflow-contract-v1.2.md)
 - [contracts/design/conceptual-core-v0.3.md](contracts/design/conceptual-core-v0.3.md)
 - [contracts/domain/domain-model-and-glossary-v0.4.md](contracts/domain/domain-model-and-glossary-v0.4.md)
-- [contracts/integrations/zabbix-monitoring-integration-v3.3.md](contracts/integrations/zabbix-monitoring-integration-v3.3.md)
-- [contracts/modules/assets-and-equipment-module-v2.5.md](contracts/modules/assets-and-equipment-module-v2.5.md)
 - [contracts/modules/bulk-data-import-module-v3.2.md](contracts/modules/bulk-data-import-module-v3.2.md)
 - [contracts/modules/calendar-planning-and-events-module-v2.7.md](contracts/modules/calendar-planning-and-events-module-v2.7.md)
 - [contracts/modules/dashboard-and-operational-reporting-module-v2.8.md](contracts/modules/dashboard-and-operational-reporting-module-v2.8.md)
-- [contracts/modules/health-cases-and-diseases-module-v2.6.md](contracts/modules/health-cases-and-diseases-module-v2.6.md)
 - [contracts/modules/periodic-equipment-maintenance-module-v3.1.md](contracts/modules/periodic-equipment-maintenance-module-v3.1.md)
 - [contracts/modules/personnel-and-persons-module-v2.4.md](contracts/modules/personnel-and-persons-module-v2.4.md)
 - [contracts/modules/reference-data-and-geographic-divisions-v3.0.md](contracts/modules/reference-data-and-geographic-divisions-v3.0.md)
@@ -62,8 +63,6 @@
 ## تصمیم‌های معماری (ADR)
 
 - [adr/0001-architecture-overview.md](adr/0001-architecture-overview.md)
-- [adr/0002-mobile-disease-write-rejected.md](adr/0002-mobile-disease-write-rejected.md)
-- [adr/0003-patient-registry-visibility.md](adr/0003-patient-registry-visibility.md)
 
 ## راهنماهای Agent و توسعه
 
@@ -81,7 +80,6 @@
 - [agents/search.md](agents/search.md)
 - [agents/testing.md](agents/testing.md)
 - [agents/triage-labels.md](agents/triage-labels.md)
-- [agents/zabbix.md](agents/zabbix.md)
 
 ## استقرار (deployment)
 

@@ -21,13 +21,14 @@
 - [`docs/contracts-traceability.md`](contracts-traceability.md) — منبع، مقصد، وضعیت اعتبار و یادداشت هر سند.
 - [`docs/contracts-conflicts.md`](contracts-conflicts.md) — اختلاف‌ها، شکاف‌ها و موارد نیازمند تصمیم.
 
+اسناد ماژول‌های حذف‌شده از core (تیکت، بیماری، Zabbix، سخت‌افزار/دارایی) از این مخزن حذف شده‌اند و در فهرست زیر نیستند.
+
 ## فایل‌های واردشده (52)
 
 - `README.md`
 - `analysis/api-endpoint-inventory-and-core-mapping-v3.6.md`
 - `analysis/api-gap-analysis-v0.2.md`
 - `analysis/api-module-coverage-and-completion-roadmap-v2.9.md`
-- `analysis/current-api-files-notifications-reporting-audit-zabbix-audit-v4.1.md`
 - `analysis/current-api-iam-roles-permissions-audit-v3.9.md`
 - `analysis/current-api-identity-and-session-audit-v3.7.md`
 - `analysis/current-api-implementation-baseline-v3.5.md`
@@ -46,12 +47,9 @@
 - `api/workflow-contract-v1.2.md`
 - `design/conceptual-core-v0.3.md`
 - `domain/domain-model-and-glossary-v0.4.md`
-- `integrations/zabbix-monitoring-integration-v3.3.md`
-- `modules/assets-and-equipment-module-v2.5.md`
 - `modules/bulk-data-import-module-v3.2.md`
 - `modules/calendar-planning-and-events-module-v2.7.md`
 - `modules/dashboard-and-operational-reporting-module-v2.8.md`
-- `modules/health-cases-and-diseases-module-v2.6.md`
 - `modules/periodic-equipment-maintenance-module-v3.1.md`
 - `modules/personnel-and-persons-module-v2.4.md`
 - `modules/reference-data-and-geographic-divisions-v3.0.md`

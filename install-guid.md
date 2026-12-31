@@ -1,5 +1,7 @@
 # Installation Guide — Health Dashboard (Nginx + PHP-FPM)
 
+> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, todo/calendar, periodic maintenance, generic notifications, shared theme/UI and backup (24-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix and hardware are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
+
 Full setup guide for deploying **h-dashboard** (Laravel 13 + Livewire 4) on a bare
 Ubuntu server with native **nginx** and **PHP-FPM**. PostgreSQL (PostGIS) and Redis
 run in Docker via the bundled compose file — only web/PHP run on the host.
@@ -198,10 +200,6 @@ REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 REDIS_PASSWORD=<password from compose env>
 
-ZABBIX_URL=http://127.0.0.1:8443/api_jsonrpc.php
-ZABBIX_TOKEN=...
-ZABBIX_OUT_ITEM_ID=...    # Zabbix itemid — outbound interface
-ZABBIX_IN_ITEM_ID=...     # Zabbix itemid — inbound interface
 
 SENTRY_LARAVEL_DSN=       # empty = disabled; activation in §14
 MONITORING_FAILED_JOBS_THRESHOLD=1
@@ -228,10 +226,6 @@ BACKUP_OFFHOST_DISK=
 BACKUP_OFFHOST_PATH=backups
 ```
 
-`ZABBIX_OUT_ITEM_ID` / `ZABBIX_IN_ITEM_ID` feed the 5-minute traffic sync; with
-either unset the sync records a failed run and the dashboard sync banner flags
-it. The `/it/networks` and `/it/wireless` widgets read the item IDs registered
-in `zabbix_devices` instead (#1621).
 
 **Logging and retention (#2277).** `.env.example.pgsql` ships the production
 profile shown above: the `daily` channel writes `storage/logs/laravel-YYYY-MM-DD.log`
@@ -245,7 +239,7 @@ when the `LOG_*` keys are absent; any `LOG_STACK`/`LOG_LEVEL` set explicitly in
 or `LOG_LEVEL=debug` must update `.env` and run `php artisan config:clear`.
 
 `APP_URL` is the canonical public URL — it no longer has to equal the host the
-browser uses. The GIS map and the Zabbix charts call `/api/*` with the session
+browser uses. The GIS map calls `/api/*` with the session
 cookie, and Sanctum always trusts the incoming request host plus the `APP_URL`
 host (`config/sanctum.php`, #1532); `SANCTUM_STATEFUL_DOMAINS` only adds extra
 origins. A deployment served from `http://sad1:8000` with a different `APP_URL`
@@ -477,7 +471,7 @@ second worker picks the same job up and the work runs twice.
 
 | Service | Connection | Serves | `retry_after` | `--timeout` |
 |---|---|---|---|---|
-| `h-dashboard-queue` | `redis` | Zabbix sync, notifications | 90s | 60s |
+| `h-dashboard-queue` | `redis` | notifications | 90s | 60s |
 | `h-dashboard-queue-maintenance` | `redis-maintenance` | activity-log + notification retention | 360s | 300s |
 | `h-dashboard-queue-reports` | `redis-reports` | daily reports | 660s | 600s |
 
@@ -541,7 +535,7 @@ sudo systemctl enable --now h-dashboard-queue h-dashboard-queue-maintenance h-da
 ```
 
 Scheduler cron (`crontab -e` as the app user) — runs recurring todos, due
-maintenance, archives, daily reports, Zabbix sync:
+maintenance, archives, daily reports:
 
 ```cron
 * * * * * cd /home/dashboard/h-dashboard && php artisan schedule:run >> storage/logs/scheduler.log 2>&1
@@ -579,18 +573,17 @@ API: `POST /api/login`, `routes/api.php:30-38`).
   creates three demo accounts in `database/seeders/UsersTableSeeder.php`, the
   device-derived staff accounts from
   `database/seeders/PersonUserFromDeviceSeeder.php`, and demo
-  tickets/todos/activity rows. `RoleSeeder` gives user ids 1–3 the `admin`
+  todos/activity rows. `RoleSeeder` gives user ids 1–3 the `admin`
   role. Log in with one of the demo national codes and the shared demo
   password defined in `UsersTableSeeder`. These are demo credentials only:
   never seed a production database this way, never reuse that password, and
   treat the seeders' values as public.
 - **Production install** (`APP_ENV=production`): **the seed is reference data
-  only.** `UsersTableSeeder`, `PersonUserFromDeviceSeeder`, `TicketSeeder`,
+  only.** `UsersTableSeeder`, `PersonUserFromDeviceSeeder`,
   `TodoSeeder` and `ActivityLogSeeder` each refuse to run in production
   (`isAllowed()`), so the seed creates **zero user/staff accounts** and
-  **zero demo tickets/todos/activity rows** — also on every re-seed. Reference
-  data (boundaries, lookups, unit types/units, persons, diseases, hardware and
-  Zabbix devices) still seeds, and `RoleSeeder` still creates the roles and
+  **zero demo todos/activity rows** — also on every re-seed. Reference
+  data (boundaries, lookups, unit types/units, persons) still seeds, and `RoleSeeder` still creates the roles and
   permissions; it no longer promotes user ids 1–3 in production, so a re-seed
   cannot grant `admin` to an existing account. Consequently the seed creates
   **no administrator**. There is **no in-repo artisan command** for that yet.
@@ -670,8 +663,8 @@ failure this section exists to prevent.
 ### 13.1 Report-only soak — before handoff (minutes, not weeks)
 
 Log in and walk the pages the CI gate covers — `/login`, `/dashboard`, `/map`,
-`/maps/route2`, `/hr-dashboard`, `/tickets/inbox`, plus `/todo`,
-`/reports/tickets`, `/units` and `/settings` — then read the report backlog:
+`/hr-dashboard`, plus `/todo`,
+`/reports/todos`, `/units` and `/settings` — then read the report backlog:
 
 ```bash
 grep 'csp-report' storage/logs/laravel-*.log | tail -n 50
@@ -796,7 +789,6 @@ php artisan sentry:test
 | Upload of Excel fails with 413 | Body size limit | `client_max_body_size 64M;` in vhost |
 | Pages show stale config after `.env` change | Config cached by `optimize` | `php artisan config:clear && php artisan optimize` |
 | Livewire Entangle error in console: property cannot be found | Blade wires `wireModel="showHelpModal"` but component lacks it | Add `public bool $showHelpModal = false;` to the page's class/SFC |
-| Dashboard banner: `sync زیبکس ناموفق — داده ترافیک در دسترس نیست` | `zabbix_sync_logs.error` = `Zabbix item IDs not configured` | Set `ZABBIX_OUT_ITEM_ID` / `ZABBIX_IN_ITEM_ID` in `.env`, then `php artisan config:clear` |
 
 ---
 

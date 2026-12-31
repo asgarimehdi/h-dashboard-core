@@ -43,35 +43,24 @@ the same PR that changes an endpoint.
     state conflict). Domain-capable operations are wired explicitly in
     `DOMAIN_422_OPERATIONS`, not guessed from input presence;
   - projected response schemas matching the controllers' allowlists instead of
-    raw Eloquent models: `DiseaseSummary` (`GET /gis/diseases` selects
     `id,name_fa,slug`), `PersonProfile` (`PersonController::PERSON_COLUMNS`,
     no `*_folded`, `u_id` nullable, optional relations), `PersonSummary`
     (`HrStatsController` summary columns + optional PII `phone/birth_date/hire_date`
     and relations) and `UnitSummary` (`UnitController::UNIT_COLUMNS`, no
     `geom`/`name_folded`, optional relations, store-safe optional DB defaults);
-  - `POST /hardware/bulk-mark` / `bulk-delete` request bodies (`ids: integer[]`
-    1..500; `mark: boolean` required on bulk-mark), the two ticket creates
-    promoted to 201 (`POST /tickets`, `POST /tickets/{ticket}/attachments`), and
     `POST /login` `expires_at` as a nullable `date-time` string;
   - `ServiceUnavailable` (503) — the same `message` envelope — wired onto the
-    two Zabbix availability endpoints (`/zabbix/traffic`,
-    `/zabbix/multi-latest`) that map an upstream failure to 503;
-  - the two binary download responses (`/tickets/{ticket}/attachments/{attachment}`,
-    `/hardware/{hardware}/audits/export`);
   - the `Auth` tag on the five closure-backed authentication operations
     (`/login`, `/user`, `/me`, `/logout`, `/token/refresh`), which otherwise
     have no controller class to derive a tag from;
   - a `PATCH` operation mirroring the `PUT` one for the two
-    `Route::match(['put', 'patch'], …)` routes (hardware update, ticket-comment
     update) — Scramble emits only PUT;
   - the pagination/window query parameters validated outside the action's
-    inferred validation block (`per_page` on hardware, hardware audits and HR
     personnel; `months` on the two HR trends; `days` on the two report
     aggregates), plus `page` on every paginated list and each `per_page`'s
     1–100 (audits 1–50) bounds;
   - query parameter types, defaults, enums and bounds the controller/rules
     apply but Scramble infers loosely (`sort_by`/`sort_dir`, audit filters,
-    todo month/year/date, `initial_limit`, GIS zoom, Zabbix `duration` —
     bounds/default pinned with a prose allowlist rather than a DB-dependent
     enum, #2471 — notifications `cursor`, GIS `bbox` format description), request date
     fields' `format: date`, and route path-parameter constraints (numeric
@@ -80,8 +69,6 @@ the same PR that changes an endpoint.
     on success responses, rate-limit headers on inline 429s, `ETag`/`Vary` +
     `If-None-Match` on `/notifications/unread-count`, and the download/export
     `Content-Disposition`/security headers;
-  - response schema corrections Scramble cannot infer (nullable hardware and
-    `person.unit`, nullable `TicketCommentResource.system_event`, required int
     `user_id`, audit `diff_summary` list/show split, boolean-or-string
     `restored_value`, `blockers` integer map, GIS `unit.id` integer);
   - a relative `/api` server so the committed file is host-independent.
@@ -104,7 +91,6 @@ one later tightening of the 404 body itself: every `/api/*` 404 now returns
 the identical `{"message":"Not Found"}` (missing record and out-of-scope read
 alike, debug included) — see `api-auth.md` and #2287.
 
-The two 503 responses (the Zabbix availability endpoints) have since been
 normalized to the same envelope: they now return `{"message": "Service
 temporarily unavailable"}` instead of `{"error": …}` (T2, #2211). Status and
 text are unchanged; clients that read the old `error` key must switch to
@@ -118,7 +104,6 @@ text are unchanged; clients that read the old `error` key must switch to
 
 `errors` is present only on 422. Clients must branch on the status code and
 `errors` keys, never on the `message` text. On a 422, check for `errors`
-before reading it: a domain state conflict (closed ticket, stale audit,
 missing relation, …) returns `{message}` only (`DomainError`), while field
 validation returns `message` plus `errors` (`ValidationError`).
 
@@ -133,18 +118,13 @@ Additive pagination convention, owner-approved in #2211 (F03):
 - `GET /api/units` (default 15) and `GET /api/persons` (default 20) previously
   returned `{data, meta}` only. They now add `links`; both existing keys are
   unchanged and the 100-row cap is unchanged. They accept the same
-  `?per_page=` contract as tickets/notifications (see next bullet).
-- `GET /api/units`, `/api/persons`, `/api/tickets` and `/api/notifications` all
   accept `?per_page=` (default 15/20/20/20 respectively, maximum 100). The
   value must be a strict positive integer: booleans, floats, decimal/exponent
   strings, `0`, negatives, arrays and malformed strings are a 422 on
-  `per_page`, not a silent clamp or fallback. Ticket/Notification responses
   remain `Resource::collection($paginator)` envelopes; Unit/Person keep their
   `{data, links, meta}` shape.
 - #2293 completed the strict `per_page` contract across the remaining list
-  endpoints (`/api/hardware` max 100, `/api/hardware/{hardware}/audits` max 50,
   `/api/todos` max 100, `/api/hr/personnel` max 100, and
-  `/api/tickets/{ticket}/comments` max 100). Ticket comments, hardware audits
   and HR personnel now also return the `{data, links, meta}` envelope with
   `withQueryString()` so links preserve filters and the page window.
 - Notifications' `since` cursor mode is not a page sequence: it keeps
@@ -163,7 +143,6 @@ Additive pagination convention, owner-approved in #2211 (F03):
 Intentional exceptions — do **not** wrap these in `data`:
 
 - Report aggregates (`GET /api/reports/*`) stay bare objects.
-- GIS GeoJSON endpoints (`GET /api/gis/*`, disease map) stay bare
   `FeatureCollection`s.
 - `GET /api/notifications/unread-count` stays a bare `{count}` and keeps its
   304/ETag behavior.
@@ -215,7 +194,6 @@ exposes only the JSON document route (`/docs/api.json`, local env or the
   checked explicitly;
 - `ErrorResponse` / `ValidationError` / `DomainError` /
   `UnprocessableContent` / `ServiceUnavailable` components and 401/403/404/422
-  wiring on every applicable operation, plus 503 on exactly the two Zabbix
   availability endpoints; explicit domain-422 operation enumeration; projected
   schemas checked against the controller allowlists; 201-and-no-200 on all
   seven creates; bulk request bodies and login `expires_at` shape;

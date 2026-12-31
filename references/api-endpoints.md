@@ -1,8 +1,8 @@
-# Health Dashboard — API, UI & Deployment Reference
+# h-dashboard-core — API, UI & Deployment Reference
 
-> Detailed API endpoints, UI features, scheduler commands, deployment steps, and performance patterns for h-dashboard. See AGENTS.md for project rules.
+> Detailed API endpoints, UI features, scheduler commands, deployment steps, and performance patterns for h-dashboard-core. See AGENTS.md for project rules.
 
-> **API source of truth:** this document is a human-readable reference. The committed machine-readable contract **`docs/api/openapi.json`** (OpenAPI 3.1, generated with `composer openapi`) is authoritative — **if this prose and the spec disagree, the spec wins**. Regenerate the spec when routes or responses change (see `docs/agents/api-contract.md`).
+> **API source of truth:** this document is a human-readable reference. The committed machine-readable contract **`docs/api/openapi.json`** (OpenAPI 3.1, generated with `composer openapi`) is authoritative — **if this prose and the spec disagree, the spec wins** (note: the committed spec still describes removed endpoints until regenerated with `composer openapi` on a PHP runner). Regenerate the spec when routes or responses change (see `docs/agents/api-contract.md`).
 
 ---
 
@@ -13,30 +13,24 @@ Scheduled tasks are registered in `bootstrap/app.php` via `->withSchedule(...)` 
 | Command | Schedule | Class | Purpose |
 |---|---|---|---|
 | `cache:prune-stale` | hourly | `PruneStaleCache` | Resets all cache version counters (see **Cache Version Namespaces**) so stale versioned keys expire |
-| `maintenance:generate-due` | daily 03:00, `->withoutOverlapping(60)` | `GenerateDueMaintenance` | Generates due maintenance tickets from `maintenance_schedules` |
 | `data:archive` | weekly (Mon 04:00), `->withoutOverlapping(120)` + in-command lock | `ArchiveOldRecords` | Moves old `activity_logs` (>12 months) into `activity_log_archives` |
 | `activity:prune-null-actor` | weekly (Tue 04:00), `->withoutOverlapping(120)` | `PruneNullActorActivityLogs` | Deletes only `user_id IS NULL` `activity_logs` rows older than 90 days (#1809) |
 | `backup:prune-archives` | daily 05:00, `->withoutOverlapping(60)` | `PruneBackupArchives` | Removes backup archives left behind by a killed worker (#1692) |
-| `backup:create` | daily 02:00, `->withoutOverlapping(120)` + in-command lock | `CreateBackup` | Writes one full scheduled archive to `storage/app/private/backup/scheduled/` (37 tables + attachment files), copies to the configured off-host disk, keeps the newest 14, records the attempt in `backup_runs`, and notifies admins after two consecutive failures (#2056, #2270) |
+| `backup:create` | daily 02:00, `->withoutOverlapping(120)` + in-command lock | `CreateBackup` | Writes one full scheduled archive to `storage/app/private/backup/scheduled/` (24 registered tables), copies to the configured off-host disk, keeps the newest 14, records the attempt in `backup_runs`, and notifies admins after two consecutive failures (#2056, #2270) |
 | `imports:prune-sheets` | daily 05:15, `->withoutOverlapping(60)` | `PruneImportSheets` | Removes failed import sheets older than `--days=7` (#1759) |
 | `sanctum:prune-expired` | daily 05:30, `->withoutOverlapping(60)` | `Laravel\Sanctum\Console\Commands\PruneExpired` | Deletes tokens the guard already rejects: `expires_at` more than 24h past, or `created_at` more than `expiration + 24h` (48h with the default 1440-minute lifetime) (#1820) |
 | `queue:prune-failed --hours=168` | daily 05:45, `->withoutOverlapping(60)` | `Illuminate\Queue\Console\PruneFailedJobsCommand` | Deletes `failed_jobs` rows older than 7 days (168h) so job payloads and exception text do not accumulate forever (#2348) |
 | `reports:generate-daily` | daily 06:00 | `GenerateDailyReports` | Builds `daily_reports` rows per unit, org-wide (no actor at 06:00 — see #836) |
-| `SyncZabbixJob` (**queued job**, not a command) | every 5 min | `App\Jobs\SyncZabbixJob` | Pulls Zabbix interface traffic, caches `zabbix_traffic_data` for 5 min |
 | `ops:check` | every 5 min, `->withoutOverlapping(5)` | `OpsCheck` | Evaluates `config/monitoring.php` thresholds, logs + notifies admins, writes `scheduler_heartbeats` (#2333) |
 
-> `zabbix:sync` (`SyncZabbix`) still exists as a **manual** command but is **no longer scheduled** (plan 018, 2026-09-24): the schedule dispatches `SyncZabbixJob` with `->withoutOverlapping()`, so a slow Zabbix API can never block the scheduler. The job has `timeout = 30`, `tries = 2`, a `failed()` logger for queue-level failures, records a failure row when a fetch returns a failed result as well as when item IDs are unset, and skips itself when `services.zabbix.out_item_id`/`in_item_id` are unset. A **manual** run now has the same effect as the job (#1935): it writes the shared `zabbix_traffic_data` cache entry for `SyncZabbixJob::CACHE_TTL_MINUTES` (5 min) and records a `zabbix_sync_logs` row on all four paths (unconfigured, out failure, in failure, success), so the dashboard banner reflects a manual sync too.
 
 **Implemented-command details (was placeholder before 2026-08-29):**
 
-- `maintenance:generate-due` — reads `maintenance_schedules` where `next_due_at <= now()` (or null), creates a `Ticket` (`ticket_code = 'T-'.Str::random(8)`, `status = 'created'`) on the schedule's `unit_id`, then advances `last_generated_at` and `next_due_at` by the schedule frequency.
 - `data:archive` — chunks `activity_logs` older than `--months=12` (default), copies them to `activity_log_archives` (preserving `original_created_at`/`original_updated_at`) and deletes the originals. Supports `--dry-run`. Since #1305 it holds `Cache::lock('command:data:archive', 6h)` for the whole run: the schedule's `withoutOverlapping(120)` is only read on the `Schedule::run()` path, so a manual run would otherwise race a scheduled one and archive the same rows twice. A run that cannot take the lock warns, logs, and exits 0. Emergency manual runs release it with `Cache::lock('command:data:archive', 1)->forceRelease()` — there is deliberately no `--force` flag. Since #1696 `--months` must be an integer in `1..1200`; an invalid value (including a bare `--months`, which Symfony parses as `null`) exits 1 with a usage error **before** the lock is taken and before any query.
-- `reports:generate-daily` — iterates `AccessService::allUnitIds()` (or `--unit=N`) and upserts a `daily_reports` row for today with open-ticket/open-todo counts. Supports `--dry-run`. **Org-wide by default, not actor-scoped** (#836): the 06:00 schedule runs with no authenticated user, so `accessibleUnitIds()` would be `[]` and the command would write nothing. `--unit=N` scopes a manual single-unit run.
-- `backup:create` — writes one full archive into `storage/app/private/backup/scheduled/` via `BackupService::exportAll($directory)`, then keeps the newest 14 (`BackupService::SCHEDULED_RETENTION`). Holds `Cache::lock('command:backup:create', 6h)` for the whole run so a manual run cannot race the scheduled one (a run that cannot take the lock warns, logs, and exits 0). Every attempt writes a `backup_runs` row; the second consecutive failure notifies admins once per streak via `NotificationService::send` with a dedupe key built from the streak's first failure id. Supports `--dry-run`. The 05:00 leftover sweep globs the manual directory non-recursively, so it cannot delete these archives and scheduled retention cannot delete manual ones. Retention counts only complete, readable archives (exact name shape + `ZipArchive::CHECKCONS`); staged `*.part` files are excluded from the count and swept separately once older than `LEFTOVER_GRACE_HOURS` (6h, the lock's TTL). Since #2110 the backup page derives a read-only bookkeeping warning from the same directory (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`): a complete archive older than the 15-minute grace that is newer than the newest `backup_runs` row means the success row was lost, and more than 14 complete archives means the prune fell behind — both are log-only failures since #2082. `recordSuccess()` also calls `report($e)` (no-op without `SENTRY_LARAVEL_DSN`). Since #2270 a full archive carries all 37 registered tables (32 business + 5 Spatie authorization tables) and attachment bytes under `files/`, and every completed export is copied automatically to `backup.offhost.disk`/`backup.offhost.path` (`BACKUP_OFFHOST_DISK`/`BACKUP_OFFHOST_PATH`, empty disk = local only; credentials live in the disk's own env vars); a failed off-host copy throws so `backup:create` records a failure.
+- `backup:create` — writes one full archive into `storage/app/private/backup/scheduled/` via `BackupService::exportAll($directory)`, then keeps the newest 14 (`BackupService::SCHEDULED_RETENTION`). Holds `Cache::lock('command:backup:create', 6h)` for the whole run so a manual run cannot race the scheduled one (a run that cannot take the lock warns, logs, and exits 0). Every attempt writes a `backup_runs` row; the second consecutive failure notifies admins once per streak via `NotificationService::send` with a dedupe key built from the streak's first failure id. Supports `--dry-run`. The 05:00 leftover sweep globs the manual directory non-recursively, so it cannot delete these archives and scheduled retention cannot delete manual ones. Retention counts only complete, readable archives (exact name shape + `ZipArchive::CHECKCONS`); staged `*.part` files are excluded from the count and swept separately once older than `LEFTOVER_GRACE_HOURS` (6h, the lock's TTL). Since #2110 the backup page derives a read-only bookkeeping warning from the same directory (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`): a complete archive older than the 15-minute grace that is newer than the newest `backup_runs` row means the success row was lost, and more than 14 complete archives means the prune fell behind — both are log-only failures since #2082. `recordSuccess()` also calls `report($e)` (no-op without `SENTRY_LARAVEL_DSN`). Since #2270 a full archive carries all 24 registered tables, and every completed export is copied automatically to `backup.offhost.disk`/`backup.offhost.path` (`BACKUP_OFFHOST_DISK`/`BACKUP_OFFHOST_PATH`, empty disk = local only; credentials live in the disk's own env vars); a failed off-host copy throws so `backup:create` records a failure.
 
 > All app-owned scheduled commands except `cache:prune-stale` and `ops:check` accept `--dry-run` (plus `--unit` for reports) so CI/ops can preview without side effects; `sanctum:prune-expired` is Sanctum's command and `queue:prune-failed` is Laravel's, both taking `--hours` (default 24; the schedule pins 168 for failed jobs).
 
-The old `zabbix:sync` schedule entry used `->withoutOverlapping()` + `->runInBackground()` to avoid blocking the scheduler; today the equivalent protection is dispatching `SyncZabbixJob` (queued) instead of running the command inline. **Do not add `->timeout(N)` to any schedule entry** — that method does not exist on the installed Laravel version and throws `BadMethodCallException` (was attempted and reverted; the per-request HTTP timeout lives in `ZabbixService::request()` via `->timeout(10)` instead).
 
 Other commands: `NormalizePersianText` (one-off Persian normalization), plus the standard `migrate`, `db:seed`, `queue:listen` (see `composer.json` `dev` script).
 
@@ -48,61 +42,6 @@ The machine-readable contract for every route below is the committed OpenAPI 3.1
 
 All `/api/*` routes require `auth:sanctum` (Bearer token) **and a token ability** (issue #690) and filter by the user's organizational scope — **except five intentional exemptions**: `POST /api/login` is public (it mints the token; no `auth:sanctum`, no ability), and `GET /api/user`, `GET /api/me`, `POST /api/logout` plus `POST /api/token/refresh` require `auth:sanctum` but **no ability** because they are self-scoped (logout by #1071, following the pre-existing `/api/user` precedent; `/me` by #2137; refresh by #2138). Token route: `POST /api/login` (`n_code` + `password`, throttled 5/min per account **and** per IP — separate from the 60/min authenticated-API budget in `docs/agents/api-auth.md`) returns `token`, `abilities` (additive, for mobile module gating), `expires_at` (ISO-8601 UTC) and `expires_in` (seconds; both `null` when `SANCTUM_TOKEN_EXPIRATION=0`). Capabilities route: `GET /api/me` returns `{id, name, n_code, abilities, units[]}` — `abilities` mirrors the current token (rebuilt from `getApiTokenAbilities()` for a session-cookie `TransientToken`), `n_code` is masked by the same `User::maskedNCode()` helper on **both `/api/user` and `/api/me`** (first 3 + last 2 visible, middle replaced with `*`; codes of 5 characters or fewer fully masked), and `units` lists every `user_units` row with `id`/`name`/`role`/`is_primary`. Session route: `POST /api/logout` returns `204`, requires `auth:sanctum` but **no ability** (like `/api/user` — a self-scoped action, #1071), and closes **only the caller's current session**: a Bearer request soft-revokes the caller's current token family — other devices stay signed in, and reusing the revoked token is `401`; a web-session cookie request (`statefulApi()`) closes the web session (activity log, display-name cache, web guard logout, `invalidate()` + `regenerateToken()`, `Clear-Site-Data: "cache"`) so the same session cookie is `401` afterwards, while the user's Bearer tokens stay live (#2448). Refresh route: `POST /api/token/refresh` (#2138) rotates **only** the caller's current token — mint new (abilities rebuilt from `getApiTokenAbilities()`), inherit the old row's `family_id`, then soft-revoke the old row (`rotated_at` + `revoked_at`) in one transaction — and is allowed only in the last 60 minutes of the token's 24h life (earlier → `400`; expired/revoked → `401`; no expiry configured → `400`). Rotation locks the caller's row (`SELECT … FOR UPDATE`) and re-checks it before minting, so a concurrent refresh of the same token loses with a plain `401` and the live count never grows (#2168); it logs `api.token.rotated` (old token id + user id) after commit. Presenting a rotated row again is reuse (#2176): the guard revokes every active token in that one family, returns the generic `401 {"message":"Unauthenticated."}` and logs one family-scoped `api.token.reuse_detected` (token id, user id, family id, timestamp only) — there is no grace window, and other login families stay valid. It returns the same `token`/`expires_at`/`expires_in` shape as login.
 
-**Abilities:** read groups use `ability:*` (Sanctum: ANY of the listed abilities), write groups use `abilities:*` (ALL) — `units:read|write`, `traffic:read`, `hardware:read|write`, `tickets:read|write`, `reports:read`, `persons:read|write`, `todos:read|todos:write`, `hr:read`, `notifications:read`, `notifications:write`, `gis:read`. Several write groups *also* require a Spatie `role_or_permission` (`organization`, `manage_hardware`, `manage_personnel`, `calendar`, `view_hr_dashboard`, `map`) — both must pass. Hardware writes are nested inside the hardware read group, so they need **both** `hardware:read` and `hardware:write` (nested middleware is AND). The full per-route table lives in **`docs/agents/api-auth.md` → "API Token Abilities"**; tokens are scoped and revoked on password change (#678), and API tests mint real Bearer tokens (`tests/Feature/ApiAbilityTest.php`).
-
-### Hardware CRUD (`/api/hardware`)
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/hardware` | Paginated list with filters: `search`, `type`, `os`, `cpu`, `ram`, `hdd`, `shutdown`, `net_type`, `mark`, `person`, `unit`, `semat`; `?per_page=` 1–100, default **10** |
-| POST | `/api/hardware` | Create (requires `n_code`, `pc_name`) |
-| GET | `/api/hardware/stats` | Aggregate stats (total, by type, shutdown count) — cached 10 min per org scope, invalidated on hardware writes |
-| GET | `/api/hardware/{hardware}` | Show details |
-| PUT/PATCH | `/api/hardware/{hardware}` | Update (partial updates allowed — only sends changed fields) |
-| DELETE | `/api/hardware/{hardware}` | Delete |
-| POST | `/api/hardware/bulk-mark` | `{ids: [...], mark: true/false}` — at most 500 ids; more → 422 (#1778) |
-| POST | `/api/hardware/bulk-delete` | `{ids: [...]}` — at most 500 ids; more → 422 (#1778) |
-| GET | `/api/hardware/{hardware}/audits` | Paginated audit trail — filters: `field`, `user_id`, `date_from`, `date_to`, `action`, `source`; `per_page` 1–50, default 20 |
-| GET | `/api/hardware/{hardware}/audits/export` | Export audit trail as Excel/CSV (compliance report, Jalali dates, **without operator IP/user-agent**) |
-| GET | `/api/hardware/{hardware}/audits/{audit}` | Single audit record with full field diff + Persian labels |
-| POST | `/api/hardware/{hardware}/audits/{audit}/rollback` | `{field: ...}` — restore a field to its previous value; creates a new `rollback` audit entry |
-| POST | `/api/hardware/audits/{audit}/restore-record` | Recreate a hard-deleted hardware row from its `created` audit (`hardware:read` **and** `hardware:write` + `manage_hardware`; no body) |
-
-### Hardware Audit Trail (`/api/hardware/{hardware}/audits`)
-
-Unified field-level audit trail (merged with the old `/history` system; `hardware_histories` was migrated into `hardware_audits` and dropped).
-
-| Action | Description |
-|--------|-------------|
-| `created` | Hardware record created (initial field snapshot) |
-| `updated` | Field-level changes with old/new values |
-| `deleted` | Hardware record deleted (captures hardware_id before deletion) |
-| `bulk_mark` | Bulk mark/unmark operation (`source=bulk`) |
-| `bulk_delete` | Bulk delete operation (`source=bulk`) |
-| `force_deleted` | Force-deleted hardware |
-| `rollback` | A field was rolled back to its previous value |
-
-**Source tracking:** `web`, `api` (Sanctum/mobile), `import` (Excel import), `bulk` (bulk operations). Auto-detected by `HardwareAuditObserver`.
-
-**Query Parameters (index):**
-- `per_page` (1–50, default 20), `page`
-- `field` (filter by changed field), `user_id`, `date_from`, `date_to`
-- `date_from` / `date_to` are ISO/Gregorian dates (`Y-m-d`, or any value the `date` rule accepts). `date_to` is **day-granular**: `date_to=2026-02-08` includes the whole of 8 Feb — its upper bound is the start of 9 Feb, not that day's midnight (#2054).
-- `action` (created/updated/deleted/bulk_mark/bulk_delete/rollback), `source` (web/api/import/bulk)
-
-**Response:** Paginated audits with user info (n_code, name), source, ISO + Jalali timestamps, and field-level changes.
-
-**Privacy (#1925):** Operator `ip_address`/`user_agent` are never returned by any `/api/*` endpoint. They remain visible only in the hardware audit modal on the web (`manage_hardware`) and the activity-log page (`manage_users`).
-
-**Record restore (issue #888, #1698):** `POST /api/hardware/audits/{audit}/restore-record` is the record-level counterpart to per-field `rollback`. It takes **no request body** and requires **both** `hardware:read` and `hardware:write` plus `manage_hardware` (the write routes sit inside the hardware read group). Only a `created` audit can be restored, and only while the hardware row is still absent:
-
-- **200** `{"success": true, "message": "سخت‌افزار با موفقیت بازگردانده شد.", "data": {"hardware_id": n}}` — the row is recreated with its original id, the Postgres sequence is advanced past it, and one `rollback` audit records the restore.
-- **422** when the audit is not `created`, the hardware still exists (`use rollback instead`), the audit has no snapshot, or the row was restored concurrently.
-- **403** when the audit's unit cannot be resolved or is outside the caller's scope (fail-closed); **404** for a missing or non-numeric audit id.
-
-**Scope:** Respects organizational scope — users only see audits for hardware in their accessible units (403 otherwise).
-
-**Livewire Component:** "History / تغییرات" modal on `/hardware` page — shows date (Jalali), user, action badge, **source badge**, changed fields (old ← new badges), IP, and a **↺ بازگردانی (rollback)** button per field with confirmation. Rollback restores the field and logs a new `rollback` audit entry.
 
 ### Unit CRUD (`/api/units`)
 
@@ -158,51 +97,6 @@ Unified field-level audit trail (merged with the old `/history` system; `hardwar
 
 > `persons.phone` (#738) is free text, `string(20)` nullable, with **no format validation** (`nullable|string|max:20`) — `0912…`, `+98…` and `0912 345 6789` are all valid, so a regex would reject real rows.
 
-### Ticket CRUD (`/api/tickets`)
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/tickets` | List with filters: `status`, `priority`, `search`, `unit_id`, `assigned_to_me` |
-| GET | `/api/tickets/meta` | Priority and status vocabularies as `{value, label}` pairs (`Ticket::PRIORITY_LABELS` / `Ticket::STATUS_LABELS`). In the write group, `permission:create_ticket` (#2139). |
-| GET | `/api/tickets/target-units` | Destination picker: units with `can_receive_tickets && is_active`, minus the caller's own unit (`person.u_id`), as `{id, name}`. Eligibility only — cross-unit referral is intentional (#818). `permission:create_ticket` (#2139). |
-| POST | `/api/tickets` | Create ticket. The target unit must be both `is_active` and `can_receive_tickets`; otherwise **422** with `errors.unit_id`. The caller's own unit is rejected like the web picker; any other eligible unit is accepted even outside the caller's scope (#2139). Clients should key on `errors.unit_id`, not on the message text. `PUT` never retargets `unit_id`. Accepts optional `files[]` (same `jpg,jpeg,png,pdf,zip,rar` allowlist, 5MB each, at most 5) — files are attached to the ticket's `created` activity (#2140). |
-| GET | `/api/tickets/{ticket}` | Show details. `activities` is capped at the newest 50 rows (the web modal's #1176 cap); older rows are not returned. |
-| PUT | `/api/tickets/{ticket}` | Update subject/content/priority/deadline. **422** if the ticket is closed (`completed`/`rejected`/archived). |
-| DELETE | `/api/tickets/{ticket}` | Delete. **422** if the ticket is closed (`completed`/`rejected`/archived) — `Closed tickets cannot be deleted.`; **422** `Ticket no longer exists.` if the row vanished between binding and the lock. A successful delete writes a `deleted` row to `activity_logs` (subject = the ticket) before the row, its comments and its attachments go away. |
-| POST | `/api/tickets/{ticket}/attachments` | Multipart `file` upload. **201** with the `AttachmentResource` payload (`url` is the authenticated download route). **422** for a closed ticket (`Closed tickets cannot be edited.`), a sixth attachment (`max 5 per ticket`), or an invalid type/size. Every upload writes its own `attachment_added` TaskActivity (#2140). |
-| GET | `/api/tickets/{ticket}/attachments/{attachment}` | Stream one attachment (`ability:tickets:read` + `view_assigned_tickets\|view_all_tickets`). The attachment must belong to the ticket and pass the download-time unit-scope check — both failures are **404** (never 403). `jpg`/`jpeg`/`png`/`pdf` are served inline, everything else as an attachment download; `Content-Type` comes from the stored bytes and `Content-Disposition` uses the normalised filename. Headers: `Cache-Control: private, no-store, max-age=0`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`. A missing row or missing file is **404**. |
-| GET | `/api/tickets/{ticket}/assignees` | Assignable users in the caller's scope, `user_units`-only (#1830), as `{id, name}` from `persons.f_name/l_name`. `permission:manage_unit_tickets` (#2139). |
-| POST | `/api/tickets/{ticket}/assign` | Assign to user (assignee must hold a `user_units` row in the caller's scope) |
-| POST | `/api/tickets/{ticket}/accept` | Accept assigned ticket |
-| POST | `/api/tickets/{ticket}/complete` | Mark complete |
-| POST | `/api/tickets/{ticket}/reject` | Reject an open ticket (`created`/`forwarded`/`accepted`, not archived). Optional `reason` (string, max 500) is recorded in the activity. **422** for a closed/vanished ticket (`Only open tickets can be rejected.` / `Ticket no longer exists.`); **403** when the ticket's source unit is outside the caller's scope. |
-| POST | `/api/tickets/{ticket}/forward` | Forward the ticket to another unit. `unit_id` required and must be an eligible destination (`is_active` + `can_receive_tickets`, same `TicketTargetUnit` rule as the web inbox; its Persian validation message is under `errors.unit_id`); optional `note` (string, max 500). **422** for a closed/vanished ticket (`Closed tickets cannot be forwarded.` / `Ticket no longer exists.`); **403** when the source unit is outside the caller's scope. The destination unit is notified; no creator notification and no `activity_logs` row. |
-
-- **Actor payload (#2144):** every `user` / `assignee` object — list, details, `activities[].user`, and the `store`/`update`/`assign`/`accept`/`complete` responses — is `{id, n_code, name, is_active}`. `name` is the flat display name resolved session-free through `ActorLabel::name()` (never the session-cached `User::name` accessor); it is `null` when the account has no person record. Soft-deleted accounts are eager-loaded with `ActorLabel::eagerLoadActor()` and keep their real `name` with `is_active: false`. `n_code` stays unmasked (the `@n_code` mention syntax keys on it; masking is a separate PII decision). No nested `person` object is returned (#1689).
-
-List filters (#2145; the old row above claimed `assignee_id`, which never existed):
-
-- `search` (max 100 chars) reuses the web inbox's folded search over `subject` and `ticket_code` — `TicketsQueryScopes::applyTicketSearch()`, so Persian yeh/kaf, alef variants, ZWNJ and Persian digits match their canonical spelling, and `%`, `_`, `\` are literals. `content` is **not** searched. Matching is case-sensitive like the web search, so a lowercase `t-…` does not find a stored `T-…`. `search[]=x`, a non-string value or >100 chars is a **422**.
-- `unit_id` is a raw filter on the same fail-closed scope as the list: an id outside the caller's accessible units returns an **empty page**, not a 403.
-- `assigned_to_me` is validated as a boolean (`1`/`0`); `0` disables it, an invalid value is a **422**.
-
-### Ticket Comments (`/api/tickets/{ticket}/comments`)
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/tickets/{ticket}/comments` | List root comments (`?threaded=true` includes children, paginated) |
-| POST | `/api/tickets/{ticket}/comments` | Create comment (`body` required, `parent_id` for replies, max depth 3) |
-| GET | `/api/tickets/{ticket}/comments/{comment}` | Show comment with children + reactions |
-| PUT/PATCH | `/api/tickets/{ticket}/comments/{comment}` | Update (author only, within 15 min) |
-| DELETE | `/api/tickets/{ticket}/comments/{comment}` | Soft delete (author or admin/`manage_unit_tickets`); replies are soft-deleted with the parent |
-| POST | `/api/tickets/{ticket}/comments/{comment}/react` | Add reaction (`+1,-1,heart,tada,rocket,eyes`; idempotent) |
-| DELETE | `/api/tickets/{ticket}/comments/{comment}/react` | Remove reaction |
-| GET | `/api/tickets/{ticket}/comments/{comment}/reactions` | List reactions grouped with counts + users |
-
-Web UI: `TicketComments` Livewire modal on the tickets inbox page (add/reply/edit/delete/reactions).
-**Actor payload (#2144):** the root author, every reply author, and `reactions[].users` all use the same flat `{id, n_code, name, is_active}` shape as the ticket actor payload above. Root and replies are resolved by the same `ActorLabel::eagerLoadActor()` eager load.
-**Gotchas:** notifications use `NotificationService::send()` (static; NOT `create()`) and `route('tickets.inbox')` — `tickets.show` does not exist.
-
 ### Todo CRUD (`/api/todos`)
 
 | Method | URL | Description |
@@ -214,7 +108,6 @@ Web UI: `TicketComments` Livewire modal on the tickets inbox page (add/reply/edi
 | DELETE | `/api/todos/{todo}` | Delete |
 | POST | `/api/todos/{todo}/toggle-complete` | Toggle completion |
 
-Null-unit contract (#838, #917): a todo with `unit_id = null` belongs to its creator — the list, profile, search, and ticket picker show it only to the creator, and it serializes with `"unit": null` (key present, value null).
 
 Date filters (all Gregorian, all on `start_at`):
 - `?date=Y-m-d` — one day.
@@ -227,11 +120,9 @@ Date filters (all Gregorian, all on `start_at`):
 |---|---|---|
 | GET | `/api/reports/units` | Unit statistics |
 | GET | `/api/reports/todos` | Todo statistics |
-| GET | `/api/reports/tickets` | Ticket statistics |
 
 #### The daily window (issue #736)
 
-`by_day` in both `/api/reports/todos` and `/api/reports/tickets` covers a **window**, not the whole
 history. One definition is shared by the API and every UI chart:
 
 | Param | Default | Range | Behaviour |
@@ -251,13 +142,11 @@ instead of re-deriving its filters. The API takes the window from `?days=`; the 
 pass their own date-from/date-to picker bounds — `DailySeries::between()` **keeps that range**
 (capped at `MAX_DAYS = 365`) rather than only its day count, so a past window charts the days the
 user picked instead of "N days ending today" (#866) — and the dashboard trend uses
-`Dashboard::TICKET_CHART_DAYS`.
 
 > Deliberately **not** read from `daily_reports`: that table is written by
 > `reports:generate-daily` at 06:00, so it is always a day behind, and a failed schedule
 > silently becomes a hole in the chart.
 
-`tickets.completed_at` is indexed (`2026_09_29_000001`) — every average-resolution-time aggregate
 filters on `completed_at IS NOT NULL`, and without it those queries full-scan.
 
 ### HR (`/api/hr`)
@@ -284,115 +173,6 @@ filters on `completed_at IS NOT NULL`, and without it those queries full-scan.
 
 Web pages: `/hr-dashboard` + `/hr/org-chart` (permission `view_hr_dashboard`).
 
-### Zabbix (`/api/zabbix`)
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/zabbix/traffic` | Network traffic from Zabbix — item IDs must be registered on an active `zabbix_devices` row (else 422) |
-| GET | `/api/zabbix/multi-latest` | Multi-item latest values (cached) — same active-device allowlist (any unregistered ID rejects the whole request, 422) |
-
-**Item-ID allowlist (#1621):** both endpoints accept only item IDs present on an **active** `zabbix_devices` row (`ZabbixDevice::registeredItemIds()` — the union of the five id columns). The check runs inside validation, before any cache key is built or the upstream is called, so an unregistered ID never mints a cache entry. An empty registry is fail-closed (`Rule::in([])` rejects everything). Malformed input stays 422 with the same per-field keys; the 503 upstream contract is status 503 with `{"message": "Service temporarily unavailable"}` (the body key was normalized from `error` in T2/#2211).
-
-**Duration allowlist and canonical cache (#2471):**
-
-- `/api/zabbix/traffic` accepts `duration` only from the seven widget presets (`1800`, `3600`, `7200`, `14400`, `21600`, `43200`, `86400`) union the `initial_duration` values of **active** devices within 60–86400; any other value (including the `+3600` string alias) is 422 before any cache or upstream access. Absent/null still defaults to 3600. `initial_duration` outside 60–86400 remains 422 (out of scope).
-- `/api/zabbix/multi-latest` uses one canonical cache key over the whole sorted, deduped active registry (`multi_latest_all_<sha1>`), fetches that full set in one batched `item.get`, and returns only the requested deduped subset (`id => float|null`, no unrequested items). A registry save/delete changes the key; upstream failures stay 503 and uncached; the 240s fresh / 300s stale window is unchanged.
-
-**Typed transport (issue #741):** controllers depend on the `App\Services\Zabbix\ZabbixClient` interface, not on `ZabbixService` directly.
-
-- `ZabbixResult` is a final value object: `success($data)` / `fail($failure, $message)`, read via `isOk()`, `failed()`, `data()`, `failure()`, `message()`. Failure kinds are `timeout`, `connection`, `invalid_response`, `error`.
-- `ServiceZabbixClient` is the only implementation (bound in `AppServiceProvider`); it is the single place raw service calls get classified.
-- Both controllers map a failure to **503** with `{"message": "Service temporarily unavailable"}`. The typed result is the primary guard; the controllers still keep a `try/catch (\Throwable)` backstop that maps to the same 503 — do not remove either layer or the 503 mapping.
-- `tests/Unit/ZabbixAdapterTest.php` proves every classification (timeout, connection refused, HTTP error status, invalid JSON, unexpected throw) against a **stub client, with no Zabbix server**.
-- **Connection test (issue #713):** `ZabbixService::testApiConnection()` calls the real `apiinfo.version` RPC and throws unless the response carries a string `result`; `testConnection()` checks API reachability before item existence and surfaces the reported version.
-- **Per-page batching:** `/it/networks` and `/it/wireless` each issue **one batched poll**, not one request per gauge/widget.
-- **Client-side unreachable state (#703):** the two widgets show «دسترسی به سرور مقدور نمی باشد» for a **connection failure only**; a 422 from bad or unregistered item ids must keep surfacing as an error so real bugs stay visible. Both widgets clear `error` at the start of each fetch, so it does not linger after recovery. e2e `tests/e2e/it/zabbix-unavailable.spec.ts`.
-
-### Zabbix sync observability (issue #740)
-
-`zabbix_sync_logs` — one row per `SyncZabbixJob` run (migration `2026_09_30_000002_create_zabbix_sync_logs_table.php`), model `App\Models\ZabbixSyncLog`.
-
-- Columns: `success`, `error`, `ran_at` (indexed).
-- `failed()` runs **only after the queue exhausts its tries**, so one job failure produces exactly one row — retries do not produce extra failure rows. It also calls `report($exception)` alongside `Log::error()`, so a dead log channel still records the failure.
-- **A missing item-id configuration is now a recorded failure**, not a warning nobody reads: with `services.zabbix.out_item_id`/`in_item_id` unset the job writes a failure row (before #740 a misconfigured deployment stayed silently broken for weeks).
-- **Dashboard banner:** `getZabbixSyncStatusProperty()` reads the **latest row only** and renders `ok` / `stale` (last run old) / `failing` (last run failed), distinguishing «نمایش از کش قدیمی» from «داده ترافیک در دسترس نیست».
-- Tests: `tests/Feature/SyncZabbixObservabilityTest.php`.
-
-### GIS Disease Layer (issue #1245)
-
-Three aggregate-only endpoints for the disease map (#1246 consumes them). They ride the existing
-`gis` group — `auth:sanctum` + `ability:gis:read` + `role_or_permission:map|bw` — and do **not**
-require `manage_diseases`.
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/gis/diseases` | Active diseases only (`id`, `name_fa`, `slug`), ordered by `sort`, `id`. Uncached. |
-| GET | `/api/gis/disease-stats` | Scope-wide `{cases, population, rate}` for the period, no envelope |
-| GET | `/api/gis/disease-map` | GeoJSON `FeatureCollection` for the period, region or unit layer |
-
-Parameters (shared by `disease-stats` and `disease-map`):
-
-| Param | Default | Notes |
-|---|---|---|
-| `disease` | — (required) | Any existing disease id. **Inactive diseases remain readable**: the catalogue hides them, but their historical cases must still chart. |
-| `from`, `to` | current Persian year | Jalali `Y/m/d` only, parsed strictly — an impossible date (`1405/12/30` in a non-leap year, month 13) is a `422`, never silently normalised. Inclusive. Esfand's length comes from the calendar. |
-| `zoom` | `0` | `0..22`. Below `9` → region choropleth, `9+` → unit markers. `meta.zoom_switch` carries the real value so the client never hard-codes it. |
-| `bbox` | — | `minLon,minLat,maxLon,maxLat`. Validated by the same normaliser the cache key uses; malformed → `422`. Region polygons filter with `ST_Intersects`, unit points with `lat`/`lng` between. |
-
-`disease-stats` response:
-
-```json
-{"cases": 34, "population": 42000, "rate": 8.1}
-```
-
-`rate = round(cases / population × 10000, 1)`; `null` when the population is missing or zero
-(never `0` — "no denominator" is not "zero rate"). `population` is the sum of each unit's latest
-recorded year; it is never read from an upper-layer row.
-
-`disease-map` response:
-
-```json
-{
-  "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "id": "region:12",
-      "geometry": {"type": "Polygon", "coordinates": [[[48,36],[49,36],[49,37],[48,36]]]},
-      "properties": {"level": "county", "region_id": 12, "name": "…", "cases": 4, "population": 1000, "rate": 40.0, "class": 2}
-    }
-  ],
-  "meta": {"level": "mixed", "zoom_switch": 9, "classes": 5, "breaks": [2.0,4.0,6.0,8.0], "fallback_provinces": 1, "unmapped_cases": 0}
-}
-```
-
-- **Region mode** draws county polygons. A province whose counties lack boundaries falls back
-  **all-or-nothing** to one province polygon (cases summed, `level = "province"`); a province with
-  no boundary at all is dropped rather than centroided. `meta.level` is `county`, `province`,
-  `mixed` or `none`; `meta.fallback_provinces` counts provinces that actually fell back.
-- **Unit mode** draws one `Point` per accessible **base** unit (types `8, 9, 10, 18`) that is
-  active and has coordinates. Units without cases are present with `cases = 0` so the layer never
-  looks empty. `meta.breaks = []`, `meta.classes = 0`.
-- `class` is the quantile bucket (`0..count(breaks)`, `null` when `rate` is `null`); `meta.breaks`
-  are the 4 quantile boundaries (fewer when there are fewer distinct rates). Both are additive
-  and excluded for suppressed cells. Complementary suppression (#2433): when any unit cell in the
-  scope is suppressed, `disease-stats` suppresses its scope total too (`cases: null`, `rate: null`,
-  `suppressed: true`) so combining it with disclosed map markers cannot reveal a small cell.
-  fields, safe for an older client to ignore.
-- `meta.unmapped_cases` reports cases that sit on no drawn feature (subject unit with no region,
-  or a non-base unit) — they are surfaced, never guessed into a neighbouring polygon. `meta` is
-  computed before `bbox` filtering, so a viewport never changes it.
-- **PII:** the payload carries counts, rates and organizational names only. No patient id, national
-  code, name, birth date, gender, city or dynamic field value ever appears (decision 18).
-
-Cache: namespace `disease_maps`, TTL 60 minutes, keyed by scope hash + disease + Jalali range
-(+ `mode`/`bbox` for the layer). Seven disease-domain models (`Disease`, `DiseaseCase`,
-`DiseaseFieldDef`, `Patient`, `UnitPopulation`, `Region`, `Boundary`) plus `Unit` bump the
-namespace on `created`/`updated`/`deleted`, so a write makes stale entries unreachable instead of
-serving them. **Known limit:** a bulk `DB::table()` update/delete fires no model event and does not
-bump the namespace until the TTL expires. `cache:prune-stale` only audits versions — it deletes
-nothing.
-
 ### Notifications (`/api/notifications`, issue #690, read/write split #1002)
 
 Four self-scoped endpoints: every query is filtered by the token holder's `user_id`, so another
@@ -414,13 +194,10 @@ List item shape (`NotificationResource`, 11 keys — `id` is a UUID string, `bod
   "data": [
     {
       "id": "9b2f0c1e-6a4d-4c3f-9d1a-0e7b5c2f8a11",
-      "type": "ticket_created",
       "title": "…",
       "body": "…",
       "icon": "o-bell",
       "color": "text-info",
-      "url": "/tickets/inbox",
-      "data": {"ticket_id": 42},
       "is_read": false,
       "read_at": null,
       "created_at": "2026-12-02T08:00:00.000000Z"
@@ -475,20 +252,14 @@ row above). No request body is validated on any of the four.
 ### GIS Map Layers (`/api/gis/*`, issues #690, #895, #1743)
 
 Five read-only GeoJSON/aggregate endpoints. All ride the `gis` group — `auth:sanctum` +
-`ability:gis:read` + `role_or_permission:map|bw` — and `/hardware` and `/tickets` add one data
-permission each (nested = **AND**, #1743): `role_or_permission:manage_hardware` and
-`role_or_permission:view_assigned_tickets|view_all_tickets`, the same permissions that guard the
-identical data on `/api/hardware` and `/api/tickets`. Per-route auth table:
+permission each (nested = **AND**, #1743): `role_or_permission:manage_maintenance` and
 `docs/agents/api-auth.md` → "API Token Abilities". Results are cached 60 minutes in the `gis`
 namespace, keyed by scope hash + normalized `bbox` (4-decimal rounding) + endpoint + canonical
-filters, and the namespace is bumped on hardware/person changes.
+filters, and the namespace is bumped on person changes.
 
 | Method | URL | Description |
 |---|---|---|
 | GET | `/api/gis/units` | GeoJSON `FeatureCollection` (no `meta`), one `Point` per accessible unit that has `lat`/`lng`. Feature `id` = unit id; `properties`: `id`, `name`, `unit_type_id`, `parent_id`, `region_id`, `lat`, `lng`. Ordered by `id`, **silently `limit(1000)`** — the lowest ids are kept, with no flag in the payload. |
-| GET | `/api/gis/hardware` | `FeatureCollection` of hardware, placed at its person's unit coordinates (direct JOIN; no `content`-like payload). Feature `id` = hardware id; `properties`: `id`, `n_code`, `pc_name`, `type`, `os`, `cpu`, `ram`, `hdd`, `shutdown` (bool), `mark` (bool), `unit: {id, name}`, `person: {n_code, name}`. Ordered by `id`, **silently `limit(1000)`**. |
-| GET | `/api/gis/tickets` | `FeatureCollection` of tickets at their unit's coordinates. Feature `id` = ticket id; `properties`: `id`, `ticket_code`, `title` (the ticket's `subject`), `priority`, `status`, `unit: {id, name}`. `geometry` is `null` when the unit row is missing. The body column is never selected. Ordered by `id`, **silently `limit(1000)`**. |
-| GET | `/api/gis/stats` | Viewport counts with **no envelope**: `{"units": n, "hardware": n, "open_tickets": n}`. "Open" is `Ticket::open()` (created/forwarded/accepted, not archived) — `rejected` is closed (#1728). |
 | GET | `/api/gis/clusters` | `FeatureCollection` of grid-bucketed units for low zoom levels. Features have **no `id`** (unlike the other four) and `properties` contains only `count`; `geometry` is the bucket's average point. Grid size `max(0.005, 0.5 / 2^(zoom-2))`. Not limited. |
 
 Parameters (validated by `app/Http/Requests/GisRequest.php`; anything else is ignored):
@@ -496,15 +267,9 @@ Parameters (validated by `app/Http/Requests/GisRequest.php`; anything else is ig
 | Param | Applies to | Notes |
 |---|---|---|
 | `bbox` | all five | `minLon,minLat,maxLon,maxLat`; malformed → **422** (#1721). Absent or empty = no viewport filter. |
-| `type` | `hardware` | Hardware `type` substring match (`LIKE %…%`) after Persian normalization. The cache-key segment is that same normalised value. Non-string or longer than **255** → **422** (#1811, #2109). |
-| `shutdown` | `hardware` | `boolean` after `"true"`/`"false"` are normalised to `"1"`/`"0"`; anything else → **422** (#2080). A present-but-false value filters `shutdown = false`. |
-| `mark` | `hardware` | Same boolean rule, normalisation and cache-key treatment as `shutdown` (#2080). |
-| `priority` | `tickets` | Exact `priority` equality against `Ticket::PRIORITIES` (`low`/`normal`/`urgent`). Any other value → **422** (#2109), matching `/api/tickets`. |
-| `status` | `tickets` | Exact `status` equality against `Ticket::STATUSES`. Any other value → **422** (#2109), matching `/api/tickets`. |
 | `zoom` | `clusters` | `0..22`; out of range → **422** (#1805). Default `10` when absent; ignored by the other four. |
 
 Errors: **401** without a token; **403** for a missing ability, a missing `map|bw`, or a missing
-`manage_hardware` / `view_assigned_tickets|view_all_tickets` on the two data endpoints; **422**
 only for the validation failures above. There is no 404 — every endpoint answers with an empty
 `features` array / zero counts when the scope or viewport has no rows.
 
@@ -529,29 +294,6 @@ Example (units):
 
 ## UI Features
 
-### Hardware Inventory Page (`/hardware`)
-
-- **Quick Filters:** One-click presets (laptops, servers, SSD, 16GB+, shutdown devices)
-- **Advanced Filters:** Toggle panel with 12+ filter fields (type, OS, CPU, RAM, HDD, net type, shutdown status, mark, person, unit, semat)
-- **Bulk Actions:** Multi-select checkboxes — delete, mark/unmark devices in bulk
-- **Status Badges:** Visual indicators (active 🟢, shutdown ⬛, marked ⚑)
-- **Unit Column (واحد):** Displays the organizational unit for each hardware record, sourced from `person.unit.name`. Visible by default, toggleable via column panel.
-- **Export to Excel:** Button exports current filtered data as `.xlsx` — respects active filters (type, OS, CPU, RAM, HDD, shutdown, mark, person, unit, semat, search) and visible columns. Uses session-based state transfer from Livewire to controller (`HardwareExportController`). Route: `GET /hardware/export`.
-- **Column Visibility:** Toggle columns on/off via a panel
-- **Mobile Card Layout:** Table auto-converts to cards on small screens
-- **Real-time n_code Validation:** Live validation against `persons` table with name/unit display
-- **History / تغییرات modal (Audit Trail):** per-device history button (🕐) opens a modal showing the unified `hardware_audits` trail — action badge, **source badge** (وب/API/ایمپورت/گروهی), user, IP, Jalali timestamp, field-level diff (old ← new), action filters (همه/ایجاد/ویرایش/حذف/علامت گروهی/حذف گروهی/بازگردانی), and a **↺ بازگردانی** rollback button per field (with confirmation). Rollback restores the field value and logs a new `rollback` audit entry.
-
-### Hardware Import (`/hardware/import`)
-
-- Excel/CSV import with validation
-- Persian normalization for search fields
-- Bulk create with duplicate handling
-- **Route & permission:** Livewire page `hardware.import-hardware.import-hardware` (`routes/web.php`), inside the `auth` + `role_or_permission:manage_hardware` group.
-- **File cap:** `xlsx`/`xls`/`csv`, `max:10240` (10 MB).
-- **Behavior:** two-step flow — `import()` builds a preview via `App\Imports\HardwareImport` (ToCollection + WithHeadingRow, scope-filtered), `confirmImport()` applies it. Both are fail-closed: without an import scope (`hasImportScope()`, `AccessService::accessibleUnitIds()`) nothing is imported. `duplicate handling` on the existing hardware records becomes a create/update preview per row (create rows highlighted, update rows show the changed fields).
-- Persons are matched/linked by `n_code` during the import; the persons Excel import itself is a separate page, `/kargozini/persons/import` (`manage_personnel`), which runs `App\Imports\PersonImport`.
-
 ### Maps (`/maps`)
 
 - Unit map, county map, point map, route maps — all with organizational scope applied (the old interactive map was removed as dead code, issue #775)
@@ -559,21 +301,8 @@ Example (units):
 - **Map container:** shared `maps.map` component renders `#map` with `h-[80lvh]`; pages must NOT wrap it in a Bootstrap `container` class (restricts width) — use `relative` so overlays position correctly; `invalidateSize()` runs after init + on resize so Leaflet never locks a half-width
 - **Gotchas:** county map query joins `boundaries` — always qualify `regions.id` (ambiguous column error on pgsql otherwise)
 
-### Zabbix Device Management (`/it/zabbix-devices`) — issue #698
-
-- **Why:** `/it/networks` (25 traffic charts) and `/it/wireless` (14 gauges) baked Zabbix item IDs into the Blade components — retargeting a device after a Zabbix re-discovery meant a code change + deploy.
-- **Table `zabbix_devices`:** `type` (`network` | `wireless`), `out_item_id` / `in_item_id` (network pair), `signal_item_id` / `frequency_item_id` / `response_item_id` (wireless trio), `initial_duration` (default 3600), `min` / `max` (gauge range, wireless defaults -85 / -45), `sort_order`, `is_active`.
-- **Model `App\Models\ZabbixDevice`:** scopes `active()`, `ordered()`, `ofType()`; `itemIds()` returns every non-empty item ID; `saved` / `deleted` bump the `zabbix_devices` version counter.
-- **Seed:** `database/seeders/ZabbixDeviceSeeder` copies the 39 formerly hardcoded rows verbatim (25 network + 14 wireless) and runs from `DatabaseSeeder`; re-running it is idempotent.
-- **Display pages** read `ZabbixDevice::query()->active()->ofType(...)->ordered()` through `CacheInvalidationService::remember('zabbix_devices', …, 5 min)` and map to the exact array shape the child components already take — `it.network-traffic-chart` and `it.multi-gauge` are untouched. When the table is empty they render «دستگاهی برای نمایش ثبت نشده است.»
-- **Permissions:** viewing stays behind `map`; managing requires the new `manage_zabbix` permission (created in `PermissionSeeder`, granted to `admin` by `RoleSeeder`). Guest → 302 `/login`, authenticated without the permission → 403.
-- **«تست اتصال»** per row calls `ZabbixService::testApiConnection()` **first** (issue #713), then the item values; missing item IDs and any `Throwable` become an inline red badge (`connectionResults`) — never a 500. A reachable API reports its Zabbix version.
-- **Cache namespace:** `zabbix_devices`, registered in `PruneStaleCache::NAMESPACES`.
-- **Tests:** `tests/Feature/ZabbixDeviceTest.php` (22) and e2e `tests/e2e/it/monitoring.spec.ts` (7).
-
 ### Other Pages
 
-- Dashboard, users management, units (chart/map), roles/permissions, settings, profile, notifications, todos, tickets, tools (Zabbix), reports, activity log, kargozini (HR), IT monitoring
 - **HR Dashboard** (`/hr-dashboard`, permission `view_hr_dashboard`): personnel stats (by unit/semat/tahsil/estekhdam/radif) + vacancies; **Org Chart** (`/hr/org-chart`): recursive unit tree with expand/collapse, personnel counts, empty-unit badges. Since #704 the tree itself is the reusable `unit.tree` component (views under `resources/views/livewire/unit/`, queries in `App\Services\UnitTreeService`); the HR page contributes only the badge view (`resources/views/livewire/hr/personnel-badge.blade.php`) and the `unit-selected` detail panel. Page and badge views live under `resources/views/livewire/hr/`, the shared tree under `resources/views/livewire/unit/`. Aggregations cached 5 min per org scope (`hr:dashboard:*`, `hr:orgchart:*`).
 
 ### Help System (راهنما)
@@ -583,7 +312,6 @@ In-app help is a per-page modal (`?` button in page headers):
 - **Components:** `resources/views/components/help/` — `button.blade.php` (dispatches the `help-open` DOM event with the section) + `modal.blade.php` (reads its `section` prop into `data-section`, switches content with Alpine `x-if` on `helpSection`, opens by setting the page's `showHelpModal` property); `app-components.js` listens for `help-open` on `document` and reads the section list from the modal's `data-sections` dataset (`noHelpContent()`)
 - **Content:** one file per section under `resources/views/components/help/content/<section>.blade.php`, registered in `config/help.php` (single source of truth, #1535 Phase 0); the modal iterates the registry with `@include`, no `help-content:` alias, no `x-if` cases to add
 - **Wiring a new page:** add `public bool $showHelpModal = false;`, `<x-help:button section="<section>" wireModel="showHelpModal" />` in the header actions, and `<x-help:modal wireModel="showHelpModal" section="<section>" />`; create the content file + add the section to `config/help.php`
-- **Sections (27):** dashboard, hardware, hardware-import, persons-import, personnel, units, tickets, todos, reports, maps, settings, roles, permissions, users, activity-log, networks, wireless, tools, search, profile, hr-dashboard, disease, maintenance, org-chart, zabbix-devices, select-context, change-password
 - **Gotchas:** escape Blade directives in content with `@@` (e.g. `@@can(...)`); use only icons present in the heroicons set (`o-*` in `vendor/blade-ui-kit/blade-heroicons/resources/svg/`)
 - **Tests:** `tests/Feature/HelpSystemTest.php` — page renders + all 27 content sections render; `tests/Feature/HelpSectionGuardTest.php` pins every call site's `section`
 
@@ -648,16 +376,12 @@ Blade:
 ### Performance (recent fixes pattern)
 
 - Cache hot queries with `Cache::remember(...)` (stats, notification bell, search, tools) and invalidate on writes
-- Version-counter invalidation: `hardware_stats_version` bumps on hardware writes; stats keys `hardware_stats:v<N>:<md5(accessibleIds)>` become unreachable and expire via TTL (driver-agnostic, avoids full cache flush)
 - Per-scope cache keys MUST hash the accessible-unit list through `App\Support\ScopeCacheKey::hash()` (#1179) — it normalizes the members to `int` and sorts them, so the key depends on the SET of units and not on the order the recursive CTE happened to return them. Hashing the raw list (`md5(implode(',', $ids))` / `md5(json_encode($ids))`) is a bug: the same scope can mint two keys and the shared cache entry is lost. `GisController::gisCacheKey()` is the one documented exception (it hashes with `strval` + `SORT_STRING`, and its keys must stay stable)
 - Eager-load relationships (`with('person.unit')`) in list queries
 - Limit API pagination to max 100 per page
 - Use recursive CTE via raw SQL for unit hierarchy queries; `Unit::ancestorIds()` for ancestor chains
-- Add composite indexes for hot filter paths (e.g. `(task_id, status)` on tickets, `(user_id, created_at)` on activity_logs)
 - Apply `PersianNormalizer` on all text search inputs
-- pg_trgm GIN indexes back leading-wildcard `LIKE` search on `persons` (fullname forms), `hardwares` (pc_name/comments/type/ip_valid/ip_local/mac), and `units.name` (added 2026-08-26)
 - HR analytics endpoints (`stats`, `headcountTrend`, `vacancyTrend`, `staffingRatio`, `loadSubtree`) aggregate in a single pgsql pass and cache the result. `headcountTrend`/`vacancyTrend` are cumulative monthly stocks over a `generate_series` window (DailySeries pattern, #736/#952): `months=12` yields exactly 12 buckets oldest-first, empty months read as zero, the stock basis is `created_at` (`hire_date` is unpopulated), and `?months=` follows the `ReportDays` contract (0/negative/above-24 are 422). `loadSubtree` is cached under the `unit_hierarchy` version so it invalidates with `descendantIds`
-- **Monitoring note (no code change needed):** `TicketComments::loadTicket()` eager-loads only two levels (`comments.user.person` + `children.user.person`); with max comment depth = 3 this is sufficient and not an N+1. Revisit only if depth grows or tickets accumulate very large comment trees
 
 ---
 
@@ -700,8 +424,6 @@ REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 REDIS_PASSWORD=123
 
-ZABBIX_URL=http://127.0.0.1:8443/api_jsonrpc.php
-ZABBIX_TOKEN=...
 # ── Map gateway (#2194) ──
 # One host and scheme for tiles, routing and geocoding; each service adds its
 # own gateway port and path prefix. Change MAP_SERVER_SCHEME to https once.
@@ -831,7 +553,6 @@ Once installed, an agent (or a developer in a terminal) answers structural quest
 
 ```bash
 codegraph explore "how does AccessService accessibleUnitIds resolve unit hierarchy"
-codegraph query "HardwareAuditObserver" --limit 5
 codegraph status .
 ```
 

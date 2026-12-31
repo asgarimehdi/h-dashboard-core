@@ -337,7 +337,7 @@ jobs:
           test "${EXECUTED}" -gt 0
 
       - name: Assert no test file runs zero tests
-        # Issue #935 — `tests/Feature/TicketWorkflowTest.php` sat in the suite
+        # Issue #935 — a test file sat in the suite
         # for a year executing nothing: seven `public function <noun>` methods
         # that PHPUnit never collects. Coverage is a ratio, so it never moved.
         run: php scripts/find-dead-test-files.php
@@ -1413,7 +1413,7 @@ jobs:
   #
   # Shard composition is balanced by *measured* mutant score, not by layer
   # purity: a pure Http/Domain/Support split leaves the support shard at
-  # 36.67% (HardwareImport + NormalizePersianText + PersianNormalizer are
+  # 36.67% (NormalizePersianText + PersianNormalizer are
   # mostly untested), below the 41% floor. The three shards below are the
   # unique directory-atomic partition that clears 41% on every shard with
   # the widest margin (scores 42.40 / 41.89 / 44.86 on run 46244877278).

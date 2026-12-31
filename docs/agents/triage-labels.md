@@ -31,7 +31,7 @@ label set instead of defining it; a role with no label is handled by a comment.
 - **Priority:** `P0` (Critical), `P1` (High), `P2` (Medium), `P3` (Low)
 - **Kind of work:** `perf`, `improve`, `security`, `tests`, `docs`,
   `documentation`, `dx`, `bug`, `dependencies`, `direction`
-- **Area:** `api`, `hardware`, `hr`, `personnel`, `kargozini`,
+- **Area:** `api`, `hr`, `personnel`, `kargozini`,
   `vendor-management`, `purchase-order`, `flutter`, `theme`, `ui/ux`, `ux`
 - **State:** `ready`, `busy`, `reviewed`, `question`
 - **Test gaps:** `missing-test` (no coverage), `need-test` (feature/area lacks

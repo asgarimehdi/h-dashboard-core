@@ -31,8 +31,6 @@
   `unpkg.com`, so it is **not registered** (`OpenApiServiceProvider` exposes only
   the gate-protected `/docs/api.json` document). There is no external runtime
   load from the API contract; browse `docs/api/openapi.json` locally instead.
-- **Server egress:** nothing reaches the public internet by default. Zabbix
-  (`ZABBIX_URL`) and every map service (`MAP_SERVER_*`, with per-service
   `MAP_*_PORT` / `MAP_*_PATH`) are expected to be internal (`127.0.0.1`);
   Sentry and mail only egress when configured.
 - **Build / install:** `composer install`, `npm install`, `docker pull` and
@@ -63,8 +61,6 @@ row carries `file:line` and local/external, never a general description.
 | 10 | `config/map.php:27-31` | definition | `tile_url_template` composed by `App\Support\MapGateway` from `MAP_SERVER_*` + `MAP_TILES_*` | source of truth | `MAP_SERVER_*` + `MAP_TILES_*`; `TILE_URL_TEMPLATE` override |
 | 11 | `resources/views/livewire/maps/route.blade.php:15-16,58` | JS + fetch | Leaflet/LRM local; OSRM `config('map.routing_url')` (`MAP_ROUTING_PATH`, `/routing`) | local/internal | `MAP_SERVER_*` + `MAP_ROUTING_*` |
 | 12 | `resources/views/livewire/maps/route2.blade.php:22-24,96` | JS + fetch | Leaflet/LRM local; geocoding `config('map.geocoding_url')` (`/nominatim`); OSRM same `routing_url` | local/internal | `MAP_SERVER_*` + `MAP_GEOCODING_*` / `MAP_ROUTING_*` |
-| 13 | `resources/views/livewire/map/map-dashboard.blade.php:155` | fetch | `/api/gis/*` (same origin) | local | — |
-| 14 | `resources/js/zabbix-gauges.js:291` (traffic), `:415` (multi-latest) | fetch | `/api/zabbix/*` (same origin) | local | — |
 | 15 | `resources/js/todo-calendar.js` dynamic `import('./todo-calendar-fullcalendar')` (#2081) | JS + CSS | Vite async chunk `public/build/assets/todo-calendar-fullcalendar-*.js` / `*.css` | local, /todo only | — |
 | 16 | `resources/views/livewire/dashboard.blade.php:655-656`, `reports/advanced.blade.php:672-673`, `reports/{persons,units,todos}.blade.php`, `hr/dashboard.blade.php:172`, `it/network-traffic-chart.blade.php:55` | JS | `js/chart/highcharts.js` (+ `accessibility.js` only on dashboard/advanced) | local | — |
 | 17 | `vendor/amnuts/opcache-gui/index.php:536-538` | CDN scripts | `cdnjs.cloudflare.com` → React 18 / ReactDOM 18 / axios | **external — `/op`, local-only** | — (needs a code change; separate issue) |
@@ -104,7 +100,6 @@ Two different questions hide behind "does it work offline":
 
 | Page group | Works in mode (a) | Empty / broken |
 |---|---|---|
-| Dashboard, lists, forms, tickets, settings, search | fully | — |
 | Reports (Highcharts, jalalidatepicker, FullCalendar) | fully | — |
 | 6 non-routing map pages: `/maps/county`, `/maps/unit`, `/maps/point`, `/map`, `/reports/map-no-boundary`, `/units/{id}/map` | UI, pan/zoom, popup, GeoJSON layers from the server, draw | **basemap grey/empty** (tiles from the internal Gateway) |
 | `/maps/route` | route if the internal OSRM is up | no basemap; without internal OSRM the route is not computed (unrelated to the internet) |
@@ -118,7 +113,6 @@ Two different questions hide behind "does it work offline":
 
 | Destination | Location | Needs the internet? |
 |---|---|---|
-| Zabbix API | `config/services.php:38` → `ZABBIX_URL` | no — internal network |
 | Sentry | `config/sentry.php`, `SENTRY_LARAVEL_DSN` | only when a DSN is set (empty by default) |
 | Mail | `MAIL_*` | only when mail sending is enabled |
 | OSRM / Nominatim | `config/map.php:5-27,30-37` | no — `127.0.0.1` |
@@ -168,7 +162,6 @@ config default; (4) empty with `\b`; (5) two lines; (7) zero `fetch`/`caches`.
 Chromium (headless) against the local stack with every non-`127.0.0.1` request aborted,
 after a hard load of each page:
 
-- Dashboard, lists, tickets, todo, settings, search, reports: **zero external requests,
   zero console errors**.
 - The eight map pages: **only the shared Gateway's tile requests fail** when that
   internal service is down (pre-#2194 the tile host was
@@ -178,8 +171,6 @@ after a hard load of each page:
 - `/op` in `APP_ENV=local`: the three cdnjs scripts fail and React throws
   `React is not defined`, leaving the root empty — the deliberate witness.
 - `/maps/route`: the Gateway at `127.0.0.1:8080/routing` is refused in this
-  environment (local, not internet); `/it/networks` and `/it/wireless` return 503
-  while Zabbix is down (local, not internet).
 
 ## Gaps / unverified
 
@@ -229,9 +220,7 @@ after a hard load of each page:
   `app.blade.php:405` really is a comment, yet the `livewire:init` listener at `:412-415`
   calls `Swal.fire` with no other provider anywhere in source or `public/build/assets`;
   it throws `ReferenceError`, so every `dispatch('swal', …)` is a silent no-op — the 11
-  call sites in `app/Traits/TicketsInboxFlow.php` (`:273`, `:318`, `:321`, `:361`,
   `:374`, `:387`, `:416`, `:431`, `:449`, `:460`, `:579`), plus `todo/todo.blade.php:253`
-  and `tickets/⚡inbox.blade.php:282,338,455`. Recorded here, not fixed — phase 1
   touches no code.
 - **Automated guard:** `tests/Feature/NoExternalRuntimeAssetsTest.php` (issue #1307) pins the
   table above — three entries in `self::ALLOWLIST` plus the one in `self::VENDORED_DEFAULTS`

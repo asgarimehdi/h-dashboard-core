@@ -4,6 +4,9 @@
 
 این اسناد از مخزن عمومی [`h-dashboard/contracts`](https://github.com/h-dashboard/contracts) (شاخه `main`، کامیت `f4a3254`) منتقل شده‌اند. آن‌ها **توصیف قطعی وضعیت فعلی این مخزن نیستند**؛ هر سند بنر جایگاه خود را دارد و ماتریس ردیابی منبع/مقصد/وضعیت در [`docs/contracts-traceability.md`](../contracts-traceability.md) است و اختلاف‌ها در [`docs/contracts-conflicts.md`](../contracts-conflicts.md) ثبت می‌شوند.
 
+
+> **هسته (core):** تیکتینگ، بیماری‌ها/بیماران، داشبورد GIS بیماری، Zabbix و سخت‌افزار/دارایی‌ها از h-dashboard-core حذف شده‌اند و سند ماژول آن‌ها در این مخزن نیست. اشاره‌های تاریخی در اسناد تحلیل/نقشه‌راه به این ماژول‌ها وضعیت فعلی هسته را توصیف نمی‌کند. نگهداری دوره‌ای در هسته می‌ماند و نوبت‌های آن کار (Todo) می‌سازد، نه تیکت.
+
 ## وضعیت فعلی در برابر معماری هدف
 
 - **راهبرد فعلی:** حفظ Laravel 13 + Livewire و تکمیل تدریجی API موجود. بازنویسی یا مهاجرت به Rust انجام نمی‌شود.
@@ -22,7 +25,6 @@
 - `docs/contracts/domain/`: مدل دامنه و واژه‌نامه
 - `docs/contracts/api/`: قراردادهای هسته و رفتار عمومی API
 - `docs/contracts/modules/`: قرارداد ماژول‌های تخصصی
-- `docs/contracts/integrations/`: اتصال به سامانه‌های بیرونی
 - `docs/contracts/roadmap/`: نقشه راه و مراحل اجرا
 - `docs/contracts/testing/`: قواعد و مجموعه آزمون انطباق
 
@@ -37,7 +39,6 @@
 - [ممیزی احراز هویت و نشست‌های API فعلی — v3.7](analysis/current-api-identity-and-session-audit-v3.7.md) — نیازمند تطبیق با کد
 - [ممیزی ساختار سازمانی، عضویت و محدوده دسترسی — v3.8](analysis/current-api-organization-membership-scope-audit-v3.8.md) — نیازمند تطبیق با کد
 - [ممیزی IAM، نقش‌ها، مجوزها و Abilityهای API فعلی — v3.9](analysis/current-api-iam-roles-permissions-audit-v3.9.md) — نیازمند تطبیق با کد
-- [ممیزی فایل‌ها، اعلان‌ها، گزارش‌ها، Audit و Zabbix — v4.1](analysis/current-api-files-notifications-reporting-audit-zabbix-audit-v4.1.md) — نیازمند تطبیق با کد
 - [ماتریس نهایی تصمیم و نقشه اجرای Backend مستقل — v4.2](roadmap/final-api-audit-decision-matrix-and-backend-execution-v4.2.md) — هدف معماری آینده
 - [مجموعه آزمون انطباق مستقل از زبان — v1.0](testing/language-independent-contract-test-suite-v1.0.md) — هدف معماری آینده
 - [دارایی‌های ماشینی آزمون انطباق](tests/README.md) — نیازمند تطبیق با کد

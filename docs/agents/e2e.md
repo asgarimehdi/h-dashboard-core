@@ -8,11 +8,10 @@
 
 ## E2E Testing (Playwright)
 
-**64 spec files** in `tests/e2e/` (`find tests/e2e -name '*.spec.ts' | wc -l`, on `beta @ 7325b6ec`, 2026-11-14) — **63 on an ordinary PR**, because `theme/sweep-35.spec.ts` is ignored unless `SWEEP_35=1` (`playwright.config.ts:21`). For the test total run `npx playwright test --list` under a live e2e env — a static `test(` grep undercounts loop-generated suites, and the list needs the run-state env, so no absolute test count is recorded here. Covers auth, navigation, RBAC, CRUD for users/tickets/personnel/units/hardware, reports, maps, dashboard, settings, search, activity log, tools, org chart, and the IT/Zabbix pages.
+**49 spec files** in `tests/e2e/` (`find tests/e2e -name '*.spec.ts' | wc -l`) — **48 on an ordinary PR**, because `theme/sweep-35.spec.ts` is ignored unless `SWEEP_35=1` (`playwright.config.ts:21`). For the test total run `npx playwright test --list` under a live e2e env — a static `test(` grep undercounts loop-generated suites, and the list needs the run-state env, so no absolute test count is recorded here. Covers auth, navigation, RBAC, CRUD for users/personnel/units, todo/calendar, maintenance, reports, GIS maps, dashboard, settings, search, activity log, tools, org chart, notifications and backup.
 
 > CI runs the suite in the `e2e-1`/`e2e-2`/`e2e-3` shards of `.github/workflows/test.yml` — **blocking since #867** (the old informational ramp and its counter history are recorded in the job comments).
 
-Newest suites since the 2026-09-25 review: `reports/daily-window`, `dashboard/ticket-trend-window`, `it/zabbix-unavailable`, `it/monitoring`, `organization/units-tree`, `organization/unit-map-boundary`, `hr/org-chart`, `personnel/list`.
 
 ### Setup (one-time, per machine)
 ```bash
@@ -34,7 +33,6 @@ psql -h 127.0.0.1 -U h_dashboard -d postgres \
 ```
 
 > **⚠️ `APP_LOCALE=fa` is MANDATORY in `.env.e2e`.**
-> **`.env.e2e.example` now DOES include it** (fixed in `7485043`) — the earlier failure mode was the example file omitting it while `config/app.php` defaults to `en`. Without it the app renders English pagination (`Showing 1 to 20 of 318 results`, `Next »`) and English validation messages instead of the Persian strings every spec asserts → **11 tests fail** across `auth/password-change`, `hardware/list-filters`, `organization/units`, `personnel/list`, `users/list`.
 > If you hand-write `.env.e2e` from an older copy of the example, re-add:
 > ```
 > APP_LOCALE=fa
@@ -74,7 +72,6 @@ Playwright only transpiles the specs — it never type-checks them — so a type
 | `No tests found` even from `npx playwright test --list` | fixtures read `.run-state.json`, which only `scripts/e2e-test.sh` writes | run through the script; a bare invocation cannot even enumerate |
 | `Executable doesn't exist … chromium` | browser not installed | `npx playwright install chromium` |
 | `database "h_dashboard_e2e" does not exist` | database never created | `CREATE DATABASE h_dashboard_e2e WITH OWNER=h_dashboard` (plain — migrations enable PostGIS) |
-| `unresolved Jalali label …` only between 20:30–24:00 UTC | chart labels are Tehran days but the label index was anchored on the UTC date (#1475) | anchor the index with `tehranDay(now)` (see `ticket-trend-window.spec.ts`) |
 | `.env` still the e2e one after a failed run | script aborted before restore | restore from `.env.dev.bak` manually (see cleanup above) |
 
 ### Key helpers (in `tests/e2e/shared/fixtures.ts`)
