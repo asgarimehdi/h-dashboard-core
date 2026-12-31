@@ -15,8 +15,8 @@ import { test, expect, login, waitForLivewire, TEST_USER } from '../shared/fixtu
  * - another user cannot read or mutate a notification through the API endpoint
  *   or the Livewire action;
  * - cursor and page pagination stay inside the caller's ownership boundary;
- * - a real ticket-forward flow notifies the destination user and its bell
- *   action navigates to `/tickets/inbox` with read state persisted.
+ * - a notification addressed to one user is invisible to the other, and its
+ *   bell action navigates to the linked page with read state persisted.
  *
  * Cleanup is unnecessary for dedicated throwaway users in the fresh E2E
  * database; each test clears the two users' notification histories first so
@@ -84,8 +84,6 @@ let nCodeA = '';
 let nCodeB = '';
 let tokenA = '';
 let tokenB = '';
-let unitAId = 0;
-let unitBId = 0;
 
 function runPhp(args: string[]): string {
   return execFileSync('php', args, {
@@ -121,13 +119,6 @@ function createNotifications(
     notifications: FixtureNotification[];
   };
   return output.notifications;
-}
-
-function enableTicketReceiving(nCode: string): { user_id: number; unit_id: number } {
-  return JSON.parse(fixture(['enable-ticket-receiving', nCode])) as {
-    user_id: number;
-    unit_id: number;
-  };
 }
 
 function authHeader(token: string): Record<string, string> {
@@ -189,7 +180,7 @@ test.describe('notification ownership and read state (#2389)', () => {
       `E2E-notif-B-${runTag}`,
     ]);
 
-    const abilities = 'tickets:write,notifications:read,notifications:write';
+    const abilities = 'notifications:read,notifications:write';
     tokenA = runPhp(['tests/e2e/create-token.php', nCodeA, abilities]);
     tokenB = runPhp(['tests/e2e/create-token.php', nCodeB, abilities]);
   });
@@ -197,8 +188,8 @@ test.describe('notification ownership and read state (#2389)', () => {
   test('opening a notification in the bell marks it read and persists in DB and the next requests', async ({ page, request }) => {
     clearNotifications(nCodeA, nCodeB);
     const prefix = `n-open-${nCodeA}`;
-    const aRows = createNotifications(nCodeA, 2, `${prefix}-a`, '/tickets/inbox');
-    const [bRow] = createNotifications(nCodeB, 1, `${prefix}-b`, '/tickets/inbox');
+    const aRows = createNotifications(nCodeA, 2, `${prefix}-a`, '/todo');
+    const [bRow] = createNotifications(nCodeB, 1, `${prefix}-b`, '/todo');
 
     await login(page, nCodeA, password);
     await page.goto('/dashboard');
@@ -212,7 +203,7 @@ test.describe('notification ownership and read state (#2389)', () => {
     await expect(page.getByText(bRow.title, { exact: true })).toHaveCount(0);
 
     const update = waitForLivewire(page);
-    const navigated = page.waitForURL('**/tickets/inbox', { timeout: 15000 });
+    const navigated = page.waitForURL('**/todo', { timeout: 15000 });
     await page.getByText(aRows[0].title, { exact: true }).click();
     await update;
     await navigated;
@@ -503,97 +494,38 @@ test.describe('notification ownership and read state (#2389)', () => {
     expect(bStateAfter.notifications.every((row) => !row.is_read && row.read_at === null)).toBe(true);
   });
 
-  test('ticket forward notifies the destination user and its bell action opens the inbox', async ({ page, request }) => {
+  test('a notification for one user stays invisible to the other and its bell action opens the linked page', async ({ page, request }) => {
     clearNotifications(nCodeA, nCodeB);
-    unitAId = enableTicketReceiving(nCodeA).unit_id;
-    unitBId = enableTicketReceiving(nCodeB).unit_id;
+    const title = `n-target-${nCodeA}`;
+    const [aRow] = createNotifications(nCodeA, 1, title, '/todo');
 
-    const subject = `E2E-forward-${nCodeA}`;
-
-    // A opens a ticket on B's (eligible) unit, then B forwards it to A's unit.
-    const createRes = await request.post('/api/tickets', {
-      headers: authHeader(tokenA),
-      data: {
-        subject,
-        content: 'E2E ticket created for the forward notification workflow.',
-        priority: 'normal',
-        unit_id: unitBId,
-      },
-    });
-    expect(createRes.status()).toBe(201);
-    const createdBody = (await createRes.json()) as {
-      data: { id: number; ticket_code: string; unit_id: number };
-    };
-    const ticket = createdBody.data;
-    expect(ticket.unit_id).toBe(unitBId);
-
-    const forwardRes = await request.post(`/api/tickets/${ticket.id}/forward`, {
+    // Only A holds the row; B's history and unread count stay empty.
+    expect(stateOf(nCodeA).notifications.map((row) => row.id)).toEqual([aRow.id]);
+    expect(stateOf(nCodeB).notifications).toHaveLength(0);
+    const bCountRes = await request.get('/api/notifications/unread-count', {
       headers: authHeader(tokenB),
-      data: { unit_id: unitAId, note: 'E2E forward note' },
     });
-    expect(forwardRes.status()).toBe(200);
-    const forwardedBody = (await forwardRes.json()) as {
-      data: { status: string; unit_id: number };
-    };
-    expect(forwardedBody.data.unit_id).toBe(unitAId);
-    expect(forwardedBody.data.status).toBe('forwarded');
-
-    const aState = stateOf(nCodeA);
-    const forwarded = aState.notifications.filter((row) => row.type === 'ticket_forwarded');
-    expect(forwarded).toHaveLength(1);
-    const notification = forwarded[0];
-    expect(notification.title).toBe('تیکت ارجاع شد');
-    expect(notification.body).toContain(`#${ticket.ticket_code}`);
-    expect(notification.body).toContain(subject);
-    expect(notification.url).toBe('/tickets/inbox');
-    expect(notification.is_read).toBe(false);
-
-    const bState = stateOf(nCodeB);
-    expect(bState.notifications.some((row) => row.type === 'ticket_forwarded')).toBe(false);
-    expect(bState.notifications.some((row) => row.type === 'ticket_created')).toBe(true);
+    expect(await bCountRes.json()).toEqual({ count: 0 });
 
     await login(page, nCodeA, password);
     await page.goto('/dashboard');
     await openBell(page);
 
-    await expect(page.getByText('تیکت ارجاع شد', { exact: true })).toBeVisible();
-    await expect(
-      page.getByText(
-        `تیکت #${ticket.ticket_code} به واحد شما ارجاع شد - موضوع: ${subject}`,
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(page.getByText(aRow.title, { exact: true })).toBeVisible();
 
     const update = waitForLivewire(page);
-    const navigated = page.waitForURL('**/tickets/inbox', { timeout: 15000 });
-    await page.getByText('تیکت ارجاع شد', { exact: true }).click();
+    const navigated = page.waitForURL('**/todo', { timeout: 15000 });
+    await page.getByText(aRow.title, { exact: true }).click();
     await update;
     await navigated;
 
-    const persisted = rowById(stateOf(nCodeA), notification.id);
+    const persisted = rowById(stateOf(nCodeA), aRow.id);
     expect(persisted?.is_read).toBe(true);
     expect(persisted?.read_at).not.toBeNull();
-
-    const bUnread = stateOf(nCodeB).notifications.find((row) => row.type === 'ticket_created');
-    expect(bUnread?.is_read).toBe(false);
-    expect(bUnread?.read_at).toBeNull();
 
     const aCountRes = await request.get('/api/notifications/unread-count', {
       headers: authHeader(tokenA),
     });
     expect(await aCountRes.json()).toEqual({ count: 0 });
-    const bCountRes = await request.get('/api/notifications/unread-count', {
-      headers: authHeader(tokenB),
-    });
-    expect(await bCountRes.json()).toEqual({ count: 1 });
-
-    // The redirected inbox lists the forwarded ticket (search narrows the
-    // seeded table deterministically).
-    await expect(page.locator('table').first()).toBeVisible({ timeout: 15000 });
-    const searchInput = page.getByPlaceholder('جستجوی کد یا موضوع...');
-    await searchInput.fill(ticket.ticket_code);
-    await expect(
-      page.locator('table').getByText(ticket.ticket_code, { exact: false }).first(),
-    ).toBeVisible({ timeout: 15000 });
   });
 });

@@ -120,7 +120,7 @@ test.describe('calendar theme', () => {
 });
 
 test.describe('fresh OS-dark visit (empty storage)', () => {
-  test('boots calendar dark and /map dark without a stored theme', async ({ browser }) => {
+  test('boots calendar dark and the unit map dark without a stored theme', async ({ browser }) => {
     const context = await browser.newContext({ colorScheme: 'dark', viewport: VIEWPORT });
     const page = await context.newPage();
 
@@ -131,15 +131,12 @@ test.describe('fresh OS-dark visit (empty storage)', () => {
     await page.waitForFunction(() => !!(window as unknown as Record<string, unknown>).calendarInstance);
     await expect(page.locator('#calendar')).toHaveAttribute('data-color-scheme', 'dark');
 
-    // /map renders the shared header theme toggle. With empty storage it still
-    // boots dark from the `prefers-color-scheme: dark` fallback, and the map
-    // follows that global theme with no independent selector or storage key.
-    await page.goto('/map');
+    // The no-boundary report map renders the shared header theme toggle. With
+    // empty storage it still boots dark from the `prefers-color-scheme: dark`
+    // fallback, and the map follows that global theme.
+    await page.goto('/reports/map-no-boundary');
     await page.waitForSelector('.leaflet-container');
     await expect(page.locator('input.theme-controller')).toHaveCount(1);
-    await expect(page.locator('#map-container')).toHaveAttribute('data-map-theme', 'dark');
-    await expect(page.locator('#map-theme-auto')).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem('disease-map-theme'))).toBeNull();
     const map = await page.evaluate(() => {
       const layer = document.querySelector('.leaflet-layer');
       const zoom = document.querySelector('.leaflet-control-zoom-in');
@@ -159,11 +156,11 @@ test.describe('fresh OS-dark visit (empty storage)', () => {
 });
 
 test.describe('map theme', () => {
-  test('county map controls and tiles follow light, dark, and runtime toggle', async ({ page }) => {
+  test('unit map controls and tiles follow light, dark, and runtime toggle', async ({ page }) => {
     await installThemeHelpers(page);
     await login(page);
 
-    await page.goto('/maps/county');
+    await page.goto('/reports/map-no-boundary');
     await page.waitForSelector('.leaflet-container');
     await storeLightTheme(page);
     await page.waitForSelector('.leaflet-container');
@@ -201,21 +198,22 @@ test.describe('map theme', () => {
     expect(dark.layerFilter).toContain('invert');
   });
 
-  test('point filter panel and popup are readable in dark', async ({ page }) => {
+  test('unit map surfaces and popup are readable in dark', async ({ page }) => {
     await installThemeHelpers(page);
     await login(page);
 
-    await page.goto('/maps/point');
-    await page.waitForSelector('.controls-panel');
+    await page.goto('/reports/map-no-boundary');
+    await page.waitForSelector('.leaflet-container');
     await storeDarkTheme(page);
-    await page.waitForSelector('.controls-panel');
+    await page.waitForSelector('.leaflet-container');
     await page.waitForTimeout(800);
 
-    await expect(page.locator('.controls-panel')).toBeVisible();
-    expect(await computed(page, '.controls-panel', 'filter')).toBe('none');
-    const panelBg = await computed(page, '.controls-panel', 'backgroundColor');
-    expect(panelBg).not.toBe('rgba(255, 255, 255, 0.6)');
-    expect(panelBg).not.toBe('rgb(255, 255, 255)');
+    await expect(page.locator('.leaflet-container')).toBeVisible();
+    expect(await computed(page, '.leaflet-container', 'filter')).toBe('none');
+    const containerBg = await computed(page, '.leaflet-container', 'backgroundColor');
+    expect(containerBg).not.toBe('rgb(255, 255, 255)');
+    const zoomBg = await computed(page, '.leaflet-control-zoom-in', 'backgroundColor');
+    expect(zoomBg).not.toBe('rgb(255, 255, 255)');
 
     const marker = page.locator('.leaflet-interactive').first();
     if (await marker.count()) {

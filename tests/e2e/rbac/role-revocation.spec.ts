@@ -10,7 +10,7 @@ import { test, expect, login, waitForLivewire, TEST_USER } from '../shared/fixtu
  * same UI. Two separate contracts are pinned:
  *
  *   1. UI hiding — after the revoke a fresh page load no longer renders the
- *      `/hardware` sidebar item.
+ *      `/units` sidebar item.
  *   2. Server enforcement — the already-open tab's next Livewire update AND a
  *      fresh direct request are both refused (403), not merely hidden.
  *
@@ -36,8 +36,8 @@ interface RoleInspect {
   permissions: string[];
 }
 
-const MANAGE_HARDWARE_LABEL = 'شناسنامه سخت افزار';
-const MANAGE_HARDWARE_NAME = 'manage_hardware';
+const ORGANIZATION_LABEL = 'ساختار سازمانی';
+const ORGANIZATION_NAME = 'organization';
 
 function createFixture(): RbacFixture {
   const output = execSync(
@@ -151,43 +151,43 @@ test.describe('RBAC — role permission revoke is enforced server-side', () => {
       const adminPage = await adminContext.newPage();
       const targetPage = await targetContext.newPage();
 
-      // ── 1. Admin grants manage_hardware to the role through /roles ──
+      // ── 1. Admin grants organization to the role through /roles ──
       await login(adminPage, fixture.adminNCode, TEST_USER.password);
       await adminPage.goto('/roles');
       let modal = await openRoleEditor(adminPage, fixture.roleLabel);
-      await toggleRolePermission(adminPage, modal, MANAGE_HARDWARE_LABEL);
+      await toggleRolePermission(adminPage, modal, ORGANIZATION_LABEL);
       await saveRoleEdit(adminPage, modal, true);
 
       expect(inspectRole(fixture.roleName).permissions.sort()).toEqual(
-        ['calendar', MANAGE_HARDWARE_NAME].sort(),
+        ['calendar', ORGANIZATION_NAME].sort(),
       );
 
       // ── 2. The holder's session sees and uses the granted access ──
       await login(targetPage, fixture.nCode, TEST_USER.password);
-      const granted = await targetPage.goto('/hardware');
+      const granted = await targetPage.goto('/units');
       expect(granted!.status()).toBe(200);
-      await expect(targetPage.locator('body')).toContainText('شناسنامه سخت افزار');
-      await expect(targetPage.locator('.drawer-side a[href="/hardware"]')).not.toHaveCount(0);
+      await expect(targetPage.locator('body')).toContainText('مدیریت واحدهای زیر مجموعه');
+      await expect(targetPage.locator('.drawer-side a[href="/units"]')).not.toHaveCount(0);
 
-      // ── 3. Admin revokes manage_hardware through the same UI ──
+      // ── 3. Admin revokes organization through the same UI ──
       modal = await openRoleEditor(adminPage, fixture.roleLabel);
-      await toggleRolePermission(adminPage, modal, MANAGE_HARDWARE_LABEL);
+      await toggleRolePermission(adminPage, modal, ORGANIZATION_LABEL);
       await saveRoleEdit(adminPage, modal, false);
 
       expect(inspectRole(fixture.roleName).permissions).toEqual(['calendar']);
 
       // ── 4. Server enforcement in the SAME open tab: next Livewire action 403 ──
       const deniedUpdate = waitForLivewire(targetPage);
-      await targetPage.locator('input[placeholder*="جستجو در تمام"]').first().fill('revoked');
+      await targetPage.locator('input[placeholder="جستجو..."]').first().fill('revoked');
       const deniedResponse = await deniedUpdate;
       expect(deniedResponse.status()).toBe(403);
 
       // ── 5. UI hiding on a fresh load + direct request still 403 ──
       const dashboard = await targetPage.goto('/dashboard');
       expect(dashboard!.status()).toBe(200);
-      await expect(targetPage.locator('.drawer-side a[href="/hardware"]')).toHaveCount(0);
+      await expect(targetPage.locator('.drawer-side a[href="/units"]')).toHaveCount(0);
 
-      const forbidden = await targetPage.goto('/hardware');
+      const forbidden = await targetPage.goto('/units');
       expect(forbidden!.status()).toBe(403);
       await expect(targetPage.locator('body')).toContainText('access rights');
     } finally {

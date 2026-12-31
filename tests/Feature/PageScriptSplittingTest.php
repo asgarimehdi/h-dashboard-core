@@ -15,7 +15,6 @@ use Tests\TestCase;
  * use them.
  *
  * The global layout used to load three libraries on ALL ~30 pages:
- *   leaflet-routing-machine  564,710 B  -> /maps/route, /maps/route2
  *   leaflet.draw              67,484 B  -> /units/{id}/map
  *   full-calendar            281,849 B  -> /todo
  * = 914,043 B of render-blocking JS (~85% of the layout's 1,081,303 B) that the
@@ -25,13 +24,12 @@ use Tests\TestCase;
  * in its Alpine `init()` on a `wire:navigate` visit).
  *
  * Issue #1182 — the last two global libraries left the layout the same way:
- *   leaflet                ~142 KB -> 8 pages (7 `maps.map` hosts + units/map)
- *   jalalidatepicker        ~25 KB -> 6 pages with Persian date fields
+ *   leaflet                ~142 KB -> 2 pages (map-no-boundary + units/map)
+ *   jalalidatepicker        ~25 KB -> 3 pages with Persian date fields
  * Leaflet is the dangerous half: `maps/map.blade.php` builds the map when its
  * Alpine `init()` runs, so a host page that forgets the asset renders an EMPTY
  * map instead of failing loudly (the #028 failure mode). The host list comes
- * from `grep -rln "livewire:maps.map" resources/views` — county, point and
- * map-no-boundary never mention "leaflet" and were missing from the first plan.
+ * from `grep -rln "livewire:maps.map" resources/views`.
  *
  * Issue #2081 — FullCalendar 7.x is ESM-only, so the vendored global script is
  * gone and the library now arrives as a Vite async chunk via a dynamic
@@ -71,19 +69,16 @@ class PageScriptSplittingTest extends TestCase
 
     /**
      * The table-driven tests walk pages from several permission groups, so the
-     * actor needs all of them: maps (`map`), reports (`manage_personnel`),
-     * tickets, the calendar, the activity log and the unit detail map.
+     * actor needs all of them: reports (`manage_personnel`), the calendar,
+     * the activity log and the unit detail map (`organization`).
      *
      * @var array<int, string>
      */
     private const PAGE_PERMISSIONS = [
-        'map',
         'organization',
         'manage_personnel',
         'manage_users',
         'calendar',
-        'view_all_tickets',
-        'view_assigned_tickets',
     ];
 
     protected function setUp(): void
@@ -96,7 +91,7 @@ class PageScriptSplittingTest extends TestCase
 
     public function test_dashboard_ships_none_of_the_page_specific_libraries(): void
     {
-        $result = $this->createUserWithUnit(['map', 'calendar', 'organization']);
+        $result = $this->createUserWithUnit(['calendar', 'organization']);
         $this->actingAs($result['user']);
 
         $response = $this->visit('/dashboard');
@@ -117,9 +112,10 @@ class PageScriptSplittingTest extends TestCase
     /**
      * #1182 — every page that hosts a Leaflet map must push Leaflet core itself.
      *
-     * The seven `maps.map` hosts plus `units/map` (which builds its own
-     * `#unitMap`) are the complete list; grep for `<livewire:maps.map` produced
-     * it, and a page missing here means a blank map in production.
+     * The `maps.map` host (reports/map-no-boundary) plus `units/map` (which
+     * builds its own `#unitMap`) are the complete list; grep for
+     * `<livewire:maps.map` produced it, and a page missing here means a blank
+     * map in production.
      */
     public function test_every_leaflet_page_pushes_leaflet_core(): void
     {
@@ -134,46 +130,41 @@ class PageScriptSplittingTest extends TestCase
 
             $this->assertLoads($response, self::LEAFLET, $url);
 
-            // #2432: `/map` now uses explicit Jalali month selects rather
-            // than datepicker inputs, so no map page may pull the datepicker
-            // back in.
+            // No map page may pull the datepicker in.
             $response->assertDontSee(self::JALALI_DATEPICKER);
         }
     }
 
-    public function test_maps_route_pushes_routing_machine_only(): void
+    public function test_map_no_boundary_pushes_leaflet_core_only(): void
     {
-        $result = $this->createUserWithUnit(['map']);
+        $result = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($result['user']);
 
-        $response = $this->visit('/maps/route');
+        $response = $this->visit('/reports/map-no-boundary');
 
         $response->assertStatus(200);
-        $response->assertSee('محاسبه فاصله جاده‌ای');
-        $response->assertSee(self::ROUTING);
+        $response->assertSee('id="map"', false);
+        $response->assertSee(self::LEAFLET);
+        $response->assertDontSee(self::ROUTING);
         $response->assertDontSee(self::DRAW);
         $response->assertDontSee(self::FULL_CALENDAR);
         $response->assertDontSee(self::JALALI_DATEPICKER);
-
-        // Leaflet core must land before routing-machine patches `L`.
-        $this->assertAppearsBefore($response, self::LEAFLET, self::ROUTING, '/maps/route');
     }
 
-    public function test_maps_route2_pushes_routing_machine_only(): void
+    public function test_search_page_ships_no_page_specific_library(): void
     {
-        $result = $this->createUserWithUnit(['map']);
+        $result = $this->createUserWithUnit(['calendar']);
         $this->actingAs($result['user']);
 
-        $response = $this->visit('/maps/route2');
+        $response = $this->visit('/search');
 
         $response->assertStatus(200);
-        $response->assertSee('محاسبه فاصله جاده‌ای');
-        $response->assertSee(self::ROUTING);
+        $response->assertSee('جستجوی کلی');
+        $response->assertDontSee(self::LEAFLET);
+        $response->assertDontSee(self::ROUTING);
         $response->assertDontSee(self::DRAW);
         $response->assertDontSee(self::FULL_CALENDAR);
         $response->assertDontSee(self::JALALI_DATEPICKER);
-
-        $this->assertAppearsBefore($response, self::LEAFLET, self::ROUTING, '/maps/route2');
     }
 
     public function test_unit_map_pushes_leaflet_draw_only(): void
@@ -270,20 +261,15 @@ class PageScriptSplittingTest extends TestCase
     }
 
     /**
-     * Every other maps page renders a Leaflet map too — it must NOT pull the
-     * routing/draw libraries back in, or the split silently costs what it saved.
-     *
-     * This is also the #1182 STOP #4 guard: `/maps/county` and `/maps/point`
-     * never mention "leaflet" in their own markup and were missing from the
-     * first consumer list, so before #1182 they only had Leaflet because it was
-     * global. Now they must load it themselves.
+     * The plain map page renders a Leaflet map — it must NOT pull the
+     * routing/draw libraries in, or the split silently costs what it saved.
      */
     public function test_plain_map_pages_stay_light(): void
     {
-        $result = $this->createUserWithUnit(['map']);
+        $result = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($result['user']);
 
-        foreach (['/maps/county', '/maps/point'] as $url) {
+        foreach (['/reports/map-no-boundary'] as $url) {
             $response = $this->visit($url);
 
             $response->assertStatus(200);
@@ -296,7 +282,7 @@ class PageScriptSplittingTest extends TestCase
     }
 
     /**
-     * #1182 — the six pages with Persian date fields are the complete
+     * #1182 — the three pages with Persian date fields are the complete
      * jalaliDatepicker consumer list.
      */
     public function test_every_date_page_pushes_jalalidatepicker(): void
@@ -330,7 +316,7 @@ class PageScriptSplittingTest extends TestCase
      * order says nothing about them. What pins the runtime order is the asset
      * sitting above the init in the same file — which is what this checks.
      *
-     * Issue #1352: four of the six pages moved their init into
+     * Issue #1352: some of the pages moved their init into
      * resources/js/page-scripts.js, whose startJdpWatch() guards with
      * `typeof jalaliDatepicker === 'undefined'` (no throw when the asset has
      * not landed yet) and runs once per Livewire init/navigate. For those
@@ -399,14 +385,13 @@ class PageScriptSplittingTest extends TestCase
     // ==================== No CDN scripts in the views (#1183) ====================
 
     /**
-     * Issue #1183 — the Zabbix traffic chart loaded Highcharts from
-     * `https://code.highcharts.com/highcharts.js` while the other six chart
-     * pages used the vendored copy in `public/js/chart/`. A CDN script tag
-     * needs the network at render time, is not covered by the app CSP, and
-     * silently changes the library version under the app.
+     * Issue #1183 — a chart page once loaded Highcharts from a CDN while the
+     * other chart pages used the vendored copy in `public/js/chart/`. A CDN
+     * script tag needs the network at render time, is not covered by the app
+     * CSP, and silently changes the library version under the app.
      *
      * This locks the CDN out of every view so the dependency cannot creep
-     * back in — the one page that used it now loads the vendored build.
+     * back in.
      */
     public function test_no_view_loads_a_script_from_an_external_origin(): void
     {
@@ -439,19 +424,13 @@ class PageScriptSplittingTest extends TestCase
     }
 
     /**
-     * Every Leaflet consumer: the seven `maps.map` hosts plus `units/map`.
+     * Every Leaflet consumer: the `maps.map` host plus `units/map`.
      *
      * @return array<string, string> url => marker that proves the page rendered
      */
     private function leafletPages(int $unitId): array
     {
         return [
-            '/map' => 'id="map"',
-            '/maps/route' => 'id="map"',
-            '/maps/route2' => 'id="map"',
-            '/maps/county' => 'id="map"',
-            '/maps/unit' => 'id="map"',
-            '/maps/point' => 'id="map"',
             '/reports/map-no-boundary' => 'id="map"',
             '/units/'.$unitId.'/map' => 'id="unitMap"',
         ];
@@ -466,10 +445,7 @@ class PageScriptSplittingTest extends TestCase
     {
         return [
             '/activity-log' => ['گزارش فعالیت سیستم', 'livewire/activity-log/index.blade.php'],
-            '/reports/tickets' => ['گزارش تیکت‌ها', 'livewire/reports/advanced.blade.php'],
             '/reports/todos' => ['گزارش وظایف', 'livewire/reports/todos.blade.php'],
-            '/tickets/inbox' => ['صندوق تیکت‌های پشتیبانی', 'livewire/tickets/⚡inbox.blade.php'],
-            '/monitoring' => ['مانیتورینگ تیکت‌ها', 'livewire/tickets/⚡monitoring.blade.php'],
             '/todo' => ['تقویم سازمانی', 'livewire/todo/todo.blade.php'],
         ];
     }

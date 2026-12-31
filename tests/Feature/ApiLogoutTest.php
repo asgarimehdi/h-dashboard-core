@@ -44,17 +44,11 @@ class ApiLogoutTest extends TestCase
      */
     private const PERMISSIONS = [
         'organization',
-        'manage_hardware',
-        'view_assigned_tickets',
-        'view_all_tickets',
-        'create_ticket',
-        'manage_unit_tickets',
         'kargozini',
         'manage_personnel',
         'calendar',
         'view_hr_dashboard',
-        'map',
-        'bw',
+        'manage_org_chart',
     ];
 
     protected function setUp(): void

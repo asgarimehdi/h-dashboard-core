@@ -46,8 +46,8 @@ function makeHelpUser(): User
 }
 
 /**
- * A help-page actor holding one permission — #2288 made `hardware.index` and
- * `it.zabbix-devices` re-authorize in `boot()` on every mount/update.
+ * A help-page actor holding one permission — gated pages re-authorize in
+ * `boot()` on every mount/update (#2288).
  */
 function makePermittedHelpUser(string $permission): User
 {
@@ -62,9 +62,7 @@ function makePermittedHelpUser(string $permission): User
  * Routed pages with no help button at all.
  *
  * Only `auth.login`: public/pre-auth (the modal would ship the whole help
- * payload to an anonymous visitor). `hardware.index` is NOT here — its button
- * lives in its `_toolbar` partial, which the counter below follows, so the
- * page counts as having one.
+ * payload to an anonymous visitor).
  *
  * Phase 4 (#1535 close-out): the old `helpPagesPendingRollout()` allowlist is
  * gone — every page is wired, so there is nothing left to roll out.
@@ -109,9 +107,6 @@ function routedLivewirePageComponents(): array
  * count too). Only literal `@include('...')` calls are followed — no page
  * includes a button-bearing partial dynamically.
  *
- * `hardware.index` owns no button in its own file; the button lives in its
- * `_toolbar` partial, included only by that page, so a source-only count
- * would wrongly except it.
  */
 function helpButtonCount(string $path, array &$seen = []): int
 {
@@ -159,24 +154,22 @@ it('profile page renders with help button', function () {
         ->assertSee('پروفایل');
 });
 
-it('disease page opens the disease help section', function () {
-    $this->seed(PermissionSeeder::class);
+it('dashboard page opens the dashboard help section', function () {
     $user = makeHelpUser();
-    $user->givePermissionTo('manage_diseases');
 
-    Livewire::actingAs($user)->test('disease.index')
+    Livewire::actingAs($user)->test('dashboard')
         ->assertOk()
         ->call('$set', 'showHelpModal', true)
         ->assertSet('showHelpModal', true)
-        // Unique to the `disease` content file: every section's body ships in
-        // the open response, so the heading must not appear anywhere else.
-        ->assertSee('پرونده و کیس‌های بیماری');
+        // Unique to the `dashboard` content file body: every section's body
+        // ships in the open response, so the phrase must not appear elsewhere.
+        ->assertSee('نمای کلی از وضعیت سیستم');
 });
 
 it('maintenance page opens its own help section', function () {
     $this->seed(PermissionSeeder::class);
     $user = makeHelpUser();
-    $user->givePermissionTo('manage_hardware');
+    $user->givePermissionTo('manage_maintenance');
 
     Livewire::actingAs($user)->test('maintenance.index')
         ->assertOk()
@@ -184,7 +177,7 @@ it('maintenance page opens its own help section', function () {
         ->assertSet('showHelpModal', true)
         // Unique to the `maintenance` content file — the page header repeats
         // the section title, so the page's own heading cannot witness this.
-        ->assertSee('سررسید و تیکت خودکار');
+        ->assertSee('سررسید و وظیفهٔ خودکار');
 });
 
 it('org chart page opens its own help section', function () {
@@ -201,14 +194,14 @@ it('org chart page opens its own help section', function () {
         ->assertSee('بج پرسنل');
 });
 
-it('zabbix devices page opens its own help section', function () {
-    $user = makePermittedHelpUser('manage_zabbix');
+it('todo page opens its own help section', function () {
+    $user = makePermittedHelpUser('calendar');
 
-    Livewire::actingAs($user)->test('it.zabbix-devices')
+    Livewire::actingAs($user)->test('todo.todo')
         ->assertOk()
         ->call('$set', 'showHelpModal', true)
         ->assertSet('showHelpModal', true)
-        ->assertSee('شناسه آیتم خروجی');
+        ->assertSee('تقویم شمسی');
 });
 
 it('select context page opens its own help section', function () {
@@ -236,57 +229,57 @@ it('change password page opens its own help section', function () {
         ->assertSee('فرم تغییر رمز');
 });
 
-it('hardware page help modal opens via button', function () {
-    $user = makePermittedHelpUser('manage_hardware');
-    Livewire::actingAs($user)->test('hardware.index')
+it('units page help modal opens via button', function () {
+    $user = makePermittedHelpUser('organization');
+    Livewire::actingAs($user)->test('units.index')
         ->assertOk()
         ->call('$set', 'showHelpModal', true)
         ->assertSet('showHelpModal', true)
         // #1537: the wrapper's data-section is the only per-section marker in
         // the open response, since every content body is shipped at once.
-        ->assertSee('data-section="hardware"', false);
+        ->assertSee('data-section="units"', false);
 });
 
 it('does not ship the help modal body while the modal is closed', function () {
-    $user = makePermittedHelpUser('manage_hardware');
+    $user = makePermittedHelpUser('organization');
 
-    Livewire::actingAs($user)->test('hardware.index')
+    Livewire::actingAs($user)->test('units.index')
         ->assertOk()
         ->assertSet('showHelpModal', false)
-        ->assertDontSee('نقشه‌های تعاملی و تحلیل مکانی')
+        ->assertDontSee('نقشه و داده‌های جغرافیایی واحدها')
         ->assertDontSee('راهنمای این بخش در دسترس نیست');
 });
 
 it('ships the help modal body on the same response that opens it', function () {
-    $user = makePermittedHelpUser('manage_hardware');
+    $user = makePermittedHelpUser('organization');
 
-    Livewire::actingAs($user)->test('hardware.index')
+    Livewire::actingAs($user)->test('units.index')
         ->assertOk()
-        ->assertDontSee('نقشه‌های تعاملی و تحلیل مکانی')
+        ->assertDontSee('نقشه و داده‌های جغرافیایی واحدها')
         ->call('$set', 'showHelpModal', true)
         ->assertSet('showHelpModal', true)
-        ->assertSee('نقشه‌های تعاملی و تحلیل مکانی');
+        ->assertSee('نقشه و داده‌های جغرافیایی واحدها');
 });
 
 it('opens the help modal with a server round-trip instead of a client-only assignment', function () {
-    $user = makePermittedHelpUser('manage_hardware');
+    $user = makePermittedHelpUser('organization');
 
     // #1263: `$wire.showHelpModal = true` only mutates client state, so the
     // server never re-renders and the body (gated by @if in #1166) stays out.
     // $set() is a real Livewire action and commits the open flag.
-    Livewire::actingAs($user)->test('hardware.index')
+    Livewire::actingAs($user)->test('units.index')
         ->assertOk()
         ->assertSee('$set(\'showHelpModal\', true)', false)
         ->assertDontSee('$wire.showHelpModal = true', false);
 });
 
 it('ships a materially smaller response while the help modal is closed', function () {
-    $user = makePermittedHelpUser('manage_hardware');
+    $user = makePermittedHelpUser('organization');
 
-    $closed = strlen(Livewire::actingAs($user)->test('hardware.index')->html());
+    $closed = strlen(Livewire::actingAs($user)->test('units.index')->html());
 
     $open = strlen(
-        Livewire::actingAs($user)->test('hardware.index')
+        Livewire::actingAs($user)->test('units.index')
             ->call('$set', 'showHelpModal', true)
             ->html()
     );
@@ -295,9 +288,9 @@ it('ships a materially smaller response while the help modal is closed', functio
 });
 
 it('keeps the unknown-section fallback when the help modal is open', function () {
-    $user = makePermittedHelpUser('manage_hardware');
+    $user = makePermittedHelpUser('organization');
 
-    Livewire::actingAs($user)->test('hardware.index')
+    Livewire::actingAs($user)->test('units.index')
         ->call('$set', 'showHelpModal', true)
         ->assertSee('راهنمای این بخش در دسترس نیست')
         ->assertSee('محتوای راهنما تعریف نشده است');
@@ -394,27 +387,23 @@ it('maps every rolled-out page to its section', function (string $component, str
 
     expect($source)->toMatch('/<x-help:button\b[^>]*\bsection="'.preg_quote($section, '/').'"/s');
 })->with([
-    ['disease.index', 'disease'],
-    ['disease.create', 'disease'],
-    ['disease.manage', 'disease'],
-    ['disease.patients', 'disease'],
+    ['dashboard', 'dashboard'],
+    ['units.index', 'units'],
     ['units.chart', 'units'],
     ['units.map', 'units'],
-    ['maps/route', 'maps'],
-    ['maps/route2', 'maps'],
-    ['maps/county', 'maps'],
-    ['maps/point', 'maps'],
-    ['map.map-dashboard', 'maps'],
     ['kargozini.estekhdam', 'personnel'],
     ['kargozini.tahsil', 'personnel'],
     ['kargozini.semat', 'personnel'],
     ['kargozini.radif', 'personnel'],
     ['hr.org-chart', 'org-chart'],
-    ['it/zabbix-devices', 'zabbix-devices'],
     ['maintenance.index', 'maintenance'],
     ['reports.advanced', 'reports'],
     ['reports.persons', 'reports'],
     ['todo.todo', 'todos'],
+    ['tools.tools', 'tools'],
+    ['search.index', 'search'],
+    ['profile.index', 'profile'],
+    ['hr.dashboard', 'hr-dashboard'],
     ['select-context', 'select-context'],
     ['auth.changepassword', 'change-password'],
 ]);

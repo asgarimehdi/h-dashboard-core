@@ -9,14 +9,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Concerns\InteractsWithSignedDownloads;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * #2076 — the three export downloads are GET routes, so CSRF never applied.
+ * #2076 — the two export downloads are GET routes, so CSRF never applied.
  * `signed:relative` plus a fresh relative link makes the URL the authorisation:
  * an unsigned/tampered/expired request is rejected even for an authorised user,
  * while the auth and role gates stay in front of the signature check.
@@ -51,7 +50,6 @@ class ExportDownloadSignedTest extends TestCase
     public static function exportRoutes(): array
     {
         return [
-            'hardware' => ['hardware.export'],
             'units' => ['units.export'],
             'persons' => ['kargozini.persons.export'],
         ];
@@ -63,7 +61,6 @@ class ExportDownloadSignedTest extends TestCase
     protected function paramsFor(string $name): array
     {
         return match ($name) {
-            'hardware.export' => ['columns' => 'n_code,pc_name'],
             // Persian query term — the signature must cover it without APP_URL.
             'kargozini.persons.export' => ['search' => 'تست'],
             default => [],
@@ -76,14 +73,13 @@ class ExportDownloadSignedTest extends TestCase
     protected function actorFor(string $name): array
     {
         $permission = match ($name) {
-            'hardware.export' => 'manage_hardware',
             'units.export' => 'organization',
             'kargozini.persons.export' => 'kargozini',
         };
 
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit([$permission]);
 
-        // The units export joins the unit type; the other two do not need it.
+        // The units export joins the unit type; the persons export does not need it.
         if ($name === 'units.export') {
             $unit->update(['unit_type_id' => 2, 'is_active' => true]);
         }
@@ -180,33 +176,5 @@ class ExportDownloadSignedTest extends TestCase
         $this->get($this->renderedSignedUrl($html, '/kargozini/persons/export'))
             ->assertOk()
             ->assertDownload();
-    }
-
-    public function test_hardware_export_action_dispatches_a_working_signed_link(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->actorFor('hardware.export');
-        $this->actingAs($user);
-        Session::put('current_unit_id', $unit->id);
-
-        $url = null;
-
-        Livewire::test('hardware.index')
-            ->call('exportExcel')
-            ->assertDispatched('download-export', function (string $event, array $params) use (&$url): bool {
-                $found = collect($params)
-                    ->flatten()
-                    ->first(fn ($value) => is_string($value) && str_contains($value, 'hardware/export'));
-
-                if (is_string($found)) {
-                    $url = $found;
-                }
-
-                return $url !== null;
-            });
-
-        $this->assertIsString($url, 'The export action must dispatch a hardware export URL.');
-        $this->assertStringContainsString('signature=', $url);
-
-        $this->get($url)->assertOk()->assertDownload();
     }
 }

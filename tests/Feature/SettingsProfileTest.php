@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -106,35 +105,13 @@ class SettingsProfileTest extends TestCase
             ->assertSet('user.id', $user->id);
     }
 
-    public function test_profile_shows_ticket_stats(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $unit = Unit::first();
-
-        Ticket::create([
-            'ticket_code' => 'TKT-001', 'user_id' => $user->id, 'unit_id' => $unit->id,
-            'subject' => 'تست', 'content' => 'متن', 'priority' => 'normal', 'status' => 'created',
-        ]);
-        Ticket::create([
-            'ticket_code' => 'TKT-002', 'user_id' => $user->id, 'unit_id' => $unit->id,
-            'subject' => 'تست ۲', 'content' => 'متن', 'priority' => 'normal', 'status' => 'completed',
-        ]);
-
-        $this->actingAs($user);
-
-        Livewire::test('profile.index')
-            ->assertSet('totalTickets', 2)
-            ->assertSet('completedTickets', 1)
-            ->assertSet('pendingTickets', 1);
-    }
-
     public function test_profile_shows_todo_stats(): void
     {
         ['user' => $user] = $this->createUserWithUnit();
         $unit = Unit::first();
 
-        // Issue #893: the profile todo stats are owner-scoped, exactly like the
-        // ticket stats above, so the fixture has to attribute both rows to the
+        // Issue #893: the profile todo stats are owner-scoped, so the fixture
+        // has to attribute both rows to the
         // viewer — a `todos` row with no owner is nobody's "my todo" and is
         // correctly excluded. (Before the fix these rows counted because the
         // query was `Todo::accessible()` with no owner predicate at all.)
@@ -145,7 +122,8 @@ class SettingsProfileTest extends TestCase
 
         Livewire::test('profile.index')
             ->assertSet('totalTodos', 2)
-            ->assertSet('completedTodos', 1);
+            ->assertSet('completedTodos', 1)
+            ->assertSet('pendingTodos', 1);
     }
 
     public function test_guest_redirected_from_profile(): void

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\UnitController;
-use App\Support\HardwareAuditChange;
 use Dedoc\Scramble\SecurityDocumentation\MiddlewareAuthSecurityStrategy;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -21,18 +20,13 @@ use Tests\TestCase;
 class OpenApiSpecTest extends TestCase
 {
     /**
-     * The 13 route groups required by the issue's acceptance criterion.
+     * The 8 preserved route groups.
      *
      * @var list<string>
      */
     private const ROUTE_GROUPS = [
         'auth',
         'units',
-        'zabbix',
-        'hardware',
-        'hardware-audit',
-        'tickets',
-        'ticket-comments',
         'reports',
         'persons',
         'todos',
@@ -183,18 +177,13 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame([], $missing, 'Undocumented /api routes: '.implode(', ', $missing));
     }
 
-    public function test_all_thirteen_route_groups_are_documented(): void
+    public function test_all_eight_route_groups_are_documented(): void
     {
         $paths = array_map(fn (string $path): string => $this->normalizePath($path), array_keys($this->paths()));
 
         $predicates = [
             'auth' => fn (string $path): bool => in_array($path, ['/login', '/user', '/logout'], true),
             'units' => fn (string $path): bool => $path === '/units' || str_starts_with($path, '/units/'),
-            'zabbix' => fn (string $path): bool => str_starts_with($path, '/zabbix/'),
-            'hardware' => fn (string $path): bool => $path === '/hardware' || (str_starts_with($path, '/hardware/') && ! str_contains($path, '/audits')),
-            'hardware-audit' => fn (string $path): bool => str_contains($path, '/audits'),
-            'tickets' => fn (string $path): bool => $path === '/tickets' || (str_starts_with($path, '/tickets/') && ! str_contains($path, '/comments')),
-            'ticket-comments' => fn (string $path): bool => str_starts_with($path, '/tickets/') && str_contains($path, '/comments'),
             'reports' => fn (string $path): bool => str_starts_with($path, '/reports/'),
             'persons' => fn (string $path): bool => $path === '/persons' || str_starts_with($path, '/persons/'),
             'todos' => fn (string $path): bool => $path === '/todos' || str_starts_with($path, '/todos/'),
@@ -269,24 +258,26 @@ class OpenApiSpecTest extends TestCase
         // Each middleware keeps its own ANY/ALL group: ability: is Sanctum ANY,
         // abilities: is Sanctum ALL, role_or_permission/permission is Spatie ANY.
         // Groups across the list are AND-combined, never flattened (#2335).
-        $ticketsWrite = $paths['/tickets']['post'];
-        $this->assertSame([['all' => ['tickets:write']]], $ticketsWrite['x-required-abilities'] ?? null);
-        $this->assertSame([['any' => ['create_ticket']]], $ticketsWrite['x-required-permissions'] ?? null);
-
-        $ticketsRead = $paths['/tickets']['get'];
-        $this->assertSame([['any' => ['tickets:read']]], $ticketsRead['x-required-abilities'] ?? null);
+        $unitsWrite = $paths['/units']['post'];
         $this->assertSame(
-            [['any' => ['view_assigned_tickets', 'view_all_tickets']]],
-            $ticketsRead['x-required-permissions'] ?? null,
+            [['any' => ['units:read']], ['all' => ['units:write']]],
+            $unitsWrite['x-required-abilities'] ?? null,
         );
+        $this->assertSame([['any' => ['organization']]], $unitsWrite['x-required-permissions'] ?? null);
 
-        // gis/hardware is `(map|bw) AND manage_hardware`, not one flat OR list.
-        $gisHardware = $paths['/gis/hardware']['get'];
-        $this->assertSame([['any' => ['gis:read']]], $gisHardware['x-required-abilities'] ?? null);
-        $this->assertSame(
-            [['any' => ['map', 'bw']], ['any' => ['manage_hardware']]],
-            $gisHardware['x-required-permissions'] ?? null,
-        );
+        $reportsRead = $paths['/reports/todos']['get'];
+        $this->assertSame([['any' => ['reports:read']]], $reportsRead['x-required-abilities'] ?? null);
+        $this->assertSame([['any' => ['manage_personnel']]], $reportsRead['x-required-permissions'] ?? null);
+
+        // GIS infra is gated by the organization permission.
+        $gisUnits = $paths['/gis/units']['get'];
+        $this->assertSame([['any' => ['gis:read']]], $gisUnits['x-required-abilities'] ?? null);
+        $this->assertSame([['any' => ['organization']]], $gisUnits['x-required-permissions'] ?? null);
+
+        // Notifications carry no permission gate, only the token ability.
+        $notificationsRead = $paths['/notifications']['get'];
+        $this->assertSame([['any' => ['notifications:read']]], $notificationsRead['x-required-abilities'] ?? null);
+        $this->assertArrayNotHasKey('x-required-permissions', $notificationsRead);
 
         // todos writes AND the read-any group with abilities:todos:write.
         $todosRead = $paths['/todos']['get'];
@@ -310,10 +301,6 @@ class OpenApiSpecTest extends TestCase
             [['any' => ['kargozini', 'manage_personnel']], ['any' => ['manage_personnel']]],
             $personsWrite['x-required-permissions'] ?? null,
         );
-
-        $diseases = $paths['/gis/diseases']['get'];
-        $this->assertSame([['any' => ['gis:read']]], $diseases['x-required-abilities'] ?? null);
-        $this->assertSame([['any' => ['map', 'bw']]], $diseases['x-required-permissions'] ?? null);
 
         $login = $paths['/login']['post'];
         $this->assertArrayNotHasKey('x-required-abilities', $login);
@@ -366,56 +353,47 @@ class OpenApiSpecTest extends TestCase
         $this->assertTrue(is_a($strategy, MiddlewareAuthSecurityStrategy::class, true));
     }
 
-    public function test_binary_downloads_are_documented(): void
+    public function test_no_binary_download_operations_are_documented(): void
     {
-        $paths = $this->paths();
+        $contentTypes = [];
 
-        $attachment = $paths['/tickets/{ticket}/attachments/{attachment}']['get']['responses']['200']['content'] ?? [];
-        $this->assertArrayHasKey('application/octet-stream', $attachment);
-        $this->assertSame('binary', $attachment['application/octet-stream']['schema']['format'] ?? null);
+        foreach ($this->operations() as [, , $operation]) {
+            foreach ($operation['responses'] ?? [] as $response) {
+                foreach (array_keys($response['content'] ?? []) as $contentType) {
+                    $contentTypes[$contentType] = true;
+                }
+            }
+        }
 
-        $export = $paths['/hardware/{hardware}/audits/export']['get']['responses']['200']['content'] ?? [];
-        $this->assertArrayHasKey('text/csv', $export);
-        $this->assertArrayHasKey('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $export);
+        // The preserved API is JSON-only: no file-download operation remains.
+        $this->assertArrayHasKey('application/json', $contentTypes);
+        foreach (['application/octet-stream', 'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] as $binary) {
+            $this->assertArrayNotHasKey($binary, $contentTypes, "No operation may document a {$binary} download.");
+        }
     }
 
-    public function test_patch_routes_are_documented_next_to_put(): void
+    public function test_update_routes_document_put_without_patch(): void
     {
         $paths = $this->paths();
 
-        foreach (['/hardware/{hardware}', '/tickets/{ticket}/comments/{comment}'] as $path) {
-            $this->assertArrayHasKey('patch', $paths[$path] ?? [], "{$path} accepts PATCH at runtime and must document it.");
-
-            $put = $paths[$path]['put'];
-            $patch = $paths[$path]['patch'];
-
-            $this->assertNotSame(
-                $put['operationId'] ?? null,
-                $patch['operationId'] ?? null,
-                "{$path} PATCH needs its own operationId.",
-            );
-            $this->assertSame($put['requestBody'] ?? null, $patch['requestBody'] ?? null);
-            $this->assertSame($put['tags'] ?? null, $patch['tags'] ?? null);
-            $this->assertSame(
-                $put['responses']['422'] ?? null,
-                $patch['responses']['422'] ?? null,
-                "{$path} PATCH must keep the PUT 422 envelope.",
-            );
+        foreach (['/units/{unit}', '/persons/{person}', '/todos/{todo}'] as $path) {
+            $this->assertArrayHasKey('put', $paths[$path] ?? [], "{$path} must document its PUT update.");
+            $this->assertArrayNotHasKey('patch', $paths[$path] ?? [], "{$path} has no PATCH route at runtime.");
+            $this->assertArrayHasKey('422', $paths[$path]['put']['responses'] ?? [], "{$path} PUT must document the 422 envelope.");
         }
     }
 
     public function test_pagination_and_window_parameters_are_documented(): void
     {
         $expected = [
-            '/hardware' => ['per_page', 10],
-            '/hardware/{hardware}/audits' => ['per_page', 20],
             '/hr/personnel' => ['per_page', 20],
             '/hr/analytics/headcount-trend' => ['months', 12],
             '/hr/analytics/vacancy-trend' => ['months', 12],
             '/reports/todos' => ['days', 30],
-            '/reports/tickets' => ['days', 30],
-            '/tickets/{ticket}/comments' => ['per_page', 20],
             '/todos' => ['per_page', 15],
+            '/persons' => ['per_page', 20],
+            '/units' => ['per_page', 15],
+            '/notifications' => ['per_page', 20],
         ];
 
         foreach ($expected as $path => [$name, $default]) {
@@ -426,14 +404,10 @@ class OpenApiSpecTest extends TestCase
             $this->assertSame($default, $parameter['schema']['default'] ?? null, "{$path} `{$name}` must document its default.");
         }
 
-        // All nine Laravel-paginated list endpoints read `?page=` (#2335).
+        // All five Laravel-paginated list endpoints read `?page=` (#2335).
         $paginated = [
-            '/hardware',
-            '/hardware/{hardware}/audits',
             '/hr/personnel',
             '/persons',
-            '/tickets',
-            '/tickets/{ticket}/comments',
             '/todos',
             '/units',
             '/notifications',
@@ -450,40 +424,44 @@ class OpenApiSpecTest extends TestCase
         }
     }
 
-    public function test_ticket_write_fk_ids_are_documented_as_integers(): void
+    public function test_write_fk_ids_are_documented_as_integers(): void
     {
         $paths = $this->paths();
 
         // #2281: `StrictInteger` rejects JSON booleans without weakening the
         // `integer` API contract; Scramble cannot infer a type from the custom
         // rule, so these request schemas must stay explicitly integer.
-        $store = $paths['/tickets']['post']['requestBody']['content']['multipart/form-data']['schema'] ?? null;
-        $this->assertIsArray($store);
-        $this->assertSame('integer', $store['properties']['unit_id']['type'] ?? null, 'POST /tickets unit_id must be an integer.');
-        $this->assertContains('unit_id', $store['required'] ?? [], 'POST /tickets unit_id must stay required.');
+        $todo = $paths['/todos']['post']['requestBody']['content']['application/json']['schema'] ?? null;
+        $this->assertIsArray($todo);
+        $this->assertSchemaAllowsTypes($todo['properties']['unit_id'] ?? [], ['integer', 'null'], 'POST /todos unit_id');
 
-        $assign = $paths['/tickets/{ticket}/assign']['post']['requestBody']['content']['application/json']['schema'] ?? null;
-        $this->assertIsArray($assign);
-        $this->assertSame('integer', $assign['properties']['assignee_id']['type'] ?? null, 'POST /tickets/{ticket}/assign assignee_id must be an integer.');
+        $unit = $paths['/units']['post']['requestBody']['content']['application/json']['schema'] ?? null;
+        $this->assertIsArray($unit);
+        $this->assertSame('integer', $unit['properties']['unit_type_id']['type'] ?? null, 'POST /units unit_type_id must be an integer.');
+        $this->assertContains('unit_type_id', $unit['required'] ?? [], 'POST /units unit_type_id must stay required.');
+        $this->assertSchemaAllowsTypes($unit['properties']['parent_id'] ?? [], ['integer', 'null'], 'POST /units parent_id');
 
-        $forward = $paths['/tickets/{ticket}/forward']['post']['requestBody']['content']['application/json']['schema'] ?? null;
-        $this->assertIsArray($forward);
-        $this->assertSame('integer', $forward['properties']['unit_id']['type'] ?? null, 'POST /tickets/{ticket}/forward unit_id must be an integer.');
-        $this->assertContains('unit_id', $forward['required'] ?? [], 'POST /tickets/{ticket}/forward unit_id must stay required.');
+        $person = $paths['/persons']['post']['requestBody']['content']['application/json']['schema'] ?? null;
+        $this->assertIsArray($person);
+        $this->assertSame('integer', $person['properties']['u_id']['type'] ?? null, 'POST /persons u_id must be an integer.');
+        $this->assertContains('u_id', $person['required'] ?? [], 'POST /persons u_id must stay required.');
     }
 
-    public function test_ticket_actor_schema_matches_runtime_types(): void
+    public function test_todo_resource_schema_matches_runtime_types(): void
     {
-        $schema = $this->spec()['components']['schemas']['TicketActorResource'] ?? null;
+        $schema = $this->spec()['components']['schemas']['TodoResource'] ?? null;
 
         $this->assertIsArray($schema);
         $properties = $schema['properties'] ?? [];
 
-        $this->assertSame('integer', $properties['id']['type'] ?? null, 'TicketActorResource.id is an int at runtime.');
-        $this->assertSame('string', $properties['n_code']['type'] ?? null);
-        $this->assertSame(['string', 'null'], $properties['name']['type'] ?? null);
-        $this->assertSame('boolean', $properties['is_active']['type'] ?? null);
-        $this->assertSame(['id', 'n_code', 'name', 'is_active'], $schema['required'] ?? null);
+        $this->assertSame('integer', $properties['id']['type'] ?? null, 'TodoResource.id is an int at runtime.');
+        $this->assertSame('string', $properties['title']['type'] ?? null);
+        $this->assertSame('boolean', $properties['is_completed']['type'] ?? null);
+        $this->assertSame(['integer', 'null'], $properties['unit_id']['type'] ?? null);
+        $this->assertSame(
+            ['id', 'title', 'start_at', 'end_at', 'is_completed', 'unit_id', 'user_id', 'created_at', 'updated_at'],
+            $schema['required'] ?? null,
+        );
     }
 
     public function test_every_per_page_query_parameter_is_an_integer_with_a_default(): void
@@ -504,7 +482,7 @@ class OpenApiSpecTest extends TestCase
                 $this->assertNotSame('', $parameter['description'] ?? '', "{$label} `per_page` needs a description.");
                 $this->assertSame(1, $parameter['schema']['minimum'] ?? null, "{$label} `per_page` must document its lower bound.");
                 $this->assertSame(
-                    $path === '/hardware/{hardware}/audits' ? 50 : 100,
+                    100,
                     $parameter['schema']['maximum'] ?? null,
                     "{$label} `per_page` must document its upper bound.",
                 );
@@ -546,7 +524,7 @@ class OpenApiSpecTest extends TestCase
             }
         }
 
-        foreach (['Unauthorized', 'Forbidden', 'NotFound', 'ValidationError', 'ServiceUnavailable'] as $component) {
+        foreach (['Unauthorized', 'Forbidden', 'NotFound', 'ValidationError'] as $component) {
             $headers = $this->spec()['components']['responses'][$component]['headers'] ?? [];
             $this->assertContains('Cache-Control', array_keys($headers), "{$component} must document Cache-Control.");
         }
@@ -581,72 +559,56 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame('string', $ifNoneMatch['schema']['type'] ?? null);
         $this->assertNotSame('', $ifNoneMatch['description'] ?? '', 'If-None-Match needs a description.');
 
-        // Attachment download headers.
-        $download = $paths['/tickets/{ticket}/attachments/{attachment}']['get']['responses']['200']['headers'] ?? [];
-        foreach (['Content-Disposition', 'X-Content-Type-Options', 'X-Frame-Options'] as $header) {
-            $this->assertContains($header, array_keys($download), "Attachment download must document {$header}.");
-        }
-
-        // Audit export filename disposition.
-        $export = $paths['/hardware/{hardware}/audits/export']['get']['responses']['200']['headers'] ?? [];
-        $this->assertContains('Content-Disposition', array_keys($export), 'Audit export must document Content-Disposition.');
+        // GeoJSON feature collections stay JSON with the correlation headers.
+        $gis = $paths['/gis/units']['get']['responses']['200']['headers'] ?? [];
+        $this->assertContains('X-Request-Id', array_keys($gis), 'GET /gis/units must document X-Request-Id.');
     }
 
     public function test_nullable_response_fields_are_documented(): void
     {
         $paths = $this->paths();
+        $schemas = $this->spec()['components']['schemas'] ?? [];
 
-        $nullableHardwareFields = [
-            'type', 'os', 'ip_valid', 'ip_local', 'mac', 'net_type', 'switch',
-            'port', 'vlan', 'motherboard', 'cpu', 'ram', 'hdd', 'comments',
-        ];
-
-        $hardwareObjects = [
-            'GET /hardware' => $paths['/hardware']['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['items'],
-            'GET /hardware/{hardware}' => $paths['/hardware/{hardware}']['get']['responses']['200']['content']['application/json']['schema']['properties']['data'],
-            'POST /hardware' => $paths['/hardware']['post']['responses']['201']['content']['application/json']['schema']['properties']['data'],
-            'PUT /hardware/{hardware}' => $paths['/hardware/{hardware}']['put']['responses']['200']['content']['application/json']['schema']['properties']['data'],
-            'PATCH /hardware/{hardware}' => $paths['/hardware/{hardware}']['patch']['responses']['200']['content']['application/json']['schema']['properties']['data'],
-        ];
-
-        foreach ($hardwareObjects as $label => $schema) {
-            foreach ($nullableHardwareFields as $field) {
-                $this->assertSame(
-                    ['string', 'null'],
-                    $schema['properties'][$field]['type'] ?? null,
-                    "{$label} `{$field}` is nullable in the database and must document string|null.",
-                );
-            }
-
-            $this->assertSame(['string', 'null'], $schema['properties']['person']['properties']['unit']['type'] ?? null, "{$label} person.unit is nullable.");
+        // PersonProfile: optional contact/date fields are nullable strings,
+        // and the unit FK is a nullable integer.
+        $person = $schemas['PersonProfile'] ?? [];
+        foreach (['phone', 'birth_date', 'hire_date'] as $field) {
+            $this->assertSame(
+                ['string', 'null'],
+                $person['properties'][$field]['type'] ?? null,
+                "PersonProfile `{$field}` is nullable and must document string|null.",
+            );
         }
+        $this->assertSame(['integer', 'null'], $person['properties']['u_id']['type'] ?? null);
 
-        // GIS hardware payload (raw join, so the same nullable strings apply).
-        $gis = $paths['/gis/hardware']['get']['responses']['200']['content']['application/json']['schema']['properties']['features']['items']['properties']['properties'];
-        foreach (['type', 'os', 'cpu', 'ram', 'hdd'] as $field) {
-            $this->assertSame(['string', 'null'], $gis['properties'][$field]['type'] ?? null, "GET /gis/hardware `{$field}` must be nullable.");
+        // UnitSummary: hierarchy/geo fields are nullable.
+        $unit = $schemas['UnitSummary'] ?? [];
+        foreach (['region_id', 'parent_id', 'boundary_id'] as $field) {
+            $this->assertSame(
+                ['integer', 'null'],
+                $unit['properties'][$field]['type'] ?? null,
+                "UnitSummary `{$field}` must document integer|null.",
+            );
         }
-        $this->assertSame('integer', $gis['properties']['unit']['properties']['id']['type'] ?? null, 'GET /gis/hardware unit.id is an int at runtime.');
+        $this->assertSame(['string', 'null'], $unit['properties']['description']['type'] ?? null);
+        $this->assertSame(['number', 'null'], $unit['properties']['lat']['type'] ?? null);
+        $this->assertSame(['number', 'null'], $unit['properties']['lng']['type'] ?? null);
 
-        // TicketCommentResource: system_event nullable, user_id required int.
-        $comment = $this->spec()['components']['schemas']['TicketCommentResource'] ?? [];
-        $this->assertSame(['string', 'null'], $comment['properties']['system_event']['type'] ?? null);
-        $this->assertSame('integer', $comment['properties']['user_id']['type'] ?? null);
-        $this->assertContains('system_event', $comment['required'] ?? []);
-        $this->assertContains('user_id', $comment['required'] ?? []);
+        // NotificationResource: presentation fields and read_at are nullable.
+        $notification = $schemas['NotificationResource'] ?? [];
+        foreach (['icon', 'color', 'url', 'read_at'] as $field) {
+            $this->assertSame(
+                ['string', 'null'],
+                $notification['properties'][$field]['type'] ?? null,
+                "NotificationResource `{$field}` must document string|null.",
+            );
+            $this->assertContains($field, $notification['required'] ?? []);
+        }
+        $this->assertSame('boolean', $notification['properties']['is_read']['type'] ?? null);
 
-        // Audit diff_summary: never on the list, optional on show.
-        $auditIndexItem = $paths['/hardware/{hardware}/audits']['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['items'];
-        $this->assertArrayNotHasKey('diff_summary', $auditIndexItem['properties'] ?? []);
-        $this->assertNotContains('diff_summary', $auditIndexItem['required'] ?? []);
-
-        $auditShow = $paths['/hardware/{hardware}/audits/{audit}']['get']['responses']['200']['content']['application/json']['schema']['properties']['data'];
-        $this->assertArrayHasKey('diff_summary', $auditShow['properties'] ?? []);
-        $this->assertNotContains('diff_summary', $auditShow['required'] ?? [], 'Audit show omits diff_summary when changes is empty.');
-
-        // Rollback restored_value may be a string or a raw boolean (bulk_mark).
-        $restored = $paths['/hardware/{hardware}/audits/{audit}/rollback']['post']['responses']['200']['content']['application/json']['schema']['properties']['data']['properties']['restored_value'];
-        $this->assertSchemaAllowsTypes($restored, ['string', 'boolean'], 'rollback restored_value');
+        // GIS units payload: feature ids are integers at runtime.
+        $gis = $paths['/gis/units']['get']['responses']['200']['content']['application/json']['schema']['properties']['features']['items'];
+        $this->assertSame('integer', $gis['properties']['id']['type'] ?? null, 'GET /gis/units feature id is an int at runtime.');
 
         // Unit delete blockers is a map of counts, not a string.
         $delete = $paths['/units/{unit}']['delete']['responses']['422']['content']['application/json']['schema'];
@@ -666,11 +628,6 @@ class OpenApiSpecTest extends TestCase
         $paths = $this->paths();
 
         $requestDates = [
-            ['post', '/hardware', 'application/json', 'clean_at'],
-            ['put', '/hardware/{hardware}', 'application/json', 'clean_at'],
-            ['patch', '/hardware/{hardware}', 'application/json', 'clean_at'],
-            ['post', '/tickets', 'multipart/form-data', 'deadline'],
-            ['put', '/tickets/{ticket}', 'application/json', 'deadline'],
             ['post', '/todos', 'application/json', 'start_at'],
             ['post', '/todos', 'application/json', 'end_at'],
             ['put', '/todos/{todo}', 'application/json', 'start_at'],
@@ -683,24 +640,13 @@ class OpenApiSpecTest extends TestCase
             $this->assertSame('date', $schema['format'] ?? null, strtoupper($method)." {$path} `{$field}` is validated as a date, not date-time.");
         }
 
-        foreach ([
-            ['/hardware/{hardware}/audits', 'date_from'],
-            ['/hardware/{hardware}/audits', 'date_to'],
-            ['/hardware/{hardware}/audits/export', 'date_from'],
-            ['/hardware/{hardware}/audits/export', 'date_to'],
-            ['/todos', 'date'],
-        ] as [$path, $field]) {
-            $parameter = $this->queryParameter($paths[$path]['get'], $field);
-            $this->assertNotNull($parameter, "GET {$path} must document `{$field}`.");
-            $this->assertSame('date', $parameter['schema']['format'] ?? null, "GET {$path} `{$field}` must use format date.");
-        }
+        $parameter = $this->queryParameter($paths['/todos']['get'], 'date');
+        $this->assertNotNull($parameter, 'GET /todos must document `date`.');
+        $this->assertSame('date', $parameter['schema']['format'] ?? null, 'GET /todos `date` must use format date.');
 
-        // Response deadline stays an ISO datetime.
-        $ticket = $paths['/tickets/{ticket}']['get']['responses']['200']['content']['application/json']['schema']['properties']['data'];
-        $deadline = $ticket['properties']['deadline'] ?? $ticket['allOf'][0]['properties']['deadline'] ?? null;
-        if ($deadline !== null) {
-            $this->assertSame('date-time', $deadline['format'] ?? null);
-        }
+        // Response start_at stays an ISO datetime.
+        $todo = $this->spec()['components']['schemas']['TodoResource'] ?? [];
+        $this->assertSame('date-time', $todo['properties']['start_at']['format'] ?? null);
     }
 
     public function test_query_parameter_types_defaults_enums_and_bounds(): void
@@ -737,19 +683,6 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame(0, $clustersZoom['schema']['minimum'] ?? null);
         $this->assertSame(22, $clustersZoom['schema']['maximum'] ?? null);
 
-        $diseaseZoom = $this->queryParameter($paths['/gis/disease-map']['get'], 'zoom');
-        $this->assertSame(0, $diseaseZoom['schema']['default'] ?? null);
-
-        $duration = $this->queryParameter($paths['/zabbix/traffic']['get'], 'duration');
-        $this->assertSame(3600, $duration['schema']['default'] ?? null);
-        $this->assertSame(60, $duration['schema']['minimum'] ?? null);
-        $this->assertSame(86400, $duration['schema']['maximum'] ?? null);
-        // #2471: the DB-dependent allowlist is documented in prose, not as a
-        // dynamic enum that would drift between CI and seeded databases.
-        $this->assertArrayNotHasKey('enum', $duration['schema'] ?? []);
-        $this->assertStringContainsString('1800, 3600, 7200, 14400, 21600, 43200, 86400', $duration['description'] ?? '');
-        $this->assertStringContainsString('initial_duration', $duration['description'] ?? '');
-
         $cursor = $this->queryParameter($paths['/notifications']['get'], 'cursor');
         $this->assertSame(1, $cursor['schema']['minimum'] ?? null);
 
@@ -760,21 +693,12 @@ class OpenApiSpecTest extends TestCase
             $this->assertSame(24, $months['schema']['maximum'] ?? null);
         }
 
-        foreach (['/reports/todos', '/reports/tickets'] as $path) {
+        foreach (['/reports/todos'] as $path) {
             $days = $this->queryParameter($paths[$path]['get'], 'days');
             $this->assertSame(30, $days['schema']['default'] ?? null);
             $this->assertSame(1, $days['schema']['minimum'] ?? null);
             $this->assertSame(365, $days['schema']['maximum'] ?? null);
         }
-
-        $hardware = $paths['/hardware']['get'];
-        $this->assertSame(
-            ['id', 'n_code', 'pc_name', 'type', 'os', 'created_at', 'shutdown', 'mark', 'ip_valid', 'ip_local', 'mac', 'cpu', 'ram', 'hdd'],
-            $this->queryParameter($hardware, 'sort_by')['schema']['enum'] ?? null,
-        );
-        $this->assertSame('id', $this->queryParameter($hardware, 'sort_by')['schema']['default'] ?? null);
-        $this->assertSame(['asc', 'desc'], $this->queryParameter($hardware, 'sort_dir')['schema']['enum'] ?? null);
-        $this->assertSame('desc', $this->queryParameter($hardware, 'sort_dir')['schema']['default'] ?? null);
 
         $persons = $paths['/persons']['get'];
         $this->assertSame(
@@ -785,28 +709,7 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame(['asc', 'desc'], $this->queryParameter($persons, 'sort_dir')['schema']['enum'] ?? null);
         $this->assertSame('asc', $this->queryParameter($persons, 'sort_dir')['schema']['default'] ?? null);
 
-        foreach (['/hardware/{hardware}/audits', '/hardware/{hardware}/audits/export'] as $path) {
-            $action = $this->queryParameter($paths[$path]['get'], 'action');
-            $this->assertNotNull($action);
-            $this->assertEqualsCanonicalizing(
-                ['created', 'updated', 'deleted', 'bulk_mark', 'bulk_delete', 'force_deleted', 'rollback'],
-                array_values(array_filter($action['schema']['enum'] ?? [], fn ($value): bool => $value !== null)),
-            );
-
-            $source = $this->queryParameter($paths[$path]['get'], 'source');
-            $this->assertEqualsCanonicalizing(
-                ['web', 'api', 'import', 'bulk'],
-                array_values(array_filter($source['schema']['enum'] ?? [], fn ($value): bool => $value !== null)),
-            );
-
-            $field = $this->queryParameter($paths[$path]['get'], 'field');
-            $this->assertEqualsCanonicalizing(
-                HardwareAuditChange::AUDITED_FIELDS,
-                array_values(array_filter($field['schema']['enum'] ?? [], fn ($value): bool => $value !== null)),
-            );
-        }
-
-        foreach (['/gis/units', '/gis/hardware', '/gis/tickets', '/gis/stats', '/gis/clusters', '/gis/disease-map'] as $path) {
+        foreach (['/gis/units', '/gis/clusters'] as $path) {
             $bbox = $this->queryParameter($paths[$path]['get'], 'bbox');
             $description = (string) ($bbox['description'] ?? '');
             $this->assertStringContainsString('minLon', $description, "GET {$path} bbox must document the four-part format.");
@@ -818,7 +721,7 @@ class OpenApiSpecTest extends TestCase
 
     public function test_path_parameters_document_route_constraints(): void
     {
-        $numericNames = ['unit', 'hardware', 'audit', 'ticket', 'comment', 'todo', 'attachment', 'unitId'];
+        $numericNames = ['unit', 'todo', 'unitId'];
         $nCodeNames = ['person', 'n_code'];
 
         $seen = 0;
@@ -929,42 +832,18 @@ class OpenApiSpecTest extends TestCase
         $this->assertContains('Auth', $tags, 'The document-level tag list must declare `Auth`.');
     }
 
-    public function test_zabbix_endpoints_document_the_503_error_envelope(): void
+    public function test_no_operation_documents_a_503_error_envelope(): void
     {
-        $paths = $this->paths();
-
-        // Only the two Zabbix-backed endpoints map an upstream failure to a
-        // 503; no unrelated operation may grow one by accident.
+        // No preserved operation proxies an upstream service, so none may
+        // document a 503 by accident.
         $withServiceUnavailable = [];
         foreach ($this->operations() as [$method, $path, $operation]) {
             if (isset($operation['responses']['503'])) {
                 $withServiceUnavailable[] = strtoupper($method).' '.$path;
             }
         }
-        sort($withServiceUnavailable);
 
-        $this->assertSame(
-            ['GET /zabbix/multi-latest', 'GET /zabbix/traffic'],
-            $withServiceUnavailable,
-            'Only the Zabbix availability endpoints document a 503.',
-        );
-
-        foreach (['/zabbix/traffic', '/zabbix/multi-latest'] as $path) {
-            $this->assertSame(
-                '#/components/responses/ServiceUnavailable',
-                $paths[$path]['get']['responses']['503']['$ref'] ?? null,
-                "{$path} must document its 503 response.",
-            );
-        }
-
-        $component = $this->spec()['components']['responses']['ServiceUnavailable'] ?? null;
-        $this->assertIsArray($component);
-        $this->assertNotSame('', $component['description'] ?? '', 'The 503 component needs a description.');
-        $this->assertSame(
-            '#/components/schemas/ErrorResponse',
-            $component['content']['application/json']['schema']['$ref'] ?? null,
-            'The 503 body uses the `message` envelope.',
-        );
+        $this->assertSame([], $withServiceUnavailable, 'No preserved operation documents a 503.');
     }
 
     public function test_notification_unread_count_documents_the_bodyless_304_response(): void
@@ -994,9 +873,6 @@ class OpenApiSpecTest extends TestCase
     {
         $expected = [
             '/gis/units' => ['bbox'],
-            '/gis/hardware' => ['bbox', 'mark', 'shutdown', 'type'],
-            '/gis/tickets' => ['bbox', 'priority', 'status'],
-            '/gis/stats' => ['bbox'],
             '/gis/clusters' => ['bbox', 'zoom'],
         ];
 
@@ -1012,7 +888,7 @@ class OpenApiSpecTest extends TestCase
 
         // `bbox` is correct on every endpoint; `zoom` remains documented only
         // on the clustering endpoint that reads it.
-        foreach (['/gis/units', '/gis/hardware', '/gis/tickets', '/gis/stats', '/gis/clusters'] as $path) {
+        foreach (['/gis/units', '/gis/clusters'] as $path) {
             $this->assertContains('bbox', $this->queryParameterNames($path));
         }
 
@@ -1081,22 +957,23 @@ class OpenApiSpecTest extends TestCase
     }
 
     /**
-     * #2305: locking the comment write paths behind DB::transaction made
-     * Scramble emit bogus success schemas (a stray string 200, `anyOf` with
-     * an error array, or `data` nullable). Pin the concrete success envelopes
-     * and the 403/404/422 error responses the controller can actually return.
+     * Write operations must document concrete success envelopes (no bogus
+     * union schemas) and the 403/404/422 error responses the controllers
+     * can actually return.
      */
-    public function test_comment_write_operations_document_concrete_success_and_error_responses(): void
+    public function test_write_operations_document_concrete_success_and_error_responses(): void
     {
         $paths = $this->paths();
 
         $success = [
-            ['post', '/tickets/{ticket}/comments', '201', null],
-            ['put', '/tickets/{ticket}/comments/{comment}', '200', null],
-            ['patch', '/tickets/{ticket}/comments/{comment}', '200', null],
-            ['post', '/tickets/{ticket}/comments/{comment}/react', '200', '#/components/schemas/TicketCommentReaction'],
-            ['delete', '/tickets/{ticket}/comments/{comment}/react', '200', null],
-            ['delete', '/tickets/{ticket}/comments/{comment}', '200', null],
+            ['post', '/todos', '201', null],
+            ['put', '/todos/{todo}', '200', null],
+            ['post', '/todos/{todo}/toggle-complete', '200', null],
+            ['delete', '/todos/{todo}', '200', null],
+            ['post', '/units', '201', '#/components/schemas/UnitSummary'],
+            ['put', '/persons/{person}', '200', '#/components/schemas/PersonProfile'],
+            ['post', '/notifications/{id}/read', '200', null],
+            ['post', '/notifications/read-all', '200', null],
         ];
 
         foreach ($success as [$method, $path, $status, $dataRef]) {
@@ -1121,74 +998,51 @@ class OpenApiSpecTest extends TestCase
             }
 
             $this->assertSame('#/components/responses/Forbidden', $responses['403']['$ref'] ?? null, "{$label} must document 403.");
-            $this->assertSame('#/components/responses/NotFound', $responses['404']['$ref'] ?? null, "{$label} must document 404.");
 
-            if (isset($responses['422'])) {
-                if ($method === 'delete' && $path === '/tickets/{ticket}/comments/{comment}') {
-                    // #2284: deleting a comment on a closed ticket is a domain
-                    // 422 (`{message}` enum), not a field validation error.
-                    $this->assertSame(
-                        ['Ticket no longer exists.', 'Closed tickets cannot be edited.'],
-                        $responses['422']['content']['application/json']['schema']['properties']['message']['enum'] ?? null,
-                        "{$label} must document the closed-ticket 422 messages.",
-                    );
-                } else {
-                    // #2325: comment writes can also refuse on domain state
-                    // (missing/closed ticket), so both 422 variants apply.
-                    $this->assertSame(
-                        '#/components/responses/UnprocessableContent',
-                        $responses['422']['$ref'] ?? null,
-                        "{$label} must document both 422 variants.",
-                    );
-                }
+            if (str_contains($path, '{')) {
+                $this->assertSame('#/components/responses/NotFound', $responses['404']['$ref'] ?? null, "{$label} must document 404.");
             }
         }
 
-        $this->assertArrayHasKey('422', $paths['/tickets/{ticket}/comments']['post']['responses'] ?? []);
-        $this->assertArrayHasKey('422', $paths['/tickets/{ticket}/comments/{comment}']['put']['responses'] ?? []);
-        $this->assertArrayHasKey('422', $paths['/tickets/{ticket}/comments/{comment}/react']['post']['responses'] ?? []);
-        $this->assertArrayHasKey('422', $paths['/tickets/{ticket}/comments/{comment}/react']['delete']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/todos']['post']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/todos/{todo}']['put']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/todos/{todo}/toggle-complete']['post']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/units']['post']['responses'] ?? []);
     }
 
     /**
-     * #2325 P1-2: bulk-mark requires `mark: boolean` and both bulk ops take
-     * integer ids (the StrictInteger second validation block is invisible to
-     * Scramble, which inferred `string[]`).
+     * State-transition writes with no request body must not document one:
+     * toggle-complete and the notification read markers act on the path
+     * (and the caller) alone.
      */
-    public function test_bulk_operations_document_integer_ids_and_required_mark(): void
+    public function test_bodyless_transition_writes_document_no_request_body(): void
     {
         $paths = $this->paths();
 
-        $mark = $paths['/hardware/bulk-mark']['post']['requestBody']['content']['application/json']['schema'] ?? null;
-        $this->assertIsArray($mark);
-        $this->assertSame('integer', $mark['properties']['ids']['items']['type'] ?? null, 'bulk-mark ids must be integers.');
-        $this->assertSame(1, $mark['properties']['ids']['minItems'] ?? null);
-        $this->assertSame(500, $mark['properties']['ids']['maxItems'] ?? null);
-        $this->assertSame('boolean', $mark['properties']['mark']['type'] ?? null, 'bulk-mark mark must be a boolean.');
-        $this->assertContains('ids', $mark['required'] ?? []);
-        $this->assertContains('mark', $mark['required'] ?? [], 'bulk-mark mark must be required.');
-
-        $delete = $paths['/hardware/bulk-delete']['post']['requestBody']['content']['application/json']['schema'] ?? null;
-        $this->assertIsArray($delete);
-        $this->assertSame('integer', $delete['properties']['ids']['items']['type'] ?? null, 'bulk-delete ids must be integers.');
-        $this->assertContains('ids', $delete['required'] ?? []);
-        $this->assertArrayNotHasKey('mark', $delete['properties'] ?? []);
+        foreach ([
+            ['post', '/todos/{todo}/toggle-complete'],
+            ['post', '/notifications/{id}/read'],
+            ['post', '/notifications/read-all'],
+        ] as [$method, $path]) {
+            $operation = $paths[$path][$method] ?? [];
+            $this->assertArrayNotHasKey(
+                'requestBody',
+                $operation,
+                strtoupper($method)." {$path} takes no request body.",
+            );
+            $this->assertArrayHasKey('200', $operation['responses'] ?? []);
+        }
     }
 
     /**
-     * #2325 P1-3: every create endpoint returns 201 and must document only 201
-     * (the two ticket creates used to document 200).
+     * #2325 P1-3: every create endpoint returns 201 and must document only 201.
      */
     public function test_create_endpoints_document_201_and_not_200(): void
     {
         $creates = [
-            ['post', '/tickets'],
-            ['post', '/tickets/{ticket}/attachments'],
-            ['post', '/hardware'],
             ['post', '/persons'],
             ['post', '/todos'],
             ['post', '/units'],
-            ['post', '/tickets/{ticket}/comments'],
         ];
 
         foreach ($creates as [$method, $path]) {
@@ -1209,14 +1063,9 @@ class OpenApiSpecTest extends TestCase
         $schemas = $this->spec()['components']['schemas'] ?? [];
         $paths = $this->paths();
 
-        foreach (['Disease', 'Person', 'Unit'] as $raw) {
+        foreach (['Person', 'Unit'] as $raw) {
             $this->assertArrayNotHasKey($raw, $schemas, "Raw model schema {$raw} must not remain.");
         }
-
-        $disease = $schemas['DiseaseSummary'] ?? null;
-        $this->assertIsArray($disease);
-        $this->assertEqualsCanonicalizing(['id', 'name_fa', 'slug'], array_keys($disease['properties'] ?? []));
-        $this->assertEqualsCanonicalizing(['id', 'name_fa', 'slug'], $disease['required'] ?? []);
 
         $relations = ['unit', 'semat', 'tahsil', 'estekhdam', 'radif'];
         $personProfile = $schemas['PersonProfile'] ?? null;
@@ -1262,14 +1111,12 @@ class OpenApiSpecTest extends TestCase
         );
         $this->assertArrayNotHasKey('geom', $unitSummary['properties'] ?? []);
         $this->assertArrayNotHasKey('name_folded', $unitSummary['properties'] ?? []);
-        foreach (['boundary_id', 'is_active', 'can_receive_tickets'] as $optional) {
+        foreach (['boundary_id', 'is_active'] as $optional) {
             $this->assertArrayNotHasKey($optional, $unitSummary['required'] ?? [], "{$optional} must stay optional on store().");
         }
         foreach ($unitRelations as $relation) {
             $this->assertArrayHasKey($relation, $unitSummary['properties'] ?? [], "UnitSummary must declare the {$relation} relation.");
         }
-
-        $this->assertSame('#/components/schemas/DiseaseSummary', $paths['/gis/diseases']['get']['responses']['200']['content']['application/json']['schema']['items']['$ref'] ?? null);
 
         $this->assertSame('#/components/schemas/PersonSummary', $paths['/hr/personnel']['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['items']['$ref'] ?? null);
         $this->assertSame('#/components/schemas/PersonSummary', $paths['/hr/personnel/{n_code}']['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['$ref'] ?? null);
@@ -1308,20 +1155,6 @@ class OpenApiSpecTest extends TestCase
         );
 
         $mixed = [
-            ['post', '/hardware'],
-            ['put', '/hardware/{hardware}'],
-            ['patch', '/hardware/{hardware}'],
-            ['post', '/hardware/{hardware}/audits/{audit}/rollback'],
-            ['post', '/tickets/{ticket}/attachments'],
-            ['put', '/tickets/{ticket}'],
-            ['post', '/tickets/{ticket}/assign'],
-            ['post', '/tickets/{ticket}/reject'],
-            ['post', '/tickets/{ticket}/forward'],
-            ['post', '/tickets/{ticket}/comments'],
-            ['put', '/tickets/{ticket}/comments/{comment}'],
-            ['patch', '/tickets/{ticket}/comments/{comment}'],
-            ['post', '/tickets/{ticket}/comments/{comment}/react'],
-            ['delete', '/tickets/{ticket}/comments/{comment}/react'],
             ['post', '/units'],
             ['put', '/units/{unit}'],
             ['put', '/todos/{todo}'],
@@ -1335,26 +1168,10 @@ class OpenApiSpecTest extends TestCase
             );
         }
 
-        $domainOnly = [
-            ['post', '/tickets/{ticket}/accept'],
-            ['post', '/tickets/{ticket}/complete'],
-            ['delete', '/tickets/{ticket}'],
-        ];
-
-        foreach ($domainOnly as [$method, $path]) {
-            $this->assertSame(
-                '#/components/responses/DomainError',
-                $paths[$path][$method]['responses']['422']['$ref'] ?? null,
-                strtoupper($method).' '.$path.' must document the domain 422 envelope.',
-            );
-        }
-
         $inlineMessageOnly = [
-            ['post', '/hardware/audits/{audit}/restore-record'],
             ['delete', '/persons/{person}'],
             ['delete', '/units/{unit}'],
             ['post', '/todos/{todo}/toggle-complete'],
-            ['delete', '/tickets/{ticket}/comments/{comment}'],
         ];
 
         foreach ($inlineMessageOnly as [$method, $path]) {
@@ -1369,12 +1186,8 @@ class OpenApiSpecTest extends TestCase
             );
         }
 
-        // Previously missing 422s: domain transitions and query-window GETs.
-        $this->assertSame('#/components/responses/DomainError', $paths['/tickets/{ticket}/accept']['post']['responses']['422']['$ref'] ?? null);
-        $this->assertSame('#/components/responses/DomainError', $paths['/tickets/{ticket}/complete']['post']['responses']['422']['$ref'] ?? null);
-        $this->assertSame('#/components/responses/DomainError', $paths['/tickets/{ticket}']['delete']['responses']['422']['$ref'] ?? null);
-
-        foreach (['/hr/analytics/headcount-trend', '/hr/analytics/vacancy-trend', '/reports/todos', '/reports/tickets'] as $path) {
+        // Query-window GETs document the validation 422.
+        foreach (['/hr/analytics/headcount-trend', '/hr/analytics/vacancy-trend', '/reports/todos'] as $path) {
             $this->assertSame(
                 '#/components/responses/ValidationError',
                 $paths[$path]['get']['responses']['422']['$ref'] ?? null,
@@ -1383,9 +1196,9 @@ class OpenApiSpecTest extends TestCase
         }
 
         // Validation-only operations stay on ValidationError.
-        $this->assertSame('#/components/responses/ValidationError', $paths['/tickets']['post']['responses']['422']['$ref'] ?? null);
-        $this->assertSame('#/components/responses/ValidationError', $paths['/hardware/bulk-mark']['post']['responses']['422']['$ref'] ?? null);
+        $this->assertSame('#/components/responses/ValidationError', $paths['/todos']['post']['responses']['422']['$ref'] ?? null);
         $this->assertSame('#/components/responses/ValidationError', $paths['/persons']['post']['responses']['422']['$ref'] ?? null);
+        $this->assertSame('#/components/responses/ValidationError', $paths['/login']['post']['responses']['422']['$ref'] ?? null);
     }
 
     /**

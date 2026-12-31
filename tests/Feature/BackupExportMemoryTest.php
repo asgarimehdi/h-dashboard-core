@@ -18,7 +18,7 @@ beforeEach(function () {
  * and "stream the table": at 20k rows the row-at-once read needs ~85 MB,
  * the chunked read ~2 MB.
  */
-function seedHardwares(int $rows): void
+function seedTodos(int $rows): void
 {
     $batch = 1000;
 
@@ -29,17 +29,13 @@ function seedHardwares(int $rows): void
             $number = $offset + $index;
 
             $chunk[] = [
-                'n_code' => '1234567890',
-                'pc_name' => 'PC-'.$number,
-                'type' => 'desktop',
-                'os' => 'Windows 11',
-                'ip_local' => '10.0.'.$number,
-                'mac' => 'aa:bb:cc:dd:ee:ff',
-                'comments' => 'streaming fixture row '.$number,
+                'title' => 'streaming fixture row '.$number,
+                'start_at' => '2026-01-01 00:00:00',
+                'is_completed' => false,
             ];
         }
 
-        DB::table('hardwares')->insert($chunk);
+        DB::table('todos')->insert($chunk);
     }
 }
 
@@ -47,7 +43,7 @@ test('a table export streams its rows instead of loading the whole table', funct
     $rows = 20_000;
     $chunkSize = 500;
 
-    seedHardwares($rows);
+    seedTodos($rows);
 
     $selects = [];
     DB::listen(function ($query) use (&$selects): void {
@@ -58,7 +54,7 @@ test('a table export streams its rows instead of loading the whole table', funct
     memory_reset_peak_usage();
     $base = memory_get_usage(true);
 
-    $archive = app(BackupService::class)->exportTable('hardwares');
+    $archive = app(BackupService::class)->exportTable('todos');
 
     $peak = memory_get_peak_usage(true);
 
@@ -66,19 +62,19 @@ test('a table export streams its rows instead of loading the whole table', funct
 
     // The memory bound alone is environment-sensitive, so the chunk count is
     // asserted structurally as well: the table is read in `limit 500` pages.
-    $hardwareSelects = array_values(array_filter(
+    $todoSelects = array_values(array_filter(
         $selects,
         fn (string $sql): bool => str_starts_with(strtolower(ltrim($sql)), 'select')
-            && str_contains($sql, 'from "hardwares"')
+            && str_contains($sql, 'from "todos"')
     ));
 
-    expect(count($hardwareSelects))->toBeGreaterThanOrEqual((int) ceil($rows / $chunkSize));
+    expect(count($todoSelects))->toBeGreaterThanOrEqual((int) ceil($rows / $chunkSize));
 
-    foreach ($hardwareSelects as $sql) {
+    foreach ($todoSelects as $sql) {
         expect(strtolower($sql))->toContain('limit '.$chunkSize);
     }
 
-    expect($this->backupZipJson($archive->path, 'hardwares.json'))->toHaveCount($rows);
+    expect($this->backupZipJson($archive->path, 'todos.json'))->toHaveCount($rows);
 
     @unlink($archive->path);
 });

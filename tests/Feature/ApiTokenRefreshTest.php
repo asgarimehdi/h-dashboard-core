@@ -129,7 +129,7 @@ class ApiTokenRefreshTest extends TestCase
     {
         $this->freezeTime();
 
-        ['user' => $user] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user] = $this->createUserWithUnit(['organization']);
 
         // Deliberately stale abilities on the old row — never copied forward.
         ['plain' => $old] = $this->agedToken($user, 1380, ['notifications:read']);
@@ -140,8 +140,8 @@ class ApiTokenRefreshTest extends TestCase
 
         $this->assertNotNull($token);
         $this->assertSame($user->getApiTokenAbilities(), $token->abilities);
-        $this->assertContains('hardware:read', $token->abilities);
-        $this->assertContains('hardware:write', $token->abilities);
+        $this->assertContains('units:read', $token->abilities);
+        $this->assertContains('units:write', $token->abilities);
     }
 
     public function test_refresh_outside_the_final_hour_is_rejected(): void

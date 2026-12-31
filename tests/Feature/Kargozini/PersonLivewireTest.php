@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Kargozini;
 
-use App\Models\Hardware;
 use App\Models\Person;
 use App\Models\Person as PersonModel;
 use App\Models\Radif;
@@ -496,14 +495,13 @@ class PersonLivewireTest extends TestCase
     }
 
     /**
-     * Issue #959: n_code is immutable on the update path — hardwares.n_code
-     * has no FK, so a rename silently orphans every hardware row of that
-     * person. The server must refuse even a crafted Livewire call.
+     * Issue #959: n_code is immutable on the update path — the linked user
+     * account keys on it, so a rename would orphan that account. The server
+     * must refuse even a crafted Livewire call.
      */
     public function test_save_person_update_cannot_change_n_code(): void
     {
         $person = PersonModel::where('u_id', $this->unit->id)->first();
-        Hardware::factory()->create(['n_code' => $person->n_code]);
 
         $component = Livewire::test('kargozini.person')
             ->call('editPerson', $person->id);
@@ -524,8 +522,8 @@ class PersonLivewireTest extends TestCase
         $this->assertDatabaseHas('persons', [
             'id' => $person->id, 'n_code' => $person->n_code, 'f_name' => 'مهدی',
         ]);
-        // The hardware row still resolves its person — no orphan.
-        $this->assertNotNull(Hardware::where('n_code', $person->n_code)->first()->person);
+        // The linked user still resolves its person — no orphan.
+        $this->assertNotNull(User::where('n_code', $person->n_code)->first()->person);
     }
 
     /**
@@ -659,13 +657,13 @@ class PersonLivewireTest extends TestCase
     }
 
     /**
-     * Issue #959: hardwares.n_code has no FK, so deleting a person who owns
-     * hardware would silently orphan those rows. Refuse while any exist.
+     * Deleting a person with a linked user account would orphan that
+     * account. Refuse while the link exists.
      */
-    public function test_delete_person_with_hardware_is_refused(): void
+    public function test_delete_person_with_linked_user_is_refused(): void
     {
         $target = PersonModel::create($this->personData());
-        Hardware::factory()->create(['n_code' => $target->n_code]);
+        User::create(['n_code' => $target->n_code, 'password' => Hash::make('password')]);
 
         // #936: pass the primary key, not a hydrated model — delete() now
         // takes an `int`.
@@ -673,15 +671,15 @@ class PersonLivewireTest extends TestCase
             ->call('delete', $target->id);
 
         // The refusal toast is what proves the method body actually ran and
-        // reached the #959 hardware guard; a bare "row survives" would be
+        // reached the linked-user guard; a bare "row survives" would be
         // vacuous against a signature that never executes the body.
         $this->assertContains(
-            'امکان حذف وجود ندارد زیرا برای این پرسنل سخت‌افزار ثبت شده است.',
+            'امکان حذف وجود ندارد زیرا در جدول دیگری استفاده شده است.',
             $this->toastTitles($component)
         );
         // Both rows survive.
         $this->assertDatabaseHas('persons', ['id' => $target->id]);
-        $this->assertDatabaseHas('hardwares', ['n_code' => $target->n_code]);
+        $this->assertDatabaseHas('users', ['n_code' => $target->n_code]);
     }
 
     public function test_delete_denied_out_of_scope(): void

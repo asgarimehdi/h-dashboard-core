@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Ticket;
+use App\Models\Person;
 use App\Models\Todo;
 use App\Models\Unit;
 use Carbon\Carbon;
@@ -18,7 +18,7 @@ use Tests\TestCase;
  * Issue #1794 — the advanced report filtered and charted todos by `created_at`,
  * so a todo that started yesterday but was created 40 days ago vanished from
  * the default 30-day window, and a todo scheduled for next month appeared
- * today. A todo's report date is its `start_at`; the tickets branch keeps
+ * today. A todo's report date is its `start_at`; the persons branch keeps
  * `created_at`.
  *
  * The dedicated todos report (`reports.todos`) already filters on `start_at`,
@@ -102,19 +102,21 @@ class ReportsAdvancedTodoDateColumnTest extends TestCase
         $this->assertSame(0, array_sum(array_column($data['byDay'], 'count')));
     }
 
-    public function test_ticket_created_today_still_lands_on_the_creation_day(): void
+    public function test_person_created_today_still_lands_on_the_creation_day(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        Ticket::factory()->create(['unit_id' => $unit->id]);
+        Person::factory()->create(['u_id' => $unit->id]);
 
-        $data = $this->report('tickets');
+        $data = $this->report('persons');
 
-        $this->assertSame(1, $data['total']);
+        // The actor's own person record sits in the same unit, so the branch
+        // counts both of today's rows.
+        $this->assertSame(2, $data['total']);
 
         $byDay = collect($data['byDay'])->pluck('count', 'day')->toArray();
-        $this->assertSame(1, $byDay[$this->jalali(now())], 'the tickets branch keeps created_at');
+        $this->assertSame(2, $byDay[$this->jalali(now())], 'the persons branch keeps created_at');
     }
 
     public function test_advanced_todos_branch_agrees_with_the_dedicated_todos_report(): void

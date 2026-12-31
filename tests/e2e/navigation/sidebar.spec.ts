@@ -6,7 +6,7 @@ type Page = import('@playwright/test').Page;
  * Plan 002 — Navigation & Sidebar E2E
  *
  * The sidebar is the primary navigation surface: a MaryUI `x-menu activate-by-route`
- * inside a collapsible drawer (`#main-drawer`). It renders 9 collapsible sections
+ * inside a collapsible drawer (`#main-drawer`). It renders 5 collapsible sections
  * as native `<details>/<summary>` and each menu item as `<li><a wire:navigate>`.
  *
  * DOM facts (probed against the live app, NOT guessed):
@@ -19,20 +19,16 @@ type Page = import('@playwright/test').Page;
 
 const SECTION_TITLES = [
   'منابع انسانی',
-  'مدیریت تیکت‌ها',
   'مدیریت سازمان',
-  'کار با نقشه',
   'ابزارهای مدیریتی',
-  'سخت‌افزار',
   'گزارش‌ها',
   'مدیریت',
-  'راهنما و پشتیبانی',
 ];
 
-const STANDALONE_ITEMS = ['جستجوی کلی', 'صفحه اول', 'پروفایل من', 'تنظیمات'];
+const STANDALONE_ITEMS = ['جستجوی کلی', 'صفحه اول', 'تقویم', 'پروفایل من', 'تنظیمات'];
 
 test.describe('sidebar structure', () => {
-  test('renders all 9 collapsible sections', async ({ page }) => {
+  test('renders all 5 collapsible sections', async ({ page }) => {
     await login(page);
     const summaries = page.locator('.drawer-side summary');
 
@@ -96,27 +92,32 @@ test.describe('active state highlight', () => {
   });
 
   // #996 — the vendor's `Str::startsWith` prefix match highlighted several items
-  // at once (`/maps/route2` lit `/map`, `/maps/route` AND itself). Every row here
-  // is one page with exactly one owning sidebar link.
+  // at once. Every row here is one page with exactly one owning sidebar link.
   const ACTIVE = '.drawer-side a.mary-active-menu';
 
   const ACTIVE_MATRIX = [
     { path: '/dashboard', href: '/dashboard' },
-    { path: '/map', href: '/map' },
-    { path: '/maps/route', href: '/maps/route' },
-    { path: '/maps/route2', href: '/maps/route2' },   // رگرسیون #996
-    { path: '/maps/point', href: '/maps/point' },     // رگرسیون #996
+    { path: '/search', href: '/search' },
+    { path: '/todo', href: '/todo' },
+    { path: '/units', href: '/units' },
+    { path: '/kargozini/persons', href: '/kargozini/persons' },
+    { path: '/kargozini/estekhdams', href: '/kargozini/estekhdams' },
+    { path: '/hr-dashboard', href: '/hr-dashboard' },
+    { path: '/hr/org-chart', href: '/hr/org-chart' },
+    { path: '/maintenance', href: '/maintenance' },
+    { path: '/reports/units', href: '/reports/units' },
+    { path: '/reports/persons', href: '/reports/persons' },
+    { path: '/reports/todos', href: '/reports/todos' },
+    { path: '/activity-log', href: '/activity-log' },
     { path: '/users', href: '/users' },
     { path: '/users?page=1', href: '/users' },        // کوئری نباید هایلایت را بشکند
     { path: '/users/changepassword', href: '/users/changepassword' },
-    { path: '/tickets/new', href: '/tickets/new' },
-    // #1531 — والد و فرزندانش هر دو ورودی سایدبار دارند؛ `:exact` روی والد
-    // باعث می‌شود فقط ورودی خود صفحه فعال بماند.
-    { path: '/disease', href: '/disease' },
-    { path: '/disease/create', href: '/disease/create' },
-    { path: '/disease/manage', href: '/disease/manage' },
-    { path: '/disease/patients', href: '/disease/patients' },
+    { path: '/roles', href: '/roles' },
+    { path: '/permissions', href: '/permissions' },
+    { path: '/tools', href: '/tools' },
     { path: '/tools/backup', href: '/tools/backup' },
+    { path: '/profile', href: '/profile' },
+    { path: '/settings', href: '/settings' },
   ];
 
   for (const { path, href } of ACTIVE_MATRIX) {
@@ -134,33 +135,32 @@ test.describe('active state highlight', () => {
 });
 
 test.describe('submenu open state (#1389)', () => {
-  // The بیماری‌ها submenu holds the current page on /disease, so its
+  // The گزارش‌ها submenu holds the current page on /reports/units, so its
   // <details> must render open. Regression: CspMenuSub emitted
   // data-show=" true " (whitespace from the @if form), which never equalled
   // 'true' in maryMenuSub.init(), so every submenu initialised closed —
   // on full load and after a wire:navigate swap alike. Assert the `open`
   // PROPERTY, not only visibility: a collapsed <details> still gives its
   // children a non-empty box in Chromium.
-  const diseaseDetails = (page: Page) =>
-    page.locator('.drawer-side summary', { hasText: 'بیماری‌ها' }).first().locator('..');
+  const reportsDetails = (page: Page) =>
+    page.locator('.drawer-side summary', { hasText: 'گزارش‌ها' }).first().locator('..');
 
   test('submenu of the current page is open on full load', async ({ page }) => {
     await login(page);
-    await page.goto('/disease');
+    await page.goto('/reports/units');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(diseaseDetails(page)).toHaveJSProperty('open', true);
+    await expect(reportsDetails(page)).toHaveJSProperty('open', true);
   });
 
-  // #1531 — `:exact` only clears the parent's own active class; the child
-  // entry that owns `/disease/manage` keeps `mary-active-menu`, so the section
-  // must still render open.
+  // A child entry that owns `/reports/todos` keeps `mary-active-menu`, so
+  // the section must still render open.
   test('submenu of a child page is open on full load', async ({ page }) => {
     await login(page);
-    await page.goto('/disease/manage');
+    await page.goto('/reports/todos');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(diseaseDetails(page)).toHaveJSProperty('open', true);
+    await expect(reportsDetails(page)).toHaveJSProperty('open', true);
   });
 
   test('submenu stays open after a wire:navigate click', async ({ page }) => {
@@ -174,15 +174,15 @@ test.describe('submenu open state (#1389)', () => {
     });
 
     // No child is active on /dashboard, so open the submenu first.
-    await page.locator('.drawer-side summary', { hasText: 'بیماری‌ها' }).first().click();
-    await expect(diseaseDetails(page)).toHaveJSProperty('open', true);
+    await page.locator('.drawer-side summary', { hasText: 'گزارش‌ها' }).first().click();
+    await expect(reportsDetails(page)).toHaveJSProperty('open', true);
 
-    await page.locator('.drawer-side a[href="/disease"]').first().click();
-    await page.waitForURL('**/disease');
+    await page.locator('.drawer-side a[href="/reports/units"]').first().click();
+    await page.waitForURL('**/reports/units');
 
     // Still a swap, not a full reload — and the submenu stayed open.
     expect(await page.evaluate(() => (window as unknown as { __probe?: string }).__probe)).toBe('alive');
-    await expect(diseaseDetails(page)).toHaveJSProperty('open', true);
+    await expect(reportsDetails(page)).toHaveJSProperty('open', true);
   });
 });
 

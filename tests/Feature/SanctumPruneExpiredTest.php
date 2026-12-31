@@ -26,13 +26,13 @@ test('a production-shape token past expiration plus grace is pruned and a live t
 
     // #2138 production shape: expires_at is written as created_at +
     // expiration. Both prune branches then fire at the same 48-hour mark.
-    $stale = $user->createToken('flutter-app', ['hardware:read'], now()->addMinutes(1440))->accessToken;
+    $stale = $user->createToken('flutter-app', ['units:read'], now()->addMinutes(1440))->accessToken;
     DB::table('personal_access_tokens')->where('id', $stale->getKey())->update([
         'created_at' => now()->subHours(49),
         'expires_at' => now()->subHours(25),
     ]);
 
-    $live = $user->createToken('flutter-app', ['hardware:read'], now()->addMinutes(1440))->accessToken;
+    $live = $user->createToken('flutter-app', ['units:read'], now()->addMinutes(1440))->accessToken;
 
     $this->artisan('sanctum:prune-expired')->assertExitCode(0);
 

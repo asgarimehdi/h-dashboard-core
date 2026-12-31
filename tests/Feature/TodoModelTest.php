@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Ticket;
+use App\Models\MaintenanceSchedule;
 use App\Models\Todo;
 use App\Models\Unit;
 use Database\Seeders\PermissionSeeder;
@@ -54,22 +54,24 @@ class TodoModelTest extends TestCase
         $this->assertEquals($user->id, $todo->user->id);
     }
 
-    public function test_todo_has_many_tickets(): void
+    public function test_todo_belongs_to_maintenance_schedule(): void
     {
-        ['todo' => $todo, 'user' => $user, 'unit' => $unit] = $this->createTodoWithRelations();
+        ['unit' => $unit] = $this->createTodoWithRelations();
 
-        Ticket::create([
-            'ticket_code' => 'TKT-001',
-            'user_id' => $user->id,
+        $schedule = MaintenanceSchedule::create([
             'unit_id' => $unit->id,
-            'subject' => 'تیکت تست',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'created',
-            'task_id' => $todo->id,
+            'title' => 'زمان‌بندی تست',
+            'frequency' => 'monthly',
+            'recurrence_interval' => 1,
+        ]);
+        $todo = Todo::factory()->create([
+            'unit_id' => $unit->id,
+            'schedule_id' => $schedule->id,
         ]);
 
-        $this->assertCount(1, $todo->tickets);
+        $this->assertNotNull($todo->maintenanceSchedule);
+        $this->assertEquals($schedule->id, $todo->maintenanceSchedule->id);
+        $this->assertCount(1, $schedule->todos);
     }
 
     // --- Fillable ---

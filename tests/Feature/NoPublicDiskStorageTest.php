@@ -9,9 +9,9 @@ use Tests\TestCase;
 /**
  * Issue #1308 — the public-disk guard that keeps #1276 from silently returning.
  *
- * #1276 moved ticket attachments to the private `local` disk and served them
- * through an authenticated, unit-scoped route. Nothing stops the next ticket
- * screen from calling `->store('attachments', 'public')` again, or from
+ * #1276 moved uploaded files to the private `local` disk and served them
+ * through an authenticated, unit-scoped route. Nothing stops the next upload
+ * screen from calling `->store('uploads', 'public')` again, or from
  * building a `/storage/...` link next to a file that lives on `local` — the
  * exact shape of the #880/#1276 exposure.
  *
@@ -28,7 +28,7 @@ final class NoPublicDiskStorageTest extends TestCase
      * @var array<string, string>
      */
     private const GROUPS = [
-        // Writing a file: `$file->store('attachments', 'public')`, `->storeAs(...)`.
+        // Writing a file: `$file->store('uploads', 'public')`, `->storeAs(...)`.
         'write' => '/->(?:store|storeAs)\s*\([^;]*?[\'"]public[\'"]/s',
         // Other write shapes. On beta only the VendorRouteGuard docblock matches.
         'write-other' => '/->(?:put|putFile|writeStream)\s*\([^;]*?[\'"]public[\'"]/s',
@@ -58,10 +58,6 @@ final class NoPublicDiskStorageTest extends TestCase
      * @var array<string, array{groups: array<int, string>, reason: string}>
      */
     private const ALLOWLIST = [
-        'app/Console/Commands/MoveAttachmentsToLocal.php' => [
-            'groups' => ['handle'],
-            'reason' => 'فرمان یک‌بارمصرفِ مهاجرتِ #1276 است و باید فایل‌های legacy را از همان دیسک public بخواند.',
-        ],
         'app/Support/VendorRouteGuard.php' => [
             'groups' => ['write-other'],
             'reason' => 'فقط PHPDoc است و امضای آپلودِ vendor مِری را نقل می‌کند؛ رفتار واقعی در MaryVendorUploadRouteTest پین شده است.',

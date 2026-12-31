@@ -35,15 +35,15 @@ test.describe('reports filter changes cost one request', () => {
     const select = page.locator('select[wire\\:model\\.live="selectedUnitTypeId"]');
     test.skip((await select.locator('option').count()) < 2, 'no unit type options to pick from');
 
-    await select.selectOption({ index: 1 });
+    await select.selectOption('completed');
     await page.waitForTimeout(2500); // let any second request land
 
     expect(LIVE_UPDATES(requests).length, 'one filter change must fire exactly one Livewire update').toBe(1);
   });
 
-  test('advanced report: changing the report type fires a single Livewire update', async ({ page }) => {
+  test('todos report: changing the status filter fires a single Livewire update', async ({ page }) => {
     await login(page);
-    await page.goto('/reports/tickets');
+    await page.goto('/reports/todos');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1500); // let Highcharts finish its first render
 
@@ -53,7 +53,7 @@ test.describe('reports filter changes cost one request', () => {
     });
 
     const select = page.locator('select[wire\\:model\\.live="reportType"]');
-    await select.selectOption({ index: 1 });
+    await select.selectOption('completed');
     await page.waitForTimeout(2500);
 
     expect(LIVE_UPDATES(requests).length, 'one filter change must fire exactly one Livewire update').toBe(1);

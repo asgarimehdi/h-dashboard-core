@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -56,16 +55,19 @@ test('profile page shows user name and stats placeholders', function () {
     Livewire::test('profile.index')
         ->assertSee('پروفایل من')
         ->assertSee('تست کاربر')
-        ->assertSee('تیکت‌ها')
+        ->assertSee('کل وظایف')
         ->assertSee('وظایف')
         ->assertSee('فعالیت‌ها');
 });
 
-test('profile page shows no tickets empty state initially', function () {
+test('profile page shows no todos empty state initially', function () {
+    // The shared fixture pair below creates todos for the tab tests; the
+    // empty state needs a viewer with none.
+    Todo::query()->delete();
     $this->actingAs($this->user);
 
     Livewire::test('profile.index')
-        ->assertSee('هنوز تیکتی ثبت نشده');
+        ->assertSee('هنوز وظیفه‌ای ثبت نشده');
 });
 
 test('profile change-password CTA renders as a link to /users/changepassword with wire:navigate', function () {
@@ -80,8 +82,8 @@ test('profile change-password CTA renders as a link to /users/changepassword wit
 });
 
 // Issue #893: the "My todos" tab listed every todo in the unit, not the viewer's
-// own. The tickets tab two methods above already filters by `user_id`, so the
-// todo side is the only unfiltered read on a page that has no permission gate.
+// own. The todo side is the only unfiltered read on a page that has no
+// permission gate.
 // A plain `where('user_id', ...)` is enough under the #838 null-unit contract:
 // a unit-less todo belongs to its creator, so "mine" is the owner predicate
 // regardless of `unit_id` — no `orWhereNull` disjunct needed.
@@ -147,37 +149,35 @@ test('todo stats count only the viewer rows of the accessible unit', function ()
         ->assertSet('completedTodos', 1);
 });
 
-// Issue #2347 (F-5): pendingTickets used to be `totalTickets - completedTickets`,
-// which counted rejected and archived tickets as active. The canonical definition
-// is Ticket::scopeOpen(): created/forwarded/accepted and not archived.
-test('pending ticket stat counts only open non-archived tickets', function () {
+// Pending todos are exactly the viewer's uncompleted todos: the fixture
+// pair above contributes one completed viewer todo, and the extra rows
+// below add two pending and one completed viewer todo (the colleague row
+// must not leak into any of the three counters).
+test('pending todo stat counts only the viewer uncompleted todos', function () {
     $this->actingAs($this->user);
 
-    foreach (['created', 'accepted', 'forwarded', 'completed', 'rejected'] as $status) {
-        Ticket::factory()->create([
-            'user_id' => $this->user->id,
-            'unit_id' => $this->unit->id,
-            'status' => $status,
-        ]);
-    }
-
-    Ticket::factory()->created()->create([
+    Todo::factory()->count(2)->create([
         'user_id' => $this->user->id,
         'unit_id' => $this->unit->id,
-        'archived_at' => now(),
+        'is_completed' => false,
+    ]);
+    Todo::factory()->create([
+        'user_id' => $this->user->id,
+        'unit_id' => $this->unit->id,
+        'is_completed' => true,
     ]);
 
     Livewire::test('profile.index')
-        ->assertSet('totalTickets', 6)
-        ->assertSet('completedTickets', 1)
-        ->assertSet('pendingTickets', 3);
+        ->assertSet('totalTodos', 4)
+        ->assertSet('completedTodos', 2)
+        ->assertSet('pendingTodos', 2);
 });
 
 /**
  * #2048 behavioural ratchet. profile.index is a read-only surface: it persists
  * nothing and dispatches no event, so the server-side outcome it owns is
  * `mount()` — the entry point that resolves the viewer and aggregates the
- * ticket/todo stats (#2347 F-5). Livewire refuses lifecycle hooks as remote
+ * todo stats. Livewire refuses lifecycle hooks as remote
  * actions, so a delegated client action cannot re-run `mount()` to reset that
  * state. Mirrors the guard on maps.map / maps.route / maps.route2.
  */

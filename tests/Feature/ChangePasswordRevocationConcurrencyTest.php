@@ -52,18 +52,16 @@ class ChangePasswordRevocationConcurrencyTest extends TestCase
      * test creates are removed in `cleanUp()`.
      */
     private const PERMISSIONS = [
-        'organization',
-        'manage_hardware',
-        'view_assigned_tickets',
-        'view_all_tickets',
-        'create_ticket',
-        'manage_unit_tickets',
         'kargozini',
-        'manage_personnel',
+        'organization',
+        'op-cache',
         'calendar',
+        'manage_users',
+        'manage_roles',
+        'manage_maintenance',
         'view_hr_dashboard',
-        'map',
-        'bw',
+        'manage_personnel',
+        'manage_org_chart',
     ];
 
     public function test_password_change_commits_first_and_refresh_gets_401_with_zero_live_tokens(): void

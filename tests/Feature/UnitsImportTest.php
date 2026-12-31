@@ -28,7 +28,7 @@ covers(UnitsImport::class);
  * Owner decisions exercised here: `full_path` is the identity; `province` and
  * `county` are separate columns; the export's `id` is ignored; an existing
  * path is an upsert; the gate is ministry/admin (not `organization` alone);
- * `is_active`, `can_receive_tickets`, `description`, `lat`/`lng` are part of
+ * `is_active`, `description`, `lat`/`lng` are part of
  * the contract.
  */
 class UnitsImportTest extends TestCase
@@ -46,7 +46,7 @@ class UnitsImportTest extends TestCase
         'parent_name',
         'depth',
         'status',
-        'can_receive_tickets',
+        'is_active',
         'description',
         'lat',
         'lng',
@@ -94,7 +94,6 @@ class UnitsImportTest extends TestCase
             'parent_id' => null,
             'region_id' => null,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -126,7 +125,6 @@ class UnitsImportTest extends TestCase
             'parent_id' => 1,
             'region_id' => $regionId,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'description' => null,
         ]);
     }
@@ -258,7 +256,7 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان تست', 'شهرستان الف', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان تست', 'شهرستان الف', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
             ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', 'استان تست', 'شهرستان الف', 'دانشگاه علوم پزشکی', 2, 'فعال', '1', 'معاونت اصلی', '36.5', '52.1'],
         ];
 
@@ -279,7 +277,7 @@ class UnitsImportTest extends TestCase
         $this->assertSame(3, (int) $deputy->unit_type_id);
         $this->assertSame(2, (int) $university->region_id, 'the county resolves to regions.id=2');
         $this->assertSame(2, (int) $deputy->region_id);
-        $this->assertTrue((bool) $deputy->can_receive_tickets);
+        $this->assertTrue((bool) $deputy->is_active);
         $this->assertSame('معاونت اصلی', $deputy->description);
         $this->assertNotNull($deputy->lat);
         $this->assertEqualsWithDelta(36.5, (float) $deputy->lat, 0.0001);
@@ -291,8 +289,8 @@ class UnitsImportTest extends TestCase
 
         $rows = [
             // Child first: the sheet index must still resolve the queued parent.
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
         ];
 
         $results = $this->importAndConfirm($rows);
@@ -315,7 +313,7 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $headers = array_merge(['id'], self::HEADERS);
-        $row = ['999', 'وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''];
+        $row = ['999', 'وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''];
 
         $results = $this->importAndConfirm([$row], [1], false, $headers);
 
@@ -331,7 +329,7 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $headers = array_merge(self::HEADERS, ['surprise_column']);
-        $row = ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', '', 'x'];
+        $row = ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', '', 'x'];
 
         $preview = $this->importSheet([$row], $headers);
 
@@ -352,7 +350,7 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -370,8 +368,8 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', 'توضیح دوم', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', 'توضیح دوم', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -392,7 +390,7 @@ class UnitsImportTest extends TestCase
         // the prefix of `full_path`; this pins that a self-referential
         // declaration is rejected instead of creating one.
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت > دانشگاه علوم پزشکی', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت > دانشگاه علوم پزشکی', 1, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -415,12 +413,11 @@ class UnitsImportTest extends TestCase
             'unit_type_id' => 2,
             'parent_id' => 1,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'description' => null,
         ]);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان تست', 'شهرستان الف', 'وزارت بهداشت', 1, 'غیرفعال', '1', 'به‌روزرسانی شد', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان تست', 'شهرستان الف', 'وزارت بهداشت', 1, 'غیرفعال', '0', 'به‌روزرسانی شد', '', ''],
         ];
 
         $preview = $this->importSheet($rows, self::HEADERS, [1, $child->id]);
@@ -433,7 +430,6 @@ class UnitsImportTest extends TestCase
 
         $child->refresh();
         $this->assertFalse((bool) $child->is_active);
-        $this->assertTrue((bool) $child->can_receive_tickets);
         $this->assertSame('به‌روزرسانی شد', $child->description);
         $this->assertSame(2, (int) $child->region_id);
     }
@@ -453,7 +449,7 @@ class UnitsImportTest extends TestCase
         ]);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', 'دستکاری', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', 'دستکاری', '', ''],
         ];
 
         // Scope deliberately excludes the unit's own id.
@@ -477,7 +473,7 @@ class UnitsImportTest extends TestCase
         ]);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
         ];
 
         // The root is in scope, the created parent is not: the row must be
@@ -498,7 +494,7 @@ class UnitsImportTest extends TestCase
         $parent = $this->scopedUnit(1);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', 'استان دوم', 'شهرستان ب', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', 'استان دوم', 'شهرستان ب', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
         ];
 
         // The parent is in scope (its region 1 is allowed); the target county 4
@@ -521,7 +517,7 @@ class UnitsImportTest extends TestCase
         $unit = $this->scopedUnit(2);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان دوم', 'شهرستان ب', 'وزارت بهداشت', 1, 'فعال', '0', 'دستکاری', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان دوم', 'شهرستان ب', 'وزارت بهداشت', 1, 'فعال', '', 'دستکاری', '', ''],
         ];
 
         $preview = $this->importSheet($rows, self::HEADERS, [$unit->id]);
@@ -539,7 +535,7 @@ class UnitsImportTest extends TestCase
         $unit = $this->scopedUnit(2);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان تست', 'شهرستان الف', 'وزارت بهداشت', 1, 'فعال', '0', 'به‌روزرسانی', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان تست', 'شهرستان الف', 'وزارت بهداشت', 1, 'فعال', '', 'به‌روزرسانی', '', ''],
         ];
 
         $preview = $this->importSheet($rows, self::HEADERS, [$unit->id]);
@@ -558,7 +554,7 @@ class UnitsImportTest extends TestCase
         $parent = $this->scopedUnit(1);
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows, self::HEADERS, [$parent->id]);
@@ -575,7 +571,7 @@ class UnitsImportTest extends TestCase
         $this->seedOutOfScopeRegion();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان دوم', 'شهرستان ب', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان دوم', 'شهرستان ب', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
         ];
 
         // The root unit is in scope: the caller sees the whole organization, so
@@ -594,7 +590,7 @@ class UnitsImportTest extends TestCase
         $this->ministryUser();
 
         $rows = [
-            ['ریشه تازه', 'ریشه تازه', 'وزارت بهداشت', '', '', '', 0, 'فعال', '0', '', '', ''],
+            ['ریشه تازه', 'ریشه تازه', 'وزارت بهداشت', '', '', '', 0, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows, self::HEADERS, [1], null, false);
@@ -615,7 +611,7 @@ class UnitsImportTest extends TestCase
         // شبکه بهداشت (4) may only sit under معاونت بهداشت (3), never directly
         // under the ministry (1).
         $rows = [
-            ['وزارت بهداشت > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -713,7 +709,7 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $headers = array_merge(self::HEADERS, ['is_active']);
-        $row = ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', '', 'false'];
+        $row = ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', '', 'false'];
 
         $results = $this->importAndConfirm([$row], [1], false, $headers);
 
@@ -738,8 +734,8 @@ class UnitsImportTest extends TestCase
         $rows = [
             // The parent is rejected for an unknown province; its type is
             // otherwise valid, so the child's own checks pass.
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان ناموجود', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'استان ناموجود', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -770,9 +766,9 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -804,10 +800,10 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'معاونت بهداشت', 3, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت > شبکه بهداشت', 'شبکه بهداشت', 'شبکه بهداشت', '', '', 'معاونت بهداشت', 3, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی تبریز', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -835,8 +831,8 @@ class UnitsImportTest extends TestCase
         $this->adminUser();
 
         $rows = [
-            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '0', '', '', ''],
-            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '0', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', 'دانشگاه علوم پزشکی', '', '', 'وزارت بهداشت', 1, 'فعال', '', '', '', ''],
+            ['وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت', 'معاونت بهداشت', 'معاونت بهداشت', '', '', 'دانشگاه علوم پزشکی', 2, 'فعال', '', '', '', ''],
         ];
 
         $preview = $this->importSheet($rows);
@@ -989,10 +985,9 @@ class UnitsImportTest extends TestCase
     // ==================== #2175: shared tri-state boolean parser ====================
 
     /**
-     * Per-column pin: «فعال» means active=true for units (both `status` and
-     * the explicit `can_receive_tickets` column), while the same token is
-     * false for hardware `shutdown`/`mark`. The shared parser must not merge
-     * those token policies.
+     * Per-column pin: «فعال» means active=true for units in both the
+     * `status` and the explicit `is_active` column. The shared parser must
+     * not merge per-column token policies.
      */
     public function test_faal_is_true_for_units_in_both_boolean_columns(): void
     {
@@ -1009,7 +1004,6 @@ class UnitsImportTest extends TestCase
 
         $unit = Unit::query()->where('name', 'دانشگاه علوم پزشکی')->firstOrFail();
         $this->assertTrue((bool) $unit->is_active);
-        $this->assertTrue((bool) $unit->can_receive_tickets);
     }
 
     /**

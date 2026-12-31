@@ -37,7 +37,6 @@ class ImportUnitsJobTest extends TestCase
         'parent_name',
         'depth',
         'status',
-        'can_receive_tickets',
         'description',
         'lat',
         'lng',
@@ -78,7 +77,6 @@ class ImportUnitsJobTest extends TestCase
             'parent_id' => null,
             'region_id' => null,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -101,7 +99,7 @@ class ImportUnitsJobTest extends TestCase
     private function sheet(string $name): string
     {
         return implode("\t", self::HEADERS)."\n"
-            ."وزارت بهداشت > {$name}\t{$name}\tدانشگاه علوم پزشکی\tاستان تست\t\tوزارت بهداشت\t1\tفعال\t0\t\t\t\n";
+            ."وزارت بهداشت > {$name}\t{$name}\tدانشگاه علوم پزشکی\tاستان تست\t\tوزارت بهداشت\t1\tفعال\t\t\t\n";
     }
 
     public function test_the_job_writes_the_tree_and_records_a_committed_run(): void
@@ -250,7 +248,6 @@ class ImportUnitsJobTest extends TestCase
             'parent_id' => 1,
             'region_id' => 2,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'description' => null,
         ]);
 
@@ -263,8 +260,8 @@ class ImportUnitsJobTest extends TestCase
         $user->units()->attach($unit->id, ['role' => 'staff', 'is_primary' => true]);
 
         $csv = implode("\t", self::HEADERS)."\n"
-            ."وزارت بهداشت > دانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\tاستان تست\tشهرستان الف\tوزارت بهداشت\t1\tفعال\t0\tبه‌روزرسانی\t\t\n"
-            ."وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت\tمعاونت بهداشت\tمعاونت بهداشت\tاستان تست\tشهرستان ب\tدانشگاه علوم پزشکی\t2\tفعال\t0\t\t\t\n";
+            ."وزارت بهداشت > دانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\tاستان تست\tشهرستان الف\tوزارت بهداشت\t1\tفعال\tبه‌روزرسانی\t\t\n"
+            ."وزارت بهداشت > دانشگاه علوم پزشکی > معاونت بهداشت\tمعاونت بهداشت\tمعاونت بهداشت\tاستان تست\tشهرستان ب\tدانشگاه علوم پزشکی\t2\tفعال\t\t\t\n";
 
         $path = 'imports/units-region-parity.csv';
         Storage::disk('local')->put($path, $csv);

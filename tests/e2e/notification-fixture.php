@@ -3,14 +3,14 @@
 /**
  * Notification ownership/read-state fixtures for E2E issue #2389.
  *
- * Creates notification rows inside a test (never from a fixed seed), marks a
- * user's unit as a ticket destination, or reads the persisted rows back so an
+ * Creates notification rows inside a test (never from a fixed seed), resolves a
+ * user's unit, or reads the persisted rows back so an
  * E2E spec can assert the database state as well as the next API response.
  *
  * Usage:
  *   php tests/e2e/notification-fixture.php create-notifications <n_code> <count> <title_prefix> [url]
  *   php tests/e2e/notification-fixture.php clear-notifications <n_code> [<n_code> ...]
- *   php tests/e2e/notification-fixture.php enable-ticket-receiving <n_code>
+ *   php tests/e2e/notification-fixture.php resolve-unit <n_code>
  *   php tests/e2e/notification-fixture.php state <n_code>
  *
  * All modes print JSON to stdout and exit non-zero on bad input.
@@ -65,7 +65,7 @@ function fixtureNotification(Notification $notification): array
 /**
  * @return array{user_id: int, unit_id: int}
  */
-function fixtureEnableTicketReceiving(string $nCode): array
+function fixtureResolveUnit(string $nCode): array
 {
     $user = fixtureUser($nCode);
     $unitId = $user->person?->u_id ?? $user->units()->value('units.id');
@@ -77,7 +77,6 @@ function fixtureEnableTicketReceiving(string $nCode): array
 
     Unit::query()->whereKey($unitId)->update([
         'is_active' => true,
-        'can_receive_tickets' => true,
     ]);
 
     return ['user_id' => (int) $user->id, 'unit_id' => (int) $unitId];
@@ -146,15 +145,15 @@ if ($command === 'clear-notifications') {
     exit(0);
 }
 
-if ($command === 'enable-ticket-receiving') {
+if ($command === 'resolve-unit') {
     $nCode = $argv[2] ?? null;
 
     if ($nCode === null || $nCode === '') {
-        fwrite(STDERR, "Usage: php tests/e2e/notification-fixture.php enable-ticket-receiving <n_code>\n");
+        fwrite(STDERR, "Usage: php tests/e2e/notification-fixture.php resolve-unit <n_code>\n");
         exit(1);
     }
 
-    echo json_encode(fixtureEnableTicketReceiving($nCode), JSON_UNESCAPED_SLASHES), PHP_EOL;
+    echo json_encode(fixtureResolveUnit($nCode), JSON_UNESCAPED_SLASHES), PHP_EOL;
     exit(0);
 }
 
@@ -181,5 +180,5 @@ if ($command === 'state') {
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php tests/e2e/notification-fixture.php <create-notifications|clear-notifications|enable-ticket-receiving|state> ...\n");
+fwrite(STDERR, "Usage: php tests/e2e/notification-fixture.php <create-notifications|clear-notifications|resolve-unit|state> ...\n");
 exit(1);

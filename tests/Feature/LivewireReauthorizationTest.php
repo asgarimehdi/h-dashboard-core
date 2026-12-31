@@ -100,30 +100,19 @@ function revokedReauthorizationTab(string $component, array $abilities, array $p
  * One row per component named in #2288 finding 1: the component, the gate its
  * route uses, and a probe that forces an update request.
  *
- * `tickets.ticket-comments` has no route of its own; it is rendered inside
- * `tickets.inbox`, whose gate is `view_assigned_tickets`.
  */
 dataset('reauthorizedComponents', [
-    'hardware.index' => ['hardware.index', ['manage_hardware'], fn (Testable $c) => $c->set('search', 'x')],
     'users.index' => ['users.index', ['manage_users'], fn (Testable $c) => $c->set('search', 'x')],
     'units.index' => ['units.index', ['organization'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.person' => ['kargozini.person', ['manage_personnel'], fn (Testable $c) => $c->set('search', 'x')],
-    'tickets.inbox' => ['tickets.inbox', ['view_assigned_tickets'], fn (Testable $c) => $c->set('search', 'x')],
-    'tickets.create' => ['tickets.create', ['create_ticket'], fn (Testable $c) => $c->set('search', 'x')],
-    'tickets.ticket-comments' => ['tickets.ticket-comments', ['view_assigned_tickets'], fn (Testable $c) => $c->set('body', 'x')],
     'todo.todo' => ['todo.todo', ['calendar'], fn (Testable $c) => $c->call('fetchEvents', '2026-10-01', '2026-10-31')],
-    'maintenance.index' => ['maintenance.index', ['manage_hardware'], fn (Testable $c) => $c->set('search', 'x')],
-    'it.zabbix-devices' => ['it.zabbix-devices', ['manage_zabbix'], fn (Testable $c) => $c->set('search', 'x')],
+    'maintenance.index' => ['maintenance.index', ['manage_maintenance'], fn (Testable $c) => $c->set('search', 'x')],
     'roles.index' => ['roles.index', ['manage_roles'], fn (Testable $c) => $c->set('search', 'x')],
     'permissions.index' => ['permissions.index', ['manage_roles'], fn (Testable $c) => $c->set('search', 'x')],
-    'disease.manage' => ['disease.manage', ['manage_diseases'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.estekhdam' => ['kargozini.estekhdam', ['kargozini'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.radif' => ['kargozini.radif', ['kargozini'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.semat' => ['kargozini.semat', ['kargozini'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.tahsil' => ['kargozini.tahsil', ['kargozini'], fn (Testable $c) => $c->set('search', 'x')],
-    'disease.index' => ['disease.index', ['manage_diseases'], fn (Testable $c) => $c->call('diseaseOptions')],
-    'disease.create' => ['disease.create', ['manage_diseases'], fn (Testable $c) => $c->call('diseaseOptions')],
-    'disease.patients' => ['disease.patients', ['manage_diseases'], fn (Testable $c) => $c->call('genderOptions')],
 ]);
 
 test('an update request is refused after the page permission is revoked', function (string $component, array $abilities, Closure $probe) {
@@ -195,17 +184,17 @@ test('backup.index refuses a non-admin mount', function () {
 });
 
 // ======================================================================
-// units.index::toggleTicketCapability — the #2288 finding 2
+// units.index::setInactive — a mutator behind the same organization gate
 // ======================================================================
 
-test('toggleTicketCapability is refused after organization is revoked', function () {
-    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization', 'manage_unit_tickets']);
+test('setInactive is refused after organization is revoked', function () {
+    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
     $this->actingAs($user);
 
     $target = Unit::factory()->create([
-        'name' => 'واحد-تیکت-۲۲۸۸',
+        'name' => 'واحد-۲۲۸۸',
         'parent_id' => $unit->id,
-        'can_receive_tickets' => false,
+        'is_active' => true,
     ]);
 
     $instance = Livewire::test('units.index')->assertStatus(200);
@@ -213,42 +202,41 @@ test('toggleTicketCapability is refused after organization is revoked', function
     $user->revokePermissionTo('organization');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    $instance->call('toggleTicketCapability', $target->id)->assertForbidden();
+    $instance->call('setInactive', $target->id, false)->assertForbidden();
 
-    $this->assertDatabaseHas('units', ['id' => $target->id, 'can_receive_tickets' => false]);
+    $this->assertDatabaseHas('units', ['id' => $target->id, 'is_active' => true]);
 });
 
-test('toggleTicketCapability still works for a holder of both permissions', function () {
-    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization', 'manage_unit_tickets']);
-    $this->actingAs($user);
-
-    $target = Unit::factory()->create([
-        'name' => 'واحد-تیکت-مجاز-۲۲۸۸',
-        'parent_id' => $unit->id,
-        'can_receive_tickets' => false,
-    ]);
-
-    Livewire::test('units.index')
-        ->call('toggleTicketCapability', $target->id)
-        ->assertStatus(200);
-
-    $this->assertDatabaseHas('units', ['id' => $target->id, 'can_receive_tickets' => true]);
-});
-
-test('toggleTicketCapability still refuses a holder without manage_unit_tickets', function () {
+test('setInactive still works for an organization holder', function () {
     ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
     $this->actingAs($user);
 
     $target = Unit::factory()->create([
-        'name' => 'واحد-تیکت-بدون-مجوز-۲۲۸۸',
+        'name' => 'واحد-مجاز-۲۲۸۸',
         'parent_id' => $unit->id,
-        'can_receive_tickets' => false,
+        'is_active' => true,
     ]);
 
     Livewire::test('units.index')
-        ->call('toggleTicketCapability', $target->id);
+        ->call('setInactive', $target->id, false)
+        ->assertStatus(200);
 
-    $this->assertDatabaseHas('units', ['id' => $target->id, 'can_receive_tickets' => false]);
+    $this->assertDatabaseHas('units', ['id' => $target->id, 'is_active' => false]);
+});
+
+test('setInactive still refuses a unit outside the holder scope', function () {
+    ['user' => $user] = $this->createUserWithUnit(['organization']);
+    $this->actingAs($user);
+
+    $target = Unit::factory()->create([
+        'name' => 'واحد-خارج-از-محدوده-۲۲۸۸',
+        'is_active' => true,
+    ]);
+
+    Livewire::test('units.index')
+        ->call('setInactive', $target->id, false);
+
+    $this->assertDatabaseHas('units', ['id' => $target->id, 'is_active' => true]);
 });
 
 // ======================================================================
@@ -257,21 +245,12 @@ test('toggleTicketCapability still refuses a holder without manage_unit_tickets'
 
 test('every mutator-bearing page pins the same gate its route uses', function () {
     $single = [
-        'resources/views/livewire/hardware/index.blade.php' => 'manage_hardware',
         'resources/views/livewire/users/index.blade.php' => 'manage_users',
         'resources/views/livewire/units/index.blade.php' => 'organization',
-        'resources/views/livewire/tickets/⚡inbox.blade.php' => 'view_assigned_tickets',
-        'resources/views/livewire/tickets/⚡create.blade.php' => 'create_ticket',
-        'resources/views/livewire/tickets/ticket-comments.blade.php' => 'view_assigned_tickets',
         'resources/views/livewire/todo/todo.blade.php' => 'calendar',
-        'resources/views/livewire/maintenance/index.blade.php' => 'manage_hardware',
-        'resources/views/livewire/it/zabbix-devices.blade.php' => 'manage_zabbix',
+        'resources/views/livewire/maintenance/index.blade.php' => 'manage_maintenance',
         'resources/views/livewire/roles/index.blade.php' => 'manage_roles',
         'resources/views/livewire/permissions/index.blade.php' => 'manage_roles',
-        'resources/views/livewire/disease/manage.blade.php' => 'manage_diseases',
-        'resources/views/livewire/disease/index.blade.php' => 'manage_diseases',
-        'resources/views/livewire/disease/create.blade.php' => 'manage_diseases',
-        'resources/views/livewire/disease/patients.blade.php' => 'manage_diseases',
         'resources/views/livewire/kargozini/estekhdam.blade.php' => 'kargozini',
         'resources/views/livewire/kargozini/radif.blade.php' => 'kargozini',
         'resources/views/livewire/kargozini/semat.blade.php' => 'kargozini',

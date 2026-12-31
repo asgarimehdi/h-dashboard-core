@@ -13,7 +13,7 @@ use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * #1712 — the three web exports and the two backup downloads each build a whole
+ * #1712 — the two web exports and the two backup downloads each build a whole
  * table (or the whole database) before responding. One shared `web-downloads`
  * budget (10/min per user) caps that.
  */
@@ -54,7 +54,6 @@ class BackupExportThrottleTest extends TestCase
     public function test_every_heavy_download_route_carries_the_named_throttle(): void
     {
         $names = [
-            'hardware.export',
             'units.export',
             'kargozini.persons.export',
             'backup.full',
@@ -75,8 +74,8 @@ class BackupExportThrottleTest extends TestCase
 
     public function test_every_export_route_carries_a_relative_signature(): void
     {
-        // #2076: the three export GET routes are signed relative.
-        foreach (['hardware.export', 'units.export', 'kargozini.persons.export'] as $name) {
+        // #2076: the two export GET routes are signed relative.
+        foreach (['units.export', 'kargozini.persons.export'] as $name) {
             $route = app('router')->getRoutes()->getByName($name);
 
             $this->assertNotNull($route, "Route [{$name}] is not registered.");
@@ -105,12 +104,12 @@ class BackupExportThrottleTest extends TestCase
         }
     }
 
-    public function test_hardware_export_allows_ten_hits_then_429s(): void
+    public function test_units_export_allows_ten_hits_then_429s(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user] = $this->createUserWithUnit(['organization']);
         $this->actingAs($user);
 
-        $url = $this->signedDownloadUrl('hardware.export', ['columns' => 'n_code,pc_name']);
+        $url = $this->signedDownloadUrl('units.export');
 
         for ($i = 1; $i <= self::LIMIT; $i++) {
             $this->get($url)->assertOk()->assertDownload();
@@ -129,7 +128,7 @@ class BackupExportThrottleTest extends TestCase
 
         // The cheaper table download spends the same group budget.
         for ($i = 1; $i <= self::LIMIT; $i++) {
-            $this->get($this->signedBackupUrl('backup.table', ['table' => 'hardwares']))->assertOk()->assertDownload();
+            $this->get($this->signedBackupUrl('backup.table', ['table' => 'todos']))->assertOk()->assertDownload();
         }
 
         // `full` was never called, but the group budget is already spent.
@@ -138,10 +137,10 @@ class BackupExportThrottleTest extends TestCase
 
     public function test_budget_returns_after_the_decay_minute(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user] = $this->createUserWithUnit(['organization']);
         $this->actingAs($user);
 
-        $url = $this->signedDownloadUrl('hardware.export', ['columns' => 'n_code,pc_name']);
+        $url = $this->signedDownloadUrl('units.export');
 
         for ($i = 1; $i <= self::LIMIT; $i++) {
             $this->get($url)->assertOk();
@@ -177,7 +176,7 @@ class BackupExportThrottleTest extends TestCase
     {
         // Intentionally unsigned: `auth` runs before `signed`, so a guest is
         // sent to the login page rather than 403'd by the signature check.
-        $url = route('hardware.export', ['columns' => 'n_code,pc_name']);
+        $url = route('units.export');
 
         for ($i = 1; $i <= self::LIMIT + 1; $i++) {
             $this->get($url)->assertRedirect(route('login'));

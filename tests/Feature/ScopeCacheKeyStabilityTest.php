@@ -139,31 +139,31 @@ class ScopeCacheKeyStabilityTest extends TestCase
         );
     }
 
-    public function test_the_same_scope_in_a_different_order_reuses_one_hardware_stats_cache_entry(): void
+    public function test_the_same_scope_in_a_different_order_reuses_one_gis_units_cache_entry(): void
     {
-        $scope = $this->seedScope(['manage_hardware']);
-        $token = $this->createApiToken($scope['user'], ['hardware:read']);
+        $scope = $this->seedScope(['organization']);
+        $token = $this->createApiToken($scope['user'], ['gis:read']);
 
         $this->bindScope([$scope['child']->id, $scope['parent']->id]);
-        $first = $this->apiGet('/api/hardware/stats', $token);
+        $first = $this->apiGet('/api/gis/units', $token);
         $first->assertStatus(200);
 
-        $hardwareQueriesAfterFirst = $this->countQueriesContaining('hardwares');
-        $this->assertGreaterThan(0, $hardwareQueriesAfterFirst, 'the first request must run the hardware stats query');
+        $gisQueriesAfterFirst = $this->countQueriesContaining('"lat" is not null');
+        $this->assertGreaterThan(0, $gisQueriesAfterFirst, 'the first request must run the GIS units query');
 
         $this->bindScope([$scope['parent']->id, $scope['child']->id]);
-        $second = $this->apiGet('/api/hardware/stats', $token);
+        $second = $this->apiGet('/api/gis/units', $token);
         $second->assertStatus(200);
 
         $this->assertSame($first->json(), $second->json(), 'a reordered scope must not change the payload');
         $this->assertCount(
             1,
-            $this->cacheKeysWritten('hardware_stats:'),
+            $this->cacheKeysWritten('gis:'),
             'a reordered scope must not open a second cache entry for the same scope'
         );
         $this->assertSame(
-            $hardwareQueriesAfterFirst,
-            $this->countQueriesContaining('hardwares'),
+            $gisQueriesAfterFirst,
+            $this->countQueriesContaining('"lat" is not null'),
             'the second request must be served from the cache'
         );
     }

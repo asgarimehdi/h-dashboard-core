@@ -8,7 +8,7 @@ use Tests\TestCase;
 /**
  * Issue #1054 — the one Jalali `Y/m/d` -> Carbon parse, in one place.
  *
- * Five live copies of this parse shipped across the report and ticket filters.
+ * Five live copies of this parse shipped across the report filters.
  * These cases pin the exact behaviour those copies had, so the shared helper is
  * a pure refactor: valid input keeps its day bounds, and the deliberate
  * "invalid input is silently ignored" contract (return `null`, never throw) is

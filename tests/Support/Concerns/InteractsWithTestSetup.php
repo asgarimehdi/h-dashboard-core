@@ -2,7 +2,7 @@
 
 namespace Tests\Support\Concerns;
 
-use App\Models\Hardware;
+use App\Models\Todo;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -94,9 +94,9 @@ trait InteractsWithTestSetup
         Session::put('auth.password_confirmed_at', time());
     }
 
-    protected function createHardware(array $data = []): Hardware
+    protected function createTodo(array $data = []): Todo
     {
-        return Hardware::factory()->create($data);
+        return Todo::factory()->create($data);
     }
 
     /**
@@ -124,13 +124,13 @@ trait InteractsWithTestSetup
     /**
      * Assert that a mutation bumps a versioned cache namespace.
      *
-     * The default mutation is a hardware create (the original #320 contract);
+     * The default mutation is a todo create (the #320 contract);
      * pass `$mutate` to exercise another model's events.
      */
     protected function assertCacheInvalidated(string $cacheKey, ?Closure $mutate = null): void
     {
         $versionBefore = Cache::get($cacheKey.'_version', 0);
-        ($mutate ?? fn () => $this->createHardware(['pc_name' => 'Cache-Invalidate-Test']))();
+        ($mutate ?? fn () => $this->createTodo(['title' => 'Cache-Invalidate-Test']))();
         $versionAfter = Cache::get($cacheKey.'_version', 0);
         $this->assertGreaterThan($versionBefore, $versionAfter, "Cache key '{$cacheKey}' was not invalidated.");
     }

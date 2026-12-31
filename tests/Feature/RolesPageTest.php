@@ -146,7 +146,7 @@ test('#1607: a non-admin cannot add a permission it does not hold to an existing
     Livewire::actingAs($this->user)
         ->test('roles/index')
         ->call('editRole', $role->id)
-        ->set('permissions', ['manage_diseases'])
+        ->set('permissions', ['manage_maintenance'])
         ->call('updateRole')
         ->assertForbidden();
 
@@ -160,7 +160,7 @@ test('#1607: a non-admin cannot mint a role carrying permissions it does not hol
         ->test('roles/index')
         ->set('name', 'allpowerful')
         ->set('label', 'همه کاره')
-        ->set('permissions', ['manage_diseases', 'manage_users', 'manage_roles'])
+        ->set('permissions', ['manage_maintenance', 'manage_users', 'manage_roles'])
         ->call('createRole')
         ->assertForbidden();
 
@@ -258,7 +258,7 @@ test('#2317: a non-admin cannot rename its own role to a permission name', funct
     expect($role->fresh()->permissions->pluck('name')->all())->toBe(['manage_roles']);
 });
 
-test('#2317: a non-admin cannot rename a role to the map gate name', function () {
+test('#2317: a non-admin cannot rename a role to another permission name', function () {
     $this->user->givePermissionTo('manage_roles');
     $role = Role::create(['name' => 'operator', 'label' => 'اپراتور']);
     $role->syncPermissions(['manage_roles']);
@@ -267,7 +267,7 @@ test('#2317: a non-admin cannot rename a role to the map gate name', function ()
     Livewire::actingAs($this->user)
         ->test('roles/index')
         ->call('editRole', $role->id)
-        ->set('name', 'map')
+        ->set('name', 'kargozini')
         ->call('updateRole')
         ->assertForbidden();
 
@@ -275,19 +275,19 @@ test('#2317: a non-admin cannot rename a role to the map gate name', function ()
 });
 
 test('#2317: the reservation is independent of the alpha_num role-name rule', function () {
-    // `manage_hardware` cannot pass `alpha_num:ascii`, but createRole() calls
+    // `manage_maintenance` cannot pass `alpha_num:ascii`, but createRole() calls
     // the guard BEFORE validation — the reservation must still refuse it.
     $this->user->givePermissionTo('manage_roles');
 
     Livewire::actingAs($this->user)
         ->test('roles/index')
-        ->set('name', 'manage_hardware')
-        ->set('label', 'سخت‌افزار جعلی')
+        ->set('name', 'manage_maintenance')
+        ->set('label', 'تعمیرات جعلی')
         ->set('permissions', ['manage_roles'])
         ->call('createRole')
         ->assertForbidden();
 
-    expect(Role::where('name', 'manage_hardware')->exists())->toBeFalse();
+    expect(Role::where('name', 'manage_maintenance')->exists())->toBeFalse();
 });
 
 test('#2317: a legacy role already named like a permission stays editable', function () {
@@ -336,7 +336,7 @@ test('#1607: an admin-role holder can create, rename and delete a role', functio
     $component
         ->set('name', 'auditor')
         ->set('label', 'بازرس')
-        ->set('permissions', ['manage_diseases', 'manage_users'])
+        ->set('permissions', ['manage_maintenance', 'manage_users'])
         ->call('createRole')
         ->assertHasNoErrors();
 
@@ -347,7 +347,7 @@ test('#1607: an admin-role holder can create, rename and delete a role', functio
         ->call('editRole', $created->id)
         ->set('name', 'auditorrenamed')
         ->set('label', 'بازرس تغییرنام‌یافته')
-        ->set('permissions', ['manage_diseases', 'manage_users'])
+        ->set('permissions', ['manage_maintenance', 'manage_users'])
         ->call('updateRole')
         ->assertHasNoErrors();
 

@@ -452,7 +452,7 @@ class CoverageReportComponentTableTest extends TestCase
         // The named components that used to dominate the old zero-reference
         // list are partials, not untested components.
         $names = array_column($partials, 'name');
-        foreach (['hardware.table', 'hardware._form-create', 'partials.unit-tree-picker', 'tickets._comment-node'] as $named) {
+        foreach (['partials.import-wizard', 'partials.import-wizard-cells-persons', 'partials.unit-tree-picker', 'unit.tree-node'] as $named) {
             $this->assertContains($named, $names, "the named partial is missing: {$named}");
         }
 

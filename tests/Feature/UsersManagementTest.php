@@ -826,11 +826,11 @@ test('#1030: editing a user without a password keeps their tokens alive', functi
     expect($target->tokens()->count())->toBe(1);
 });
 
-test('#1030: admin password reset revokes every token, including map-dashboard', function () {
+test('#1030: admin password reset revokes every token, including second-device', function () {
     $role = Role::create(['name' => 'operator', 'label' => 'اپراتور']);
     $target = users1030Target($this->unit, '9070000003');
     $flutterId = $target->createToken('flutter-app')->accessToken->id;
-    $mapId = $target->createToken('map-dashboard')->accessToken->id;
+    $mapId = $target->createToken('second-device')->accessToken->id;
 
     Livewire::actingAs($this->admin)->test('users.index')
         ->call('edit', $target->id)
@@ -840,7 +840,7 @@ test('#1030: admin password reset revokes every token, including map-dashboard',
         ->assertHasNoErrors();
 
     // Option الف-۱ from the expert comment: revoke ALL tokens, exactly like the
-    // self-service path — so `map-dashboard` dies too. This test pins that as a
+    // self-service path — so `second-device` dies too. This test pins that as a
     // deliberate decision, not an accident.
     $this->assertDatabaseMissing('personal_access_tokens', ['id' => $flutterId]);
     $this->assertDatabaseMissing('personal_access_tokens', ['id' => $mapId]);
@@ -883,7 +883,7 @@ test('#1030: both password-change paths revoke all of an account\'s tokens', fun
 test('#2210: deactivating a user revokes every API token', function () {
     $target = users1030Target($this->unit, '2210000001');
     $flutterId = $target->createToken('flutter-app')->accessToken->id;
-    $mapId = $target->createToken('map-dashboard')->accessToken->id;
+    $mapId = $target->createToken('second-device')->accessToken->id;
 
     Livewire::actingAs($this->admin)->test('users.index')
         ->call('delete', $target->id);
@@ -1329,12 +1329,12 @@ test('#1607: a non-admin cannot grant a permission it does not hold', function (
         ->set('editing_user_id', $f['attacker']->id)
         ->set('n_code', $f['attacker']->n_code)
         ->set('role_ids', [$operator->id])
-        ->set('user_permissions', ['manage_diseases'])
+        ->set('user_permissions', ['manage_maintenance'])
         ->set('unit_ids', [$f['unitA']->id])
         ->call('updateUser')
         ->assertForbidden();
 
-    expect($f['attacker']->fresh()->hasPermissionTo('manage_diseases'))->toBeFalse();
+    expect($f['attacker']->fresh()->hasPermissionTo('manage_maintenance'))->toBeFalse();
 });
 
 test('#1607: a delegated manager can still edit a user above its own ceiling without adding anything', function () {
@@ -1353,9 +1353,9 @@ test('#1607: a delegated manager can still edit a user above its own ceiling wit
     $colleague = User::create(['n_code' => '1607000004', 'password' => bcrypt('secret-1234')]);
     $colleague->units()->attach($f['unitA']->id, ['role' => 'staff', 'is_primary' => true]);
 
-    $diseaseRole = Role::create(['name' => 'disease_manager', 'label' => 'مدیر بیماری‌ها']);
-    $diseaseRole->givePermissionTo('manage_diseases');
-    $colleague->assignRole($diseaseRole);
+    $maintenanceRole = Role::create(['name' => 'maintenance_manager', 'label' => 'مدیر تعمیرات']);
+    $maintenanceRole->givePermissionTo('manage_maintenance');
+    $colleague->assignRole($maintenanceRole);
 
     Livewire::actingAs($f['attacker'])
         ->test('users.index')
@@ -1365,7 +1365,7 @@ test('#1607: a delegated manager can still edit a user above its own ceiling wit
         ->assertHasNoErrors();
 
     expect(Hash::check('new-secret-123', $colleague->fresh()->password))->toBeTrue();
-    expect($colleague->fresh()->hasRole('disease_manager'))->toBeTrue();
+    expect($colleague->fresh()->hasRole('maintenance_manager'))->toBeTrue();
 });
 
 test('#1607: an admin-role holder can still grant the admin role', function () {

@@ -19,13 +19,13 @@ interface CspViolation {
 
 const PAGES = [
   '/dashboard',
-  '/map',
-  '/tickets/inbox',
   '/todo',
-  '/reports/tickets',
-  '/maps/route2',
+  '/reports/todos',
   '/units',
   '/settings',
+  '/kargozini/persons',
+  '/maintenance',
+  '/search',
   // #1536: four Highcharts + Alpine on one page — the highest-risk CSP surface
   // in the app, and it must stay violation-free while it sets chart heights.
   '/hr-dashboard',

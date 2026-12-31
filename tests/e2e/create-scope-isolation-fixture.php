@@ -1,12 +1,12 @@
 <?php
 
 /**
- * E2E fixture for issue #2390 — disease and GIS scope isolation.
+ * E2E fixture for issue #2390 — GIS and todo scope isolation.
  *
  * Creates two independent org units, each with its own user (direct
- * `manage_diseases` + `map` permissions and a single `user_units` membership),
- * its own patient (with a case) and a disease case whose recording unit and
- * subject unit are both that unit. Outputs JSON describing the fixture.
+ * `organization` + `calendar` permissions and a single `user_units`
+ * membership) and its own todo in that unit. Outputs JSON describing the
+ * fixture.
  *
  * Usage:
  *   php tests/e2e/create-scope-isolation-fixture.php
@@ -16,7 +16,6 @@
  * people. The fixture is removed by the spec in `afterAll`.
  */
 
-use App\Models\Disease;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -32,14 +31,9 @@ $app->make(Kernel::class)->bootstrap();
  */
 function deleteFixture(array $data): void
 {
-    $caseIds = array_values(array_filter([
-        $data['caseA']['id'] ?? null,
-        $data['caseB']['id'] ?? null,
-    ], static fn ($id): bool => is_numeric($id)));
-
-    $patientIds = array_values(array_filter([
-        $data['patientA']['id'] ?? null,
-        $data['patientB']['id'] ?? null,
+    $todoIds = array_values(array_filter([
+        $data['todoA']['id'] ?? null,
+        $data['todoB']['id'] ?? null,
     ], static fn ($id): bool => is_numeric($id)));
 
     $userIds = array_values(array_filter([
@@ -57,13 +51,9 @@ function deleteFixture(array $data): void
         $data['unitB']['id'] ?? null,
     ], static fn ($id): bool => is_numeric($id)));
 
-    DB::transaction(function () use ($caseIds, $patientIds, $userIds, $nCodes, $unitIds): void {
-        if ($caseIds !== []) {
-            DB::table('disease_cases')->whereIn('id', $caseIds)->delete();
-        }
-
-        if ($patientIds !== []) {
-            DB::table('patients')->whereIn('id', $patientIds)->delete();
+    DB::transaction(function () use ($todoIds, $userIds, $nCodes, $unitIds): void {
+        if ($todoIds !== []) {
+            DB::table('todos')->whereIn('id', $todoIds)->delete();
         }
 
         if ($userIds !== []) {
@@ -123,25 +113,12 @@ if (! is_string($password) || $password === '') {
 $token = bin2hex(random_bytes(4));
 $today = now()->toDateString();
 
-$disease = Disease::query()->where('slug', 'hiv')->first();
-if (! $disease) {
-    fwrite(STDERR, "Seeded disease 'hiv' was not found\n");
-    exit(1);
-}
-
 $tahsilId = (int) (DB::table('tahsils')->value('id') ?? 1);
 $estekhdamId = (int) (DB::table('estekhdams')->value('id') ?? 1);
 $radifId = (int) (DB::table('radifs')->value('id') ?? 1);
 $sematId = (int) (DB::table('semats')->value('id') ?? 1);
 
-$fixture = [
-    'token' => $token,
-    'disease' => [
-        'id' => (int) $disease->id,
-        'slug' => $disease->slug,
-        'name_fa' => $disease->name_fa,
-    ],
-];
+$fixture = ['token' => $token];
 
 DB::transaction(function () use (
     $token,
@@ -151,7 +128,6 @@ DB::transaction(function () use (
     $estekhdamId,
     $radifId,
     $sematId,
-    $disease,
     &$fixture
 ): void {
     $unitSpecs = [
@@ -160,8 +136,8 @@ DB::transaction(function () use (
     ];
 
     foreach ($unitSpecs as $key => $spec) {
-        // Base unit type 9 (خانه بهداشت) so the disease map renders it as a
-        // base-unit marker. Root parent_id keeps the two scopes independent.
+        // Root parent_id keeps the two scopes independent; lat/lng put the
+        // unit on the GIS surface.
         $unitId = (int) DB::table('units')->insertGetId([
             'region_id' => null,
             'parent_id' => null,
@@ -170,7 +146,6 @@ DB::transaction(function () use (
             'lat' => $spec['lat'],
             'lng' => $spec['lng'],
             'is_active' => true,
-            'can_receive_tickets' => false,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -184,8 +159,8 @@ DB::transaction(function () use (
     }
 
     $identitySpecs = [
-        'A' => ['unitKey' => 'unitA', 'userKey' => 'userA', 'patientKey' => 'patientA', 'caseKey' => 'caseA'],
-        'B' => ['unitKey' => 'unitB', 'userKey' => 'userB', 'patientKey' => 'patientB', 'caseKey' => 'caseB'],
+        'A' => ['unitKey' => 'unitA', 'userKey' => 'userA', 'todoKey' => 'todoA'],
+        'B' => ['unitKey' => 'unitB', 'userKey' => 'userB', 'todoKey' => 'todoB'],
     ];
 
     foreach ($identitySpecs as $suffix => $spec) {
@@ -229,41 +204,17 @@ DB::transaction(function () use (
             'unitId' => $unitId,
         ];
 
-        $kodMelli = uniqueTenDigitCode('patients', 'kod_melli');
-        $firstName = "E2E{$suffix}{$token}";
-        $lastName = 'ScopePatient';
-
-        $patientId = (int) DB::table('patients')->insertGetId([
-            'kod_melli' => $kodMelli,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'birth_date' => null,
-            'gender' => $suffix === 'A' ? 'male' : 'female',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $fixture[$spec['patientKey']] = [
-            'id' => $patientId,
-            'kodMelli' => $kodMelli,
-            'firstName' => $firstName,
-            'lastName' => $lastName,
-            'fullName' => trim($firstName.' '.$lastName),
-        ];
-
-        $caseId = (int) DB::table('disease_cases')->insertGetId([
-            'patient_id' => $patientId,
-            'disease_id' => $disease->id,
+        $todoId = (int) DB::table('todos')->insertGetId([
+            'title' => "E2E scope todo {$suffix} {$token}",
+            'start_at' => now(),
             'unit_id' => $unitId,
-            'subject_unit_id' => $unitId,
-            'diagnosed_at' => $today,
-            'recorded_at' => $today,
-            'fields' => '{}',
+            'user_id' => $userId,
+            'is_completed' => false,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        $fixture[$spec['caseKey']] = ['id' => $caseId];
+        $fixture[$spec['todoKey']] = ['id' => $todoId];
     }
 });
 
@@ -271,7 +222,7 @@ app(PermissionRegistrar::class)->forgetCachedPermissions();
 
 foreach (['userA', 'userB'] as $userKey) {
     $user = User::query()->findOrFail($fixture[$userKey]['id']);
-    $user->givePermissionTo(['manage_diseases', 'map']);
+    $user->givePermissionTo(['organization', 'calendar']);
 }
 
 app(PermissionRegistrar::class)->forgetCachedPermissions();

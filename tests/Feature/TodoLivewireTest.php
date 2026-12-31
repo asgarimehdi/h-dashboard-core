@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -46,7 +45,7 @@ function calendarEventsForWideWindow(): array
 /**
  * Make the toggle's `FOR UPDATE` probe observe a stale snapshot (#1634).
  *
- * Same mechanism as `TicketApiTest::fakeLockedTicketRow()` (#1608): the facade
+ * The facade
  * is swapped for a `DatabaseManager` subclass that delegates `connection()` to
  * the real manager (a fresh manager would open a second PDO outside
  * RefreshDatabase's transaction and see no rows at all) and answers only the
@@ -906,16 +905,14 @@ test('creator can list, edit, toggle and delete their own null-unit todo', funct
     $this->assertDatabaseMissing('todos', ['id' => $todo->id]);
 });
 
-// ==================== #847 — ticket task_title scope ====================
+// ==================== Calendar scope isolation (#847) ====================
 //
-// `getEvents()` built ticket events with `with('task')` and put
-// `$ticket->task?->title` straight into `extendedProps.task_title`. This page
-// is gated by `calendar` alone — not a ticket permission at all — so it was
-// the cheapest read in the whole chain: a user with only `calendar` received
-// the title of a todo in a unit they cannot reach.
+// This page is gated by `calendar` alone, so the scope predicate inside
+// `getEvents()` is the only thing between a calendar holder and the titles
+// of todos in units they cannot reach.
 // =======================================================================
 
-test('calendar hides a ticket task title from another unit', function () {
+test('calendar hides a todo title from another unit', function () {
     $this->actingAs($this->user);
 
     $victimUnit = Unit::create(['name' => 'واحد قربانی تقویم']);
@@ -924,30 +921,22 @@ test('calendar hides a ticket task title from another unit', function () {
         'title' => 'عنوان محرمانه تقویم',
         'is_completed' => false,
     ]);
-
-    // A ticket the viewer legitimately sees (their own unit) which points at
-    // the victim's todo — the legacy shape #847's validation now prevents.
-    $ticket = Ticket::create([
-        'ticket_code' => 'TKT-847-CAL',
-        'user_id' => $this->user->id,
+    $myTodo = Todo::factory()->create([
         'unit_id' => $this->unit->id,
-        'subject' => 'تیکت تقویم',
-        'content' => 'محتوا',
-        'priority' => 'normal',
-        'status' => 'created',
-        'task_id' => $secretTodo->id,
+        'title' => 'وظیفه خودم',
+        'is_completed' => false,
     ]);
 
     $events = calendarEventsForWideWindow();
+    $ids = collect($events)->pluck('id')->all();
+    $titles = collect($events)->pluck('title')->all();
 
-    $event = collect($events)->firstWhere('extendedProps.ticket_code', 'TKT-847-CAL');
-
-    expect($event)->not->toBeNull();
-    expect($event['extendedProps']['task_title'])->toBeNull();
-    expect($event['extendedProps']['task_id'])->toBeNull();
+    expect($ids)->toContain('todo-'.$myTodo->id)
+        ->and($ids)->not->toContain('todo-'.$secretTodo->id)
+        ->and($titles)->not->toContain('عنوان محرمانه تقویم');
 });
 
-test('calendar still shows a ticket task title inside the viewer scope', function () {
+test('calendar still shows a todo title inside the viewer scope', function () {
     $this->actingAs($this->user);
 
     $myTodo = Todo::factory()->create([
@@ -956,82 +945,38 @@ test('calendar still shows a ticket task title inside the viewer scope', functio
         'is_completed' => false,
     ]);
 
-    Ticket::create([
-        'ticket_code' => 'TKT-847-OK',
-        'user_id' => $this->user->id,
-        'unit_id' => $this->unit->id,
-        'subject' => 'تیکت تقویم مجاز',
-        'content' => 'محتوا',
-        'priority' => 'normal',
-        'status' => 'created',
-        'task_id' => $myTodo->id,
-    ]);
-
     $events = calendarEventsForWideWindow();
 
-    $event = collect($events)->firstWhere('extendedProps.ticket_code', 'TKT-847-OK');
+    $event = collect($events)->firstWhere('id', 'todo-'.$myTodo->id);
 
-    expect($event)->not->toBeNull();
-    expect($event['extendedProps']['task_title'])->toBe('وظیفه مجاز تقویم');
+    expect($event)->not->toBeNull()
+        ->and($event['title'])->toBe('وظیفه مجاز تقویم');
 });
 
 // ==================== #1839 — calendar event column narrowing + row cap ====================
 //
-// `getEvents()` hydrated full `Ticket` rows (including the 20000-char TEXT
-// `content`) and full `Todo` rows, then mapped a handful of scalars. The
-// unfiltered/half-open path also had no row bound at all.
+// `getEvents()` hydrated full `Todo` rows, then mapped a handful of scalars.
+// The unfiltered/half-open path also had no row bound at all.
 // =========================================================================
 
-test('calendar ticket events select every mapped column and never content (#1839)', function () {
+test('calendar todo event payload carries only the mapped fields (#1839)', function () {
     $this->actingAs($this->user);
 
-    $task = Todo::factory()->create([
+    $todo = Todo::factory()->create([
         'unit_id' => $this->unit->id,
-        'title' => 'وظیفه تیکت ۱۸۳۹',
+        'title' => 'وظیفه تقویم ۱۸۳۹',
+        'is_completed' => true,
     ]);
-
-    $ticket = Ticket::create([
-        'ticket_code' => 'TKT-1839-SELECT',
-        'user_id' => $this->user->id,
-        'unit_id' => $this->unit->id,
-        'subject' => 'تیکت محتوای بلند',
-        'content' => str_repeat('x', 20000),
-        'priority' => 'urgent',
-        'status' => 'created',
-        'task_id' => $task->id,
-    ]);
-
-    DB::enableQueryLog();
-    DB::flushQueryLog();
 
     $events = calendarEventsForWideWindow();
 
-    $log = DB::getQueryLog();
-    DB::disableQueryLog();
-
-    $ticketSql = collect($log)->pluck('query')
-        ->first(fn (string $q) => str_contains($q, 'from "tickets"'));
-
-    expect($ticketSql)->toBeString()
-        ->and($ticketSql)->toContain('"created_at"')
-        ->and($ticketSql)->toContain('"subject"')
-        ->and($ticketSql)->toContain('"ticket_code"')
-        ->and($ticketSql)->toContain('"status"')
-        ->and($ticketSql)->toContain('"priority"')
-        ->and($ticketSql)->toContain('"task_id"')
-        ->and($ticketSql)->not->toContain('"content"');
-
-    $event = collect($events)->firstWhere('extendedProps.ticket_code', 'TKT-1839-SELECT');
+    $event = collect($events)->firstWhere('id', 'todo-'.$todo->id);
 
     expect($event)->not->toBeNull()
-        ->and($event['title'])->toBe('🎫 تیکت محتوای بلند')
+        ->and($event['title'])->toBe('وظیفه تقویم ۱۸۳۹')
         ->and($event['start'])->not->toBeNull()
-        ->and(Carbon::parse($event['start'])->toDateTimeString())
-        ->toBe($ticket->created_at->toDateTimeString())
-        ->and($event['extendedProps']['status'])->toBe('جدید')
-        ->and($event['extendedProps']['priority'])->toBe('فوری')
-        ->and($event['extendedProps']['task_id'])->toBe($task->id)
-        ->and($event['extendedProps']['task_title'])->toBe('وظیفه تیکت ۱۸۳۹');
+        ->and($event['extendedProps']['type'])->toBe('todo')
+        ->and((bool) $event['extendedProps']['is_completed'])->toBeTrue();
 });
 
 test('calendar todo events select only the mapped columns (#1839)', function () {
@@ -1093,11 +1038,9 @@ test('unbounded calendar load is capped but a windowed load is not (#1839)', fun
 
 /**
  * Issue #891: `eventContent` returned `{ html: ... }`, which FullCalendar
- * assigns through `dangerouslySetInnerHTML`. Todo titles — and `Ticket::subject`
- * via `saveTicket()` on the ticket-create page — were concatenated straight
- * into that HTML string, so any calendar viewer executed markup a
- * `create_ticket` holder could plant. `create_ticket` alone was enough to
- * store it, because that page copies the subject into a new `Todo::title`.
+ * assigns through `dangerouslySetInnerHTML`. Todo titles were concatenated
+ * straight into that HTML string, so any calendar viewer executed markup a
+ * todo author could plant.
  *
  * This asserts the ABSENCE of the raw-HTML path in the view. It cannot observe
  * what a browser does with a string; the behavioural assertion that no injected
@@ -1166,10 +1109,10 @@ test('a todo title containing markup is stored verbatim and reaches the events p
  * Issue #982: The calendar's event loading was gated on a non-existent
  * `hasPubliclyVisibleDates` property, so `fetchEvents()` never ran when the
  * user navigated months. The initial unbounded load (cache key `:all::all`)
- * became the permanent payload — all todos and open tickets loaded forever.
+ * became the permanent payload — all todos loaded forever.
  *
  * This test ensures:
- * 1. Events are filtered by the provided date range (both todos and ticket-tasks)
+ * 1. Events are filtered by the provided date range
  * 2. Cache keys differ across ranges so narrow views don't collapse to `:all::all`
  */
 test('calendar events are bounded by the provided date range', function () {
@@ -1243,7 +1186,7 @@ test('calendar cache key differs across date ranges', function () {
 
 /**
  * Issue #1169: `mount()` seeds the window the month grid actually shows, so
- * the first paint no longer queries every todo and ticket ever created. Both
+ * the first paint no longer queries every todo ever created. Both
  * rows below exist in the database — only the in-window one may reach the
  * payload, which is what makes the first paint bounded rather than merely
  * smaller.

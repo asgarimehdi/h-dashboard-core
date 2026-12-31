@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\UnitController;
-use App\Models\DiseaseCase;
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
@@ -422,23 +420,14 @@ class UnitApiTest extends TestCase
     // ==================== #949 step 5: API parity with the Livewire list ====================
 
     /**
-     * Step 5, first half: the API was strictly weaker than the UI and failed
-     * with an uncaught 500. `tickets_unit_fk` is RESTRICT, so the database
-     * refused the delete and the exception escaped the controller. The UI
-     * counts it and refuses with a reason.
+     * Step 5, first half: the API was strictly weaker than the UI. The UI
+     * counts dependent rows and refuses with a reason; the API must too.
      */
-    public function test_user_cannot_delete_unit_with_tickets_returns_422_not_500(): void
+    public function test_user_cannot_delete_unit_with_todos_returns_422_not_500(): void
     {
         ['unit' => $unit] = $this->createUserWithUnit(['organization']);
-        $target = Unit::create(['name' => 'Ticketed', 'parent_id' => $unit->id]);
-        Ticket::create([
-            'ticket_code' => 'T-API-949',
-            'subject' => 's',
-            'content' => 'c',
-            'status' => 'open',
-            'priority' => 'normal',
-            'unit_id' => $target->id,
-        ]);
+        $target = Unit::create(['name' => 'WithTodos', 'parent_id' => $unit->id]);
+        Todo::factory()->create(['unit_id' => $target->id]);
         $user = User::first();
         $token = $this->createApiToken($user, ['units:read', 'units:write']);
 
@@ -494,15 +483,13 @@ class UnitApiTest extends TestCase
     }
 
     /**
-     * #1791: the two RESTRICT FKs added by the disease/population feature are
-     * now counted, so the API reports them instead of letting the delete fail
-     * at the database and return a bare 422.
+     * #1791: the RESTRICT population FK is counted, so the API reports it
+     * instead of letting the delete fail at the database and return a bare 422.
      */
-    public function test_delete_refusal_reports_disease_and_population_blockers(): void
+    public function test_delete_refusal_reports_population_blockers(): void
     {
         ['unit' => $unit] = $this->createUserWithUnit(['organization']);
-        $target = Unit::create(['name' => 'Diseased', 'parent_id' => $unit->id]);
-        DiseaseCase::factory()->create(['unit_id' => $target->id]);
+        $target = Unit::create(['name' => 'Populated', 'parent_id' => $unit->id]);
         UnitPopulation::create([
             'unit_id' => $target->id,
             'year' => now()->year,
@@ -516,7 +503,7 @@ class UnitApiTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'message' => 'Cannot delete unit.',
-                'blockers' => ['disease_cases' => 1, 'populations' => 1],
+                'blockers' => ['populations' => 1],
             ]);
     }
 
@@ -567,7 +554,7 @@ class UnitApiTest extends TestCase
         $before = [$cache->getVersion('unit_hierarchy'), $cache->getVersion('gis')];
 
         // `impact()` already refuses every RESTRICT blocker before the delete, so
-        // a plain Ticket row never reaches the catch. Force the throw from the
+        // a plain dependent row never reaches the catch. Force the throw from the
         // model event: it fires before any SQL, so the RefreshDatabase
         // transaction stays usable (a real 23503 poisons it with 25P02).
         Unit::deleting(fn () => throw new RuntimeException('forced delete failure'));
@@ -691,7 +678,7 @@ class UnitApiTest extends TestCase
     }
 
     /**
-     * T4 (#2211): units use the same strict `per_page` contract as tickets and
+     * T4 (#2211): units use the same strict `per_page` contract as todos and
      * notifications, so a sloppy value is a 422 rather than a silent fallback.
      */
     #[DataProvider('invalidPerPageProvider')]
@@ -866,7 +853,7 @@ class UnitApiTest extends TestCase
 
     /**
      * #1658: `description` had no upper bound on either API write path. The cap
-     * is 20000 characters (mirrors ticket content, #1652) — Laravel counts
+     * is 20000 characters — Laravel counts
      * characters (`mb_strlen`), not bytes.
      */
     private function seedRootUnitType(): void
@@ -976,7 +963,7 @@ class UnitApiTest extends TestCase
             $this->assertArrayNotHasKey($key, $item);
         }
 
-        foreach (['id', 'name', 'region_id', 'parent_id', 'unit_type_id', 'lat', 'lng', 'description', 'boundary_id', 'is_active', 'can_receive_tickets', 'created_at', 'updated_at', 'unit_type'] as $key) {
+        foreach (['id', 'name', 'region_id', 'parent_id', 'unit_type_id', 'lat', 'lng', 'description', 'boundary_id', 'is_active', 'created_at', 'updated_at', 'unit_type'] as $key) {
             $this->assertArrayHasKey($key, $item);
         }
     }
@@ -995,7 +982,7 @@ class UnitApiTest extends TestCase
             $this->assertArrayNotHasKey($key, $data);
         }
 
-        foreach (['id', 'name', 'region_id', 'parent_id', 'unit_type_id', 'lat', 'lng', 'description', 'boundary_id', 'is_active', 'can_receive_tickets', 'created_at', 'updated_at', 'unit_type', 'region', 'parent'] as $key) {
+        foreach (['id', 'name', 'region_id', 'parent_id', 'unit_type_id', 'lat', 'lng', 'description', 'boundary_id', 'is_active', 'created_at', 'updated_at', 'unit_type', 'region', 'parent'] as $key) {
             $this->assertArrayHasKey($key, $data);
         }
     }

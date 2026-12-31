@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\Hardware;
-use App\Models\User;
+use App\Models\Person;
+use App\Models\Todo;
+use App\Models\Unit;
 use App\Services\CacheInvalidationService;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -17,28 +19,31 @@ covers(CacheInvalidationService::class);
 uses(InteractsWithTestSetup::class);
 uses(TestCase::class, RefreshDatabase::class);
 
-it('increments cache version on hardware create', function () {
-    $this->assertCacheInvalidated('hardware_stats');
-    $this->createHardware(['pc_name' => 'Test']);
+it('increments cache version on person create', function () {
+    $this->seedLookupTables();
+    $this->assertCacheInvalidated('hr_stats', fn () => Person::factory()->create());
 });
 
-it('invalidates GIS cache on hardware import', function () {
+it('invalidates GIS cache on unit create', function () {
     Cache::set('gis_version', 1);
-    Hardware::flushStatsCache();
+    Unit::create(['name' => 'واحد کش GIS']);
     expect(Cache::get('gis_version'))->toBeGreaterThan(1);
 });
 
-it('detects N+1 queries in hardware list', function () {
-    // Build the user outside the measured closure: factory setup issues its
-    // own queries (unit/lookup seeds, person, user) which must not count toward
-    // the N+1 assertion for the hardware list endpoint itself.
-    $user = User::factory()->create();
+it('detects N+1 queries in todo list', function () {
+    // Build the user and rows outside the measured closure: factory setup
+    // issues its own queries which must not count toward the N+1 assertion
+    // for the todo list endpoint itself.
+    $this->seed(PermissionSeeder::class);
+    $this->seedLookupTables();
+    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['calendar']);
+    Todo::factory()->count(5)->create(['unit_id' => $unit->id, 'user_id' => $user->id]);
 
-    // Expected: 1) accessible-units lookup, 2) hardware list (paginated count +
-    // data), 3) eager-loaded person/unit. No per-row query => no N+1.
+    // Expected: permission/scope lookups, todo list (paginated count + data)
+    // and the eager-loaded unit. No per-row query => no N+1.
     $this->assertNoNPlusOne(function () use ($user) {
-        $this->actingAs($user)->getJson('/api/hardware');
-    }, 4);
+        $this->actingAs($user)->getJson('/api/todos')->assertOk();
+    }, 10);
 });
 
 it('increments exactly once outside an explicit transaction', function () {
@@ -134,20 +139,20 @@ it('does not double bump when a DB::afterCommit callback increments the service'
 
 it('flushes a repeated batch increment once immediately and once after commit', function () {
     $service = app(CacheInvalidationService::class);
-    Cache::set('report_tickets_version', 10);
+    Cache::set('report_todos_version', 10);
     Cache::set('gis_version', 10);
 
     DB::transaction(function () use ($service) {
         $service->batch(function () use ($service) {
-            $service->increment('report_tickets');
-            $service->increment('report_tickets');
+            $service->increment('report_todos');
+            $service->increment('report_todos');
             $service->increment('gis');
         });
 
-        expect($service->getVersion('report_tickets'))->toBe(11)
+        expect($service->getVersion('report_todos'))->toBe(11)
             ->and($service->getVersion('gis'))->toBe(11);
     });
 
-    expect($service->getVersion('report_tickets'))->toBe(12)
+    expect($service->getVersion('report_todos'))->toBe(12)
         ->and($service->getVersion('gis'))->toBe(12);
 });

@@ -145,12 +145,12 @@ class NullUnitTodoAggregatesTest extends TestCase
         $this->assertSame(2, $dashboard->get('totalTodos'));
         $this->assertSame(1, $dashboard->get('pendingTodos'));
         $this->assertSame(1, $dashboard->get('completedTodos'));
-        $this->assertSame(0, $dashboard->get('linkedTodos'));
+        $this->assertSame(0, $dashboard->get('totalUsers'));
         $this->assertSame(2, $dashboard->get('todayTodos'));
         // Everything else still fails closed on an empty scope.
         $this->assertSame(0, $dashboard->get('totalPersons'));
         $this->assertSame(0, $dashboard->get('totalUnits'));
-        $this->assertSame(0, $dashboard->get('totalTickets'));
+        $this->assertSame(0, $dashboard->get('todayActivities'));
     }
 
     public function test_two_users_with_the_same_scope_do_not_share_todo_aggregates(): void

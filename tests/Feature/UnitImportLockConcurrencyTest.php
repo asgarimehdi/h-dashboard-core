@@ -52,7 +52,6 @@ class UnitImportLockConcurrencyTest extends TestCase
         'parent_name',
         'depth',
         'status',
-        'can_receive_tickets',
         'description',
         'lat',
         'lng',
@@ -369,7 +368,6 @@ PHP;
                 'parent_id' => $unit['parent_id'],
                 'region_id' => null,
                 'is_active' => true,
-                'can_receive_tickets' => false,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];

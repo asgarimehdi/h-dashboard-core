@@ -1,7 +1,7 @@
 <?php
 
 use App\Exceptions\BackupValidationException;
-use App\Models\Hardware;
+use App\Models\Todo;
 use App\Models\Person;
 use App\Models\User;
 use App\Services\Backup\ArchiveBackupSource;
@@ -303,17 +303,17 @@ function backupProblemTuples(BackupValidationException $exception): array
 }
 
 test('the reader streams a large table without materialising it', function () {
-    Hardware::factory()->create();
+    Todo::factory()->create();
 
     $path = $this->backupMakeGeneratedZip(
         storage_path('app/private/backup/streaming-'.Str::random(8).'.zip'),
-        'hardwares',
+        'todos',
         25_000,
     );
 
     $reader = app(BackupArchiveReader::class);
 
-    expect($reader->inspect($path)['tables'])->toBe(['hardwares']);
+    expect($reader->inspect($path)['tables'])->toBe(['todos']);
 
     gc_collect_cycles();
     memory_reset_peak_usage();
@@ -321,7 +321,7 @@ test('the reader streams a large table without materialising it', function () {
 
     $count = 0;
 
-    foreach ($reader->rows($path, 'hardwares') as $row) {
+    foreach ($reader->rows($path, 'todos') as $row) {
         $count++;
     }
 
@@ -384,11 +384,11 @@ test('chunked validation reports the same problems as the array path', function 
 });
 
 test('a duplicate id split across a chunk boundary is rejected', function () {
-    Hardware::factory()->create();
+    Todo::factory()->create();
 
     $path = $this->backupMakeGeneratedZip(
         storage_path('app/private/backup/duplicate-boundary-'.Str::random(8).'.zip'),
-        'hardwares',
+        'todos',
         501,
         function (int $index, array $row): array {
             // Positions 500 and 501: the last row of the first chunk and the
@@ -405,8 +405,8 @@ test('a duplicate id split across a chunk boundary is rejected', function () {
 
     try {
         app(BackupImportValidator::class)->validateTable(
-            'hardwares',
-            new ArchiveBackupSource(app(BackupArchiveReader::class), $path, ['hardwares'])
+            'todos',
+            new ArchiveBackupSource(app(BackupArchiveReader::class), $path, ['todos'])
         );
     } catch (BackupValidationException $exception) {
         $caught = $exception;

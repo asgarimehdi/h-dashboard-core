@@ -396,7 +396,7 @@ it('rejects an unknown Run ID, corrupt manifest, unsupported resource type and a
     $run = cleanupCommandPrepareRun($registry, 'A', '9900000201');
     $manifestPath = $this->cleanupRunStorage.'/'.$run['run_id'].'/manifest.json';
     $manifest = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
-    $manifest['resources'][0]['type'] = 'ticket';
+    $manifest['resources'][0]['type'] = 'unknown-resource';
     file_put_contents($manifestPath, json_encode($manifest, JSON_THROW_ON_ERROR));
 
     $ambiguousRun = cleanupCommandPrepareRun($registry, 'B', '9900000202');
@@ -466,7 +466,7 @@ it('stops before any delete when out-of-run rows reference fixture resources', f
     DB::table('notifications')->insert([
         'id' => $notificationId,
         'user_id' => $accountId,
-        'type' => 'ticket_created',
+        'type' => 'todo_assigned',
         'title' => 'External notification',
         'created_at' => now(),
         'updated_at' => now(),

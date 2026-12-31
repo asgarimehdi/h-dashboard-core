@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use Database\Seeders\PermissionSeeder;
@@ -42,7 +41,7 @@ class ReportsAdvancedLivewireTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test('reports.advanced')
-            ->assertSet('reportType', 'tickets')
+            ->assertSet('reportType', 'todos')
             ->assertSet('statusFilter', 'all')
             ->assertSet('dateFrom', fn ($val) => ! empty($val) && preg_match('/^\d{4}\/\d{2}\/\d{2}$/', $val))
             ->assertSet('dateTo', fn ($val) => ! empty($val) && preg_match('/^\d{4}\/\d{2}\/\d{2}$/', $val));
@@ -238,7 +237,7 @@ class ReportsAdvancedLivewireTest extends TestCase
 
     /**
      * Issue #915 — switching `reportType` resets `statusFilter` to `'all'`,
-     * so a value picked under `tickets` never arrives at the `todos`
+     * so a value picked under `todos` never arrives at the `persons`
      * predicates and 500s on arrival.
      */
     public function test_advanced_report_switching_report_type_resets_status_filter(): void
@@ -247,37 +246,43 @@ class ReportsAdvancedLivewireTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test('reports.advanced')
-            ->set('statusFilter', 'created')
-            ->set('reportType', 'todos')
+            ->set('statusFilter', 'completed')
+            ->set('reportType', 'persons')
             ->assertStatus(200)
             ->assertSet('statusFilter', 'all');
     }
 
     /**
-     * Issue #915 — 18 of 50 seeded tickets (`accepted` + `rejected`) were
-     * unfilterable while the unfiltered report still counted them. Every
-     * ticket status must be selectable and must filter to exactly its rows.
+     * Issue #915 — every todo status must be selectable and must filter to
+     * exactly its rows.
      */
-    public function test_advanced_report_tickets_accepted_and_rejected_are_filterable(): void
+    public function test_advanced_report_todo_statuses_are_filterable(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        foreach (['created', 'forwarded', 'accepted', 'completed', 'rejected'] as $status) {
-            Ticket::create([
-                'ticket_code' => 'T915-'.strtoupper($status),
-                'user_id' => $user->id,
-                'unit_id' => $unit->id,
-                'subject' => 'تیکت '.$status,
-                'content' => 'محتوای تست',
-                'priority' => 'normal',
-                'status' => $status,
-            ]);
-        }
+        Todo::factory()->completed()->create([
+            'title' => 'کار تکمیل‌شده',
+            'unit_id' => $unit->id,
+            'start_at' => now()->subDay(),
+            'end_at' => now()->addDay(),
+        ]);
+        Todo::factory()->create([
+            'title' => 'کار در انتظار',
+            'unit_id' => $unit->id,
+            'is_completed' => false,
+            'start_at' => now()->subDay(),
+            'end_at' => now()->addDay(),
+        ]);
+        Todo::factory()->overdue()->create([
+            'title' => 'کار سررسیدگذشته',
+            'unit_id' => $unit->id,
+            'is_completed' => false,
+        ]);
 
-        foreach (['accepted', 'rejected'] as $status) {
+        foreach (['completed', 'pending', 'overdue'] as $status) {
             $component = Livewire::test('reports.advanced')
-                ->set('reportType', 'tickets')
+                ->set('reportType', 'todos')
                 ->set('statusFilter', $status)
                 ->assertStatus(200);
 
@@ -309,8 +314,8 @@ class ReportsAdvancedLivewireTest extends TestCase
     /**
      * Issue #915 — the rendered select options and the whitelist must be the
      * same data. Every value the select renders is a known option for its
-     * report type, and every status present in `tickets` and `persons` has
-     * an option, so a new status cannot silently become unfilterable again.
+     * report type, and every status present in `persons` has an option, so
+     * a new status cannot silently become unfilterable again.
      */
     public function test_advanced_report_status_options_round_trip_with_predicates(): void
     {
@@ -320,13 +325,8 @@ class ReportsAdvancedLivewireTest extends TestCase
         $reflection = new \ReflectionClass(Livewire::test('reports.advanced')->instance());
         /** @var array<string, array<string, string>> $options */
         $options = $reflection->getConstant('STATUS_OPTIONS');
-        $this->assertArrayHasKey('tickets', $options);
         $this->assertArrayHasKey('todos', $options);
         $this->assertArrayHasKey('persons', $options);
-
-        foreach (Ticket::distinct()->pluck('status') as $status) {
-            $this->assertArrayHasKey($status, $options['tickets'], "ticket status {$status} must have an option");
-        }
 
         foreach (Person::distinct()->pluck('status') as $status) {
             $this->assertArrayHasKey($status, $options['persons'], "person status {$status} must have an option");

@@ -34,7 +34,7 @@ class ApiRateLimitTest extends TestCase
     {
         // Verify the API auth group has throttle:60,1 middleware
         $route = app('router')->getRoutes()->match(
-            Request::create('/api/hardware', 'GET')
+            Request::create('/api/units', 'GET')
         );
 
         $this->assertNotNull($route);

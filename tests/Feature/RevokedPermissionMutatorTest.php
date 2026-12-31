@@ -1,8 +1,7 @@
 <?php
 
 use App\Models\Estekhdam;
-use App\Models\Hardware;
-use App\Models\Person;
+use App\Models\MaintenanceSchedule;
 use App\Models\Radif;
 use App\Models\Semat;
 use App\Models\Tahsil;
@@ -18,8 +17,8 @@ use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * Issue #975 — the #892 remainder. Nine Livewire components are gated by a
- * route middleware (`role_or_permission:manage_hardware`, `organization`,
+ * Issue #975 — the #892 remainder. Livewire components are gated by a
+ * route middleware (`role_or_permission:manage_maintenance`, `organization`,
  * `kargozini`) that runs exactly once, on the page load.
  *
  * Livewire serves every follow-up action from `POST /livewire/update`, which
@@ -46,7 +45,7 @@ use Tests\TestCase;
  *
  * The positive tests at the bottom are not optional decoration. Spatie's
  * `hasAnyPermission()` answers `false` for an unknown permission name instead
- * of throwing, so `$this->authorize('manage_hardwares')` (one `s`) fails
+ * of throwing, so a misspelled `$this->authorize('...')` name fails
  * CLOSED: every negative test in this file would still pass while the page is
  * locked for everyone who legitimately holds the permission.
  */
@@ -95,24 +94,25 @@ beforeEach(function () {
 });
 
 /**
- * Mount `hardware.index` while the actor still holds `manage_hardware`, run
- * `$seed` against the already-mounted component, then revoke — reproducing an
- * open tab whose permission was revoked mid-session, mid-edit.
+ * Mount `maintenance.index` while the actor still holds
+ * `manage_maintenance`, run `$seed` against the already-mounted component,
+ * then revoke — reproducing an open tab whose permission was revoked
+ * mid-session, mid-edit.
  *
  * @param  (callable(User, Unit, mixed): void)|null  $seed
  */
-function revokedHardwareTab(?Closure $seed = null): array
+function revokedMaintenanceTab(?Closure $seed = null): array
 {
-    ['user' => $user, 'unit' => $unit] = test()->createUserWithUnit(['manage_hardware']);
+    ['user' => $user, 'unit' => $unit] = test()->createUserWithUnit(['manage_maintenance']);
     test()->actingAs($user);
 
-    $component = Livewire::test('hardware.index')->assertStatus(200);
+    $component = Livewire::test('maintenance.index')->assertStatus(200);
 
     if ($seed) {
         $seed($user, $unit, $component);
     }
 
-    $user->revokePermissionTo('manage_hardware');
+    $user->revokePermissionTo('manage_maintenance');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     return [$user, $unit, $component];
@@ -185,101 +185,90 @@ function revokedTodoTab(?Closure $seed = null): array
 }
 
 /**
- * A hardware row owned by the given person, inside the actor's own unit so
- * every scope check in `hardware.index` passes once authorization does.
+ * A maintenance schedule inside the actor's own unit, so every scope check
+ * in `maintenance.index` passes once authorization does.
  */
-function hardwareFor(User $user, array $overrides = []): Hardware
+function scheduleFor(Unit $unit, array $overrides = []): MaintenanceSchedule
 {
-    $person = Person::where('n_code', $user->n_code)->firstOrFail();
-
-    return Hardware::create(array_merge([
-        'n_code' => $person->n_code,
-        'pc_name' => 'PC-'.fake()->unique()->bothify('####'),
-        'type' => 'PC',
-        'os' => 'Windows 10',
-        'cpu' => 'Intel i5',
-        'ram' => '8GB',
-        'hdd' => '256GB SSD',
-        'mark' => false,
+    return MaintenanceSchedule::create(array_merge([
+        'unit_id' => $unit->id,
+        'title' => 'زمان‌بندی-'.fake()->unique()->bothify('####'),
+        'frequency' => 'monthly',
+        'recurrence_interval' => 1,
     ], $overrides));
 }
 
 // ======================================================================
-// hardware.index — six mutators, `manage_hardware`
+// maintenance.index — mutators, `manage_maintenance`
 // ======================================================================
 
-test('createHardware is refused after manage_hardware is revoked', function () {
-    // #2288: stage the valid form while `manage_hardware` is still held —
-    // `boot()` now refuses the FIRST update after the revoke, so the fields
+test('createSchedule is refused after manage_maintenance is revoked', function () {
+    // Stage the valid form while `manage_maintenance` is still held —
+    // `boot()` refuses the FIRST update after the revoke, so the fields
     // cannot be set on the already-revoked instance.
-    [, , $component] = revokedHardwareTab(function ($user, $unit, $component) {
-        $this->person = Person::factory()->create(['u_id' => $unit->id]);
+    [, , $component] = revokedMaintenanceTab(function ($user, $unit, $component) {
         $component
-            ->set('n_code', $this->person->n_code)
-            ->set('pc_name', 'EscalatedHw975');
+            ->set('title', 'زمان‌بندی-ممنوع-۹۷۵')
+            ->set('frequency', 'monthly')
+            ->set('recurrenceInterval', 1)
+            ->set('unitId', $unit->id);
     });
 
-    $component->call('createHardware')->assertForbidden();
+    $component->call('createSchedule')->assertForbidden();
 
-    $this->assertDatabaseMissing('hardwares', ['pc_name' => 'EscalatedHw975']);
+    $this->assertDatabaseMissing('maintenance_schedules', ['title' => 'زمان‌بندی-ممنوع-۹۷۵']);
 });
 
-test('updateHardware is refused after manage_hardware is revoked', function () {
-    [, , $component] = revokedHardwareTab(function ($user, $unit, $component) {
-        $this->hardware = hardwareFor($user, ['pc_name' => 'PC-Original-975']);
-        // Populate the edit form while the permission is still held, so the only
-        // thing the update call can be refused by is authorization.
-        $component->call('editHardware', $this->hardware->id)->assertStatus(200);
-        $component->set('pc_name', 'PC-Hijacked-975');
+test('updateSchedule is refused after manage_maintenance is revoked', function () {
+    [, , $component] = revokedMaintenanceTab(function ($user, $unit, $component) {
+        $this->schedule = scheduleFor($unit, ['title' => 'زمان‌بندی-اصلی-۹۷۵']);
+        // Populate the edit form while the permission is still held, so the
+        // only thing the update call can be refused by is authorization.
+        $component->call('editSchedule', $this->schedule->id)->assertStatus(200);
+        $component->set('title', 'زمان‌بندی-دزدیده-۹۷۵');
     });
 
-    $component->call('updateHardware')->assertForbidden();
+    $component->call('updateSchedule')->assertForbidden();
 
-    $this->assertDatabaseHas('hardwares', ['id' => $this->hardware->id, 'pc_name' => 'PC-Original-975']);
+    $this->assertDatabaseHas('maintenance_schedules', ['id' => $this->schedule->id, 'title' => 'زمان‌بندی-اصلی-۹۷۵']);
 });
 
-test('delete hardware is refused with 403 after manage_hardware is revoked', function () {
-    [, , $component] = revokedHardwareTab(function ($user) {
-        $this->hardware = hardwareFor($user, ['pc_name' => 'PC-DeleteMe-975']);
+test('delete schedule is refused with 403 after manage_maintenance is revoked', function () {
+    [, , $component] = revokedMaintenanceTab(function ($user, $unit) {
+        $this->schedule = scheduleFor($unit, ['title' => 'زمان‌بندی-حذف-۹۷۵']);
     });
 
-    $component->call('delete', $this->hardware->id)->assertForbidden();
+    $component->call('delete', $this->schedule->id)->assertForbidden();
 
-    $this->assertDatabaseHas('hardwares', ['id' => $this->hardware->id]);
+    $this->assertDatabaseHas('maintenance_schedules', ['id' => $this->schedule->id]);
 });
 
-test('bulkMark is refused after manage_hardware is revoked', function () {
-    [, , $component] = revokedHardwareTab(function ($user, $unit, $component) {
-        $this->hardware = hardwareFor($user, ['pc_name' => 'PC-Mark-975', 'mark' => false]);
-        $component->set('selected', [$this->hardware->id]);
+test('editSchedule is refused after manage_maintenance is revoked', function () {
+    [, , $component] = revokedMaintenanceTab(function ($user, $unit) {
+        $this->schedule = scheduleFor($unit, ['title' => 'زمان‌بندی-خصوصی-۹۷۵']);
     });
 
-    $component->call('bulkMark', true)->assertForbidden();
+    $component->call('editSchedule', $this->schedule->id)->assertForbidden();
 
-    $this->assertDatabaseHas('hardwares', ['id' => $this->hardware->id, 'mark' => false]);
+    $this->assertNull($component->get('editingId'));
 });
 
-test('bulkDelete is refused after manage_hardware is revoked', function () {
-    [, , $component] = revokedHardwareTab(function ($user, $unit, $component) {
-        $this->hardware = hardwareFor($user, ['pc_name' => 'PC-BulkDelete-975']);
-        $component->set('selected', [$this->hardware->id]);
-    });
+test('startCreate is refused after manage_maintenance is revoked', function () {
+    [, , $component] = revokedMaintenanceTab();
 
-    $component->call('bulkDelete')->assertForbidden();
+    $component->call('startCreate')->assertForbidden();
 
-    $this->assertDatabaseHas('hardwares', ['id' => $this->hardware->id]);
+    $this->assertFalse((bool) $component->get('showForm'));
 });
 
-test('exportExcel is refused after manage_hardware is revoked', function () {
-    [, , $component] = revokedHardwareTab(function ($user) {
-        $this->hardware = hardwareFor($user, ['pc_name' => 'PC-Export-975']);
+test('cancelEdit is refused after manage_maintenance is revoked', function () {
+    [, , $component] = revokedMaintenanceTab(function ($user, $unit, $component) {
+        $component->set('title', 'زمان‌بندی-در-حال-ویرایش-۹۷۵');
     });
 
-    $component->call('exportExcel')->assertForbidden();
+    $component->call('cancelEdit')->assertForbidden();
 
-    // Nothing to assert on disk: the mutator only builds a route and dispatches
-    // a browser download. `assertForbidden()` is the whole contract here.
-    $this->assertDatabaseHas('hardwares', ['id' => $this->hardware->id]);
+    $this->assertSame('زمان‌بندی-در-حال-ویرایش-۹۷۵', $component->get('title'));
 });
 
 // ======================================================================
@@ -524,16 +513,16 @@ test('openCreateModal is refused after calendar is revoked', function () {
 test('a fresh load still 403s while revoked', function () {
     // Control for the two page groups above: the route gate is unchanged, this
     // fix is about mutators on an ALREADY-mounted component.
-    ['user' => $user] = $this->createUserWithUnit(['manage_hardware', 'organization']);
+    ['user' => $user] = $this->createUserWithUnit(['manage_maintenance', 'organization']);
     $this->actingAs($user);
-    $this->get('/hardware')->assertStatus(200);
+    $this->get('/maintenance')->assertStatus(200);
     $this->get('/units')->assertStatus(200);
 
-    $user->revokePermissionTo('manage_hardware');
+    $user->revokePermissionTo('manage_maintenance');
     $user->revokePermissionTo('organization');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    $this->get('/hardware')->assertStatus(403);
+    $this->get('/maintenance')->assertStatus(403);
     $this->get('/units')->assertStatus(403);
 });
 
@@ -559,18 +548,19 @@ test('a fresh load still 403s on todo while revoked', function () {
     $this->get('/todo')->assertStatus(403);
 });
 
-test('a holder who keeps manage_hardware can still create hardware', function () {
-    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_hardware']);
+test('a holder who keeps manage_maintenance can still create a schedule', function () {
+    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_maintenance']);
     $this->actingAs($user);
-    $person = Person::factory()->create(['u_id' => $unit->id]);
 
-    Livewire::test('hardware.index')
-        ->set('n_code', $person->n_code)
-        ->set('pc_name', 'PC-Allowed-975')
-        ->call('createHardware')
+    Livewire::test('maintenance.index')
+        ->set('title', 'زمان‌بندی-مجاز-۹۷۵')
+        ->set('frequency', 'monthly')
+        ->set('recurrenceInterval', 1)
+        ->set('unitId', $unit->id)
+        ->call('createSchedule')
         ->assertStatus(200);
 
-    $this->assertDatabaseHas('hardwares', ['pc_name' => 'PC-Allowed-975']);
+    $this->assertDatabaseHas('maintenance_schedules', ['title' => 'زمان‌بندی-مجاز-۹۷۵', 'unit_id' => $unit->id]);
 });
 
 test('a holder who keeps organization can still create a unit', function () {

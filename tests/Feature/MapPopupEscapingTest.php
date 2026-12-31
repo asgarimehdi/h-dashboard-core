@@ -14,7 +14,7 @@ use Tests\TestCase;
  * `escapeHtml()`.
  *
  * Callback-bound popups (`bindPopup(() => this.builder(props))`, used by
- * map-dashboard) are resolved to the builder method in the same file; a direct
+ * the GIS map pages) are resolved to the builder method in the same file; a direct
  * argument is checked in place. Inside either, every `${…}` interpolation must
  * be escaped, a numeric formatter (`this.fa` / `Number` / `.toFixed`), or a
  * literal/ternary of those. A new raw field — the actual stored-XSS
@@ -72,10 +72,9 @@ final class MapPopupEscapingTest extends TestCase
             }
         }
 
-        // Non-zero guards against a broken scan (renamed dir, changed regex).
-        // #2436 consolidated the region heat-marker popup into the polygon
-        // popup, leaving four legitimate sinks under resources/js/.
-        expect($sinks)->toBeGreaterThanOrEqual(4, 'هیچ sinkای در resources/js پیدا نشد — اسکن بی‌اثر شده.');
+        // Non-zero guard against a broken scan (renamed dir, changed regex):
+        // the preserved GIS map pages keep at least one popup sink.
+        expect($sinks)->toBeGreaterThanOrEqual(1, 'هیچ sinkای در resources/js پیدا نشد — اسکن بی‌اثر شده.');
 
         expect($problems)->toBe([], implode("\n", array_merge(
             ['sinkهای Leaflet که محتوایشان escape نشده (CVE-2025-69993):'],

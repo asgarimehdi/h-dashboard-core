@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\ReportController;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use Database\Seeders\PermissionSeeder;
@@ -86,30 +85,4 @@ class ReportApiTest extends TestCase
         }
     }
 
-    public function test_tickets_report_returns_summary(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        Ticket::create(['ticket_code' => 'T-001', 'user_id' => $user->id, 'unit_id' => $unit->id, 'subject' => 'Test', 'content' => 'Body', 'priority' => 'urgent', 'status' => 'created']);
-        $token = $this->createApiToken($user);
-
-        $response = $this->apiGet('/api/reports/tickets', $token);
-
-        $response->assertStatus(200)
-            ->assertJsonStructure(['total', 'by_status', 'by_priority', 'by_day']);
-    }
-
-    public function test_tickets_report_by_day_uses_jalali_dates(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        Ticket::create(['ticket_code' => 'T-002', 'user_id' => $user->id, 'unit_id' => $unit->id, 'subject' => 'Test', 'content' => 'Body', 'priority' => 'normal', 'status' => 'created']);
-        $token = $this->createApiToken($user);
-
-        $response = $this->apiGet('/api/reports/tickets', $token);
-
-        $response->assertStatus(200);
-        $byDay = $response->json('by_day');
-        if (count($byDay) > 0) {
-            $this->assertMatchesRegularExpression('/^\d{4}\/\d{2}\/\d{2}$/', $byDay[0]['day']);
-        }
-    }
 }

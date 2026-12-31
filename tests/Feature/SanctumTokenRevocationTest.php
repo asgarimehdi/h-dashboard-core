@@ -40,9 +40,9 @@ beforeEach(function () {
     $this->unit = Unit::factory()->create();
 
     $this->admin = sanctumRevocationUser($this->unit, '7000000001');
-    // `manage_hardware` is part of the actor's ceiling so role edits that
+    // `organization` is part of the actor's ceiling so role edits that
     // remove it are never refused as an amplification.
-    $this->admin->givePermissionTo(['manage_users', 'manage_roles', 'manage_hardware']);
+    $this->admin->givePermissionTo(['manage_users', 'manage_roles', 'organization']);
 
     Session::put('current_unit_id', $this->unit->id);
     $this->confirmedPasswordSession();
@@ -53,10 +53,10 @@ test('#1823: removing a direct permission revokes the holder\'s token (401, not 
 
     $target = sanctumRevocationUser($this->unit, '7000000002');
     $target->assignRole($bareRole);
-    $target->givePermissionTo('manage_hardware');
+    $target->givePermissionTo('organization');
 
     $token = $this->createApiToken($target, $target->getApiTokenAbilities());
-    $this->apiGet('/api/hardware', $token)->assertOk();
+    $this->apiGet('/api/units', $token)->assertOk();
 
     Livewire::actingAs($this->admin)->test('users.index')
         ->call('edit', $target->id)
@@ -65,21 +65,21 @@ test('#1823: removing a direct permission revokes the holder\'s token (401, not 
         ->call('updateUser')
         ->assertHasNoErrors();
 
-    expect($target->fresh()->hasPermissionTo('manage_hardware'))->toBeFalse();
+    expect($target->fresh()->hasPermissionTo('organization'))->toBeFalse();
     expect($target->tokens()->count())->toBe(0);
 
     // The row is gone, so the old Bearer token is unauthenticated (401) —
     // NOT the 403 the live Spatie gate would return even without the fix.
-    $this->apiGet('/api/hardware', $token)->assertUnauthorized();
+    $this->apiGet('/api/units', $token)->assertUnauthorized();
 });
 
 test('#1823: a role-based demotion revokes tokens even though hasRole() cached the old roles', function () {
-    $hardwareRole = Role::create(['name' => 'hardwarerole', 'label' => 'سخت‌افزار']);
-    $hardwareRole->givePermissionTo('manage_hardware');
+    $orgRole = Role::create(['name' => 'orgrole', 'label' => 'سازمان']);
+    $orgRole->givePermissionTo('organization');
     $bareRole = Role::create(['name' => 'barerole', 'label' => 'بدون دسترسی']);
 
     $target = sanctumRevocationUser($this->unit, '7000000003');
-    $target->assignRole($hardwareRole);
+    $target->assignRole($orgRole);
 
     $token = $this->createApiToken($target, $target->getApiTokenAbilities());
 
@@ -92,15 +92,15 @@ test('#1823: a role-based demotion revokes tokens even though hasRole() cached t
         ->call('updateUser')
         ->assertHasNoErrors();
 
-    expect($target->fresh()->hasRole('hardwarerole'))->toBeFalse();
+    expect($target->fresh()->hasRole('orgrole'))->toBeFalse();
     expect($target->tokens()->count())->toBe(0);
 
-    $this->apiGet('/api/hardware', $token)->assertUnauthorized();
+    $this->apiGet('/api/units', $token)->assertUnauthorized();
 });
 
 test('#1823: a privilege-neutral user edit keeps the token alive', function () {
-    $role = Role::create(['name' => 'hardwarerole', 'label' => 'سخت‌افزار']);
-    $role->givePermissionTo('manage_hardware');
+    $role = Role::create(['name' => 'orgrole', 'label' => 'سازمان']);
+    $role->givePermissionTo('organization');
 
     $target = sanctumRevocationUser($this->unit, '7000000004');
     $target->assignRole($role);
@@ -113,12 +113,12 @@ test('#1823: a privilege-neutral user edit keeps the token alive', function () {
         ->assertHasNoErrors();
 
     expect($target->tokens()->count())->toBe(1);
-    $this->apiGet('/api/hardware', $token)->assertOk();
+    $this->apiGet('/api/units', $token)->assertOk();
 });
 
 test('#1823: a role permission change revokes every holder, and only the holders', function () {
-    $role = Role::create(['name' => 'hardwarerole', 'label' => 'سخت‌افزار']);
-    $role->givePermissionTo(['manage_hardware', 'manage_roles']);
+    $role = Role::create(['name' => 'orgrole', 'label' => 'سازمان']);
+    $role->givePermissionTo(['organization', 'manage_roles']);
 
     $holderA = sanctumRevocationUser($this->unit, '7000000005');
     $holderB = sanctumRevocationUser($this->unit, '7000000006');
@@ -127,7 +127,7 @@ test('#1823: a role permission change revokes every holder, and only the holders
 
     // Same ability, no role — proves the fan-out is scoped to this role.
     $outsider = sanctumRevocationUser($this->unit, '7000000007');
-    $outsider->givePermissionTo('manage_hardware');
+    $outsider->givePermissionTo('organization');
 
     $tokenA = $this->createApiToken($holderA, $holderA->getApiTokenAbilities());
     $tokenB = $this->createApiToken($holderB, $holderB->getApiTokenAbilities());
@@ -143,14 +143,14 @@ test('#1823: a role permission change revokes every holder, and only the holders
         ->and($holderB->tokens()->count())->toBe(0)
         ->and($outsider->tokens()->count())->toBe(1);
 
-    $this->apiGet('/api/hardware', $tokenA)->assertUnauthorized();
-    $this->apiGet('/api/hardware', $tokenB)->assertUnauthorized();
-    $this->apiGet('/api/hardware', $outsiderToken)->assertOk();
+    $this->apiGet('/api/units', $tokenA)->assertUnauthorized();
+    $this->apiGet('/api/units', $tokenB)->assertUnauthorized();
+    $this->apiGet('/api/units', $outsiderToken)->assertOk();
 });
 
 test('#1823: a rename-only role edit keeps the holders\' tokens alive', function () {
-    $role = Role::create(['name' => 'hardwarerole', 'label' => 'سخت‌افزار']);
-    $role->givePermissionTo('manage_hardware');
+    $role = Role::create(['name' => 'orgrole', 'label' => 'سازمان']);
+    $role->givePermissionTo('organization');
 
     $holder = sanctumRevocationUser($this->unit, '7000000008');
     $holder->assignRole($role);
@@ -167,12 +167,12 @@ test('#1823: a rename-only role edit keeps the holders\' tokens alive', function
     expect($role->fresh()->name)->toBe('renamedrole');
     expect($holder->tokens()->count())->toBe(1);
 
-    $this->apiGet('/api/hardware', $token)->assertOk();
+    $this->apiGet('/api/units', $token)->assertOk();
 });
 
 test('#1823: deleting a role revokes its holders\' tokens', function () {
-    $role = Role::create(['name' => 'hardwarerole', 'label' => 'سخت‌افزار']);
-    $role->givePermissionTo('manage_hardware');
+    $role = Role::create(['name' => 'orgrole', 'label' => 'سازمان']);
+    $role->givePermissionTo('organization');
 
     $holder = sanctumRevocationUser($this->unit, '7000000009');
     $holder->assignRole($role);
@@ -185,7 +185,7 @@ test('#1823: deleting a role revokes its holders\' tokens', function () {
     expect(Role::find($role->id))->toBeNull();
     expect($holder->tokens()->count())->toBe(0);
 
-    $this->apiGet('/api/hardware', $token)->assertUnauthorized();
+    $this->apiGet('/api/units', $token)->assertUnauthorized();
 });
 
 test('#1823: deleting a permission revokes role and direct holders, and only them', function () {
@@ -203,7 +203,7 @@ test('#1823: deleting a permission revokes role and direct holders, and only the
     $directHolder->givePermissionTo('organization');
 
     $bystander = sanctumRevocationUser($this->unit, '7000000012');
-    $bystander->givePermissionTo('manage_hardware');
+    $bystander->givePermissionTo('organization');
 
     $roleToken = $this->createApiToken($roleHolder, $roleHolder->getApiTokenAbilities());
     $directToken = $this->createApiToken($directHolder, $directHolder->getApiTokenAbilities());

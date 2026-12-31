@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\PersonController;
-use App\Models\Hardware;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -317,35 +316,6 @@ class PersonApiTest extends TestCase
         $this->assertDatabaseMissing('persons', ['n_code' => $person->n_code]);
     }
 
-    /**
-     * Issue #959: hardwares.n_code has no FK, so deleting the person would
-     * silently orphan every hardware row. Refuse the delete while any exist.
-     */
-    public function test_delete_person_with_hardware_is_refused(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $existingPerson = Person::first();
-
-        $person = Person::factory()->create([
-            'n_code' => '3333333333',
-            'u_id' => $unit->id,
-            't_id' => $existingPerson->t_id,
-            'e_id' => $existingPerson->e_id,
-            's_id' => $existingPerson->s_id,
-            'r_id' => $existingPerson->r_id,
-        ]);
-        $this->createHardware(['n_code' => $person->n_code]);
-
-        $token = $this->createApiToken($user, ['persons:read', 'persons:write']);
-        $response = $this->apiDelete("/api/persons/{$person->n_code}", $token);
-
-        $response->assertStatus(422);
-        // Neither the person nor the hardware row is touched.
-        $this->assertDatabaseHas('persons', ['n_code' => $person->n_code]);
-        $this->assertDatabaseHas('hardwares', ['n_code' => $person->n_code]);
-        $this->assertNotNull(Hardware::where('n_code', $person->n_code)->first()->person);
-    }
-
     public function test_delete_person_with_user_account_is_refused(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
@@ -493,15 +463,13 @@ class PersonApiTest extends TestCase
     }
 
     /**
-     * Issue #959: n_code is immutable on the update path. hardwares.n_code
-     * has no FK, so a rename would silently orphan every hardware row of
-     * that person (invisible to every unit, uneditable by anyone).
+     * Issue #959: n_code is immutable on the update path — it is the
+     * identity key other rows reference, so a rename is refused outright.
      */
     public function test_update_person_cannot_change_n_code(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $person = Person::where('u_id', $unit->id)->first();
-        $this->createHardware(['n_code' => $person->n_code]);
         $token = $this->createApiToken($user, ['persons:read', 'persons:write']);
 
         $response = $this->apiPut("/api/persons/{$person->n_code}", [
@@ -511,10 +479,8 @@ class PersonApiTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['n_code']);
 
-        // The stored n_code is untouched and the hardware row still resolves
-        // its person — the exact orphaning #959 forbids.
+        // The stored n_code is untouched.
         $this->assertDatabaseHas('persons', ['n_code' => $person->n_code]);
-        $this->assertNotNull(Hardware::where('n_code', $person->n_code)->first()->person);
     }
 
     /**
@@ -853,7 +819,7 @@ class PersonApiTest extends TestCase
             ->assertJsonValidationErrors(['per_page']);
 
         // Pagination is still behind the persons:read ability.
-        $withoutAbility = $this->createApiToken($user, ['tickets:read']);
+        $withoutAbility = $this->createApiToken($user, ['notifications:read']);
         $this->apiGet('/api/persons?per_page=10&page=2', $withoutAbility)
             ->assertForbidden();
     }
@@ -875,8 +841,8 @@ class PersonApiTest extends TestCase
     }
 
     /**
-     * T4 (#2211): persons use the same strict `per_page` contract as tickets
-     * and notifications, so a sloppy value is a 422 rather than a fallback.
+     * T4 (#2211): persons use the same strict `per_page` contract as
+     * notifications, so a sloppy value is a 422 rather than a fallback.
      */
     #[DataProvider('invalidPerPageProvider')]
     public function test_pagination_rejects_non_strict_per_page(string $value): void

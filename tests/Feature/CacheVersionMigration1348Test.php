@@ -8,7 +8,6 @@ use App\Models\ActivityLog;
 use App\Models\Notification;
 use App\Models\Person;
 use App\Models\Region;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
@@ -385,26 +384,39 @@ class CacheVersionMigration1348Test extends TestCase
     // Site 6: tools stats
     // -----------------------------------------------------------
 
-    public function test_tools_stats_refresh_after_ticket_write(): void
+    public function test_tools_stats_refresh_after_activity_log_write(): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_users']);
+        ['user' => $user] = $this->createUserWithUnit(['manage_users']);
         $this->actingAs($user);
 
-        Livewire::test('tools.tools')
-            ->assertSet('stats', fn ($stats) => $stats['total_tickets'] === 0);
+        $initial = Livewire::test('tools.tools')->get('stats')['total_activities'];
 
         // Query-builder insert: no bump, the cached counts stay stale.
-        $attrs = Ticket::factory()->make(['unit_id' => $unit->id])->getAttributes();
-        DB::table('tickets')->insert($attrs);
+        DB::table('activity_logs')->insert([
+            'user_id' => $user->id,
+            'type' => 'test',
+            'description' => 'raw write',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        Livewire::test('tools.tools')
-            ->assertSet('stats', fn ($stats) => $stats['total_tickets'] === 0);
+        $this->assertSame(
+            $initial,
+            Livewire::test('tools.tools')->get('stats')['total_activities']
+        );
 
-        // Eloquent create bumps `tools_stats`: the next read is fresh.
-        Ticket::factory()->create(['unit_id' => $unit->id]);
+        // Eloquent create bumps `tools_stats`: the next read is fresh and
+        // counts both rows.
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'type' => 'test',
+            'description' => 'eloquent write',
+        ]);
 
-        Livewire::test('tools.tools')
-            ->assertSet('stats', fn ($stats) => $stats['total_tickets'] === 2);
+        $this->assertSame(
+            $initial + 2,
+            Livewire::test('tools.tools')->get('stats')['total_activities']
+        );
     }
 
     // -----------------------------------------------------------

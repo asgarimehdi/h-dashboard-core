@@ -82,7 +82,7 @@ test('dashboard shows empty-scope message when no unit is accessible', function 
         ->assertStatus(200)
         ->assertSee('واحدی برای نمایش انتخاب نشده')
         ->assertSet('totalPersons', 0)
-        ->assertSet('totalTickets', 0)
+        ->assertSet('totalTodos', 0)
         ->assertSet('totalUsers', 0)
         ->assertSet('totalRoles', 0);
 });

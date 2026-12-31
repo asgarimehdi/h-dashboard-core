@@ -26,7 +26,7 @@ use Tests\TestCase;
 | `config/mary.php` sets `route_prefix` to `''`, so it is mounted at the app
 | root, behind nothing but `auth` (a login, not a permission). Every upload
 | call site in this app enforces `mimes:` + `max:` by hand
-| (livewire/tickets/⚡create.blade.php:163, livewire/tickets/⚡inbox.blade.php:691)
+| (the upload call sites in the Livewire components)
 | — this route sat outside that policy because the policy lives in the
 | callers, not at the boundary.
 |

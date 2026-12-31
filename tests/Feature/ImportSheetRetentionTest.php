@@ -105,7 +105,7 @@ function seedImportRunRow(string $token, DateTimeInterface $committedAt): void
     DB::table('import_runs')->insert([
         'token' => $token,
         'user_id' => null,
-        'entity' => 'hardware',
+        'entity' => 'persons',
         'path' => 'imports/'.$token.'.csv',
         'created' => 1,
         'updated' => 0,

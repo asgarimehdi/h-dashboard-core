@@ -578,7 +578,7 @@ class ImportPersonsJobTest extends TestCase
     }
 
     /**
-     * #2108: the Person counterpart of the hardware atomicity guard. A rolled
+     * #2108: the Person import atomicity guard. A rolled
      * back sheet must leave no "committed" run row behind.
      */
     public function test_a_rolled_back_sheet_leaves_no_run_row(): void
@@ -620,7 +620,7 @@ class ImportPersonsJobTest extends TestCase
     }
 
     /**
-     * #2078: the Person counterpart of the hardware atomicity guard. The whole
+     * #2078: the Person import atomicity guard. The whole
      * sheet is one transaction (`excel.transactions.handler = db`), so a
      * failure in `afterFlush()` (the primary-unit sync) must roll the person
      * update back. The job then reports a non-committed failure with the

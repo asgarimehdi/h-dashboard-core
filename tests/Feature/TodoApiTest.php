@@ -446,7 +446,7 @@ class TodoApiTest extends TestCase
     /**
      * Make the toggle's `FOR UPDATE` probe observe a stale snapshot.
      *
-     * Same mechanism as `TicketApiTest::fakeLockedTicketRow()` (#1608): the
+     * The facade is swapped (#1608 mechanism): the
      * facade is swapped for a `DatabaseManager` subclass that delegates
      * `connection()` to the real manager (a fresh manager would open a second
      * PDO outside RefreshDatabase's transaction and see no rows at all) and
@@ -1254,22 +1254,6 @@ class TodoApiTest extends TestCase
             'MYWORK-NULL-917',
             collect($results['todos'])->pluck('title')->all(),
             'global search shows the viewer\'s own null-unit todo'
-        );
-    }
-
-    public function test_ticket_picker_offers_own_null_unit_todo(): void
-    {
-        // The ticket picker disagreed with AccessibleTodo: the rule accepts
-        // the creator's own null-unit todo while the picker hid it.
-        ['user' => $user] = $this->createUserWithUnit(['calendar', 'create_ticket']);
-        $todo = Todo::factory()->create(['unit_id' => null, 'user_id' => $user->id, 'is_completed' => false]);
-
-        $todos = Livewire::actingAs($user)->test('tickets.create')->get('todos');
-
-        $this->assertContains(
-            $todo->id,
-            collect($todos)->pluck('id')->all(),
-            'ticket picker offers the creator\'s own null-unit todo'
         );
     }
 

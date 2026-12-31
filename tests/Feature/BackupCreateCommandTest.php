@@ -327,7 +327,7 @@ test('a warning run starts a new failure streak boundary like a success', functi
     BackupRun::create(['status' => BackupRun::STATUS_FAILURE, 'message' => 'first']);
     $firstStreakStart = BackupRun::failureStreakStartId();
 
-    BackupRun::create(['status' => BackupRun::STATUS_WARNING, 'message' => 'skipped attachment payload']);
+    BackupRun::create(['status' => BackupRun::STATUS_WARNING, 'message' => 'skipped payload']);
     $newFailure = BackupRun::create(['status' => BackupRun::STATUS_FAILURE, 'message' => 'after warning']);
 
     expect(BackupRun::consecutiveFailureCount())->toBe(1);

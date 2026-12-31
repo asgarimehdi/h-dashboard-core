@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Hardware;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -219,14 +218,13 @@ class PersonServiceTest extends TestCase
         $this->assertDatabaseHas('persons', ['id' => $this->person->id]);
     }
 
-    public function test_delete_refuses_when_hardware_exists(): void
+    public function test_delete_refuses_when_a_user_is_linked(): void
     {
-        Hardware::factory()->create(['n_code' => $this->person->n_code]);
-
+        // setUp links a user account to this person (same n_code).
         $outcome = app(PersonService::class)->delete($this->person, [$this->unitA->id]);
 
-        $this->assertSame(PersonDeletionOutcome::HardwareExists, $outcome);
+        $this->assertSame(PersonDeletionOutcome::UserLinked, $outcome);
         $this->assertDatabaseHas('persons', ['id' => $this->person->id]);
-        $this->assertDatabaseHas('hardwares', ['n_code' => $this->person->n_code]);
+        $this->assertDatabaseHas('users', ['n_code' => $this->person->n_code]);
     }
 }

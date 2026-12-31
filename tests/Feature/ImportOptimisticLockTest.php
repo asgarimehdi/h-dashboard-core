@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Hardware;
-use App\Models\HardwareAudit;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -68,36 +66,44 @@ class ImportOptimisticLockTest extends TestCase
         );
     }
 
-    private function hardwareCsv(string $nCode, string $pcName, string $cpu, string $os = 'Windows 11'): string
+    private function personsCsv(array $rows): string
     {
-        return "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n"
-            ."{$nCode}\t{$pcName}\tpc\t{$os}\t{$cpu}\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
+        $csv = "n_code	f_name	l_name	t_id	e_id	s_id	r_id	u_id
+";
+        foreach ($rows as [$nCode, $fName, $lName, $unitId]) {
+            $csv .= "{$nCode}	{$fName}	{$lName}	1	1	1	1	{$unitId}
+";
+        }
+
+        return $csv;
     }
 
-    public function test_confirm_rejects_a_concurrently_edited_hardware_row_and_writes_no_stale_audit(): void
+    public function test_confirm_rejects_a_concurrently_edited_person_row_and_writes_no_stale_activity(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        $existing = Hardware::create([
-            'n_code' => $user->n_code,
-            'pc_name' => 'PC-STALE',
-            'type' => 'pc',
-            'os' => 'Windows 10',
-            'cpu' => 'Old CPU',
+        $existing = Person::create([
+            'n_code' => '9000000020',
+            'f_name' => 'قدیمی',
+            'l_name' => 'خانواده',
+            't_id' => 1,
+            'e_id' => 1,
+            'r_id' => 1,
+            's_id' => 1,
+            'u_id' => $unit->id,
         ]);
-        HardwareAudit::where('hardware_id', $existing->id)->delete();
 
-        $component = Livewire::test('hardware.import-hardware.import-hardware')
+        $component = Livewire::test('kargozini.import-persons.import-persons')
             ->set('file', UploadedFile::fake()->createWithContent(
-                'hardware.csv',
-                $this->hardwareCsv($user->n_code, 'PC-STALE', 'Import CPU')
+                'persons.csv',
+                $this->personsCsv([['9000000020', 'ایمپورتی', 'جدید', $unit->id]])
             ))
             ->call('importPreview')
             ->assertSet('showPreview', true);
 
-        $existing->refresh()->update(['cpu' => 'Concurrent CPU']);
-        $auditCount = HardwareAudit::where('hardware_id', $existing->id)->count();
+        $existing->refresh()->update(['f_name' => 'ویرایش همزمان']);
+        $activityCount = DB::table('activity_logs')->count();
 
         $component->call('confirmImport');
 
@@ -109,40 +115,44 @@ class ImportOptimisticLockTest extends TestCase
         $component->call('checkImportStatus');
 
         $fresh = $existing->fresh();
-        $this->assertSame('Concurrent CPU', $fresh->cpu, 'the concurrent edit must win');
-        $this->assertSame('Windows 10', $fresh->os, 'the stale imported row must not be applied');
+        $this->assertSame('ویرایش همزمان', $fresh->f_name, 'the concurrent edit must win');
+        $this->assertSame('خانواده', $fresh->l_name, 'the stale imported row must not be applied');
         $this->assertSame(
-            $auditCount,
-            HardwareAudit::where('hardware_id', $existing->id)->count(),
-            'no audit row may be derived from the stale preview diff'
+            $activityCount,
+            DB::table('activity_logs')->count(),
+            'no activity row may be derived from the stale preview diff'
         );
         $this->assertSame(0, DB::table('import_runs')->count());
         $this->assertToastContains($component, 'تغییر');
     }
 
-    public function test_stale_hardware_confirm_rejects_the_whole_sheet_without_partial_writes(): void
+    public function test_stale_person_confirm_rejects_the_whole_sheet_without_partial_writes(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        $existing = Hardware::create([
-            'n_code' => $user->n_code,
-            'pc_name' => 'PC-STALE-ROW',
-            'type' => 'pc',
-            'os' => 'Windows 10',
-            'cpu' => 'Old CPU',
+        $existing = Person::create([
+            'n_code' => '9000000021',
+            'f_name' => 'قدیمی',
+            'l_name' => 'خانواده',
+            't_id' => 1,
+            'e_id' => 1,
+            'r_id' => 1,
+            's_id' => 1,
+            'u_id' => $unit->id,
         ]);
 
-        $csv = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n"
-            ."{$user->n_code}\tPC-STALE-ROW\tpc\tWindows 11\tImport CPU\t16384\tSSD 512GB\t11:22:33:44:55:66\n"
-            ."{$user->n_code}\tPC-FRESH-ROW\tpc\tWindows 11\tFresh CPU\t16384\tSSD 512GB\t22:33:44:55:66:77\n";
+        $csv = $this->personsCsv([
+            ['9000000021', 'ایمپورتی', 'جدید', $unit->id],
+            ['9000000022', 'تازه', 'ردیف', $unit->id],
+        ]);
 
-        $component = Livewire::test('hardware.import-hardware.import-hardware')
-            ->set('file', UploadedFile::fake()->createWithContent('hardware.csv', $csv))
+        $component = Livewire::test('kargozini.import-persons.import-persons')
+            ->set('file', UploadedFile::fake()->createWithContent('persons.csv', $csv))
             ->call('importPreview')
             ->assertSet('showPreview', true);
 
-        $existing->refresh()->update(['cpu' => 'Concurrent CPU']);
+        $existing->refresh()->update(['f_name' => 'ویرایش همزمان']);
 
         $component->call('confirmImport');
 
@@ -152,8 +162,8 @@ class ImportOptimisticLockTest extends TestCase
 
         $component->call('checkImportStatus');
 
-        $this->assertSame('Concurrent CPU', $existing->fresh()->cpu);
-        $this->assertDatabaseMissing('hardwares', ['pc_name' => 'PC-FRESH-ROW']);
+        $this->assertSame('ویرایش همزمان', $existing->fresh()->f_name);
+        $this->assertDatabaseMissing('persons', ['n_code' => '9000000022']);
         $this->assertSame(0, DB::table('import_runs')->count());
         $this->assertToastContains($component, 'تغییر');
     }
@@ -223,7 +233,6 @@ class ImportOptimisticLockTest extends TestCase
             'parent_id' => null,
             'region_id' => null,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -235,7 +244,6 @@ class ImportOptimisticLockTest extends TestCase
             'parent_id' => 1,
             'region_id' => null,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'description' => 'توضیح قدیمی',
         ]);
 
@@ -249,9 +257,9 @@ class ImportOptimisticLockTest extends TestCase
 
         $csv = implode("\t", [
             'full_path', 'name', 'unit_type', 'province', 'county', 'parent_name',
-            'depth', 'status', 'can_receive_tickets', 'description', 'lat', 'lng',
+            'depth', 'status', 'description', 'lat', 'lng',
         ])."\n"
-            ."وزارت بهداشت > دانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\t\t\tوزارت بهداشت\t1\tفعال\t0\tتوضیح ایمپورتی\t\t\n";
+            ."وزارت بهداشت > دانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\tدانشگاه علوم پزشکی\t\t\tوزارت بهداشت\t1\tفعال\tتوضیح ایمپورتی\t\t\n";
 
         $component = Livewire::test('units.import-units.import-units')
             ->set('file', UploadedFile::fake()->createWithContent('units.csv', $csv))

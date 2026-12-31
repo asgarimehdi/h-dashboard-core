@@ -145,17 +145,17 @@ test('#1921: a non-admin can delete an unassigned permission', function () {
 
 test('#1921: a non-admin cannot rename a permission it does not hold', function () {
     ['user' => $actor] = $this->createUserWithUnit(['manage_roles', 'calendar']);
-    $permission = Permission::findByName('manage_hardware');
+    $permission = Permission::findByName('manage_maintenance');
 
     Livewire::actingAs($actor)->test('permissions/index')
         ->call('editPermission', $permission->id)
-        ->set('name', 'hardwarehijacked')
+        ->set('name', 'maintenancehijacked')
         ->call('updatePermission')
         ->assertForbidden();
 
     $this->assertDatabaseHas('permissions', [
         'id' => $permission->id,
-        'name' => 'manage_hardware',
+        'name' => 'manage_maintenance',
     ]);
 });
 

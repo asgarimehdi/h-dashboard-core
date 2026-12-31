@@ -12,12 +12,8 @@ use Tests\TestCase;
 /**
  * یک آیتم منو و مسیرِ همان آیتم باید با «همان» مجوز گیت شوند.
  *
- * چرا این تست وجود دارد: قبل از این تغییر چند ناهمخوانی واقعی داشتیم —
- * `/tools` در منو زیر `bw` رندر می‌شد ولی روتش `manage_users` می‌خواست؛
- * لینک «کش سرور» بدون هیچ گیتی رندر می‌شد ولی روتش فقط خارج از production
- * تعریف شده؛ «شبکه‌ها/وایرلس‌ها» زیر `bw` رندر می‌شدند ولی روتشان `map` بود؛
- * و زیرمنوی «گزارش‌ها» هیچ گیتی نداشت. هر مورد اینجا به‌صورت داده‌ای
- * (href → مجوزهای لازم) پین می‌شود تا دوباره منحرف نشود.
+ * هر مورد اینجا به‌صورت داده‌ای (href → مجوزهای لازم) پین می‌شود تا گیت
+ * سایدبار و میدل‌ویر همان مسیر در routes/web.php دوباره از هم منحرف نشوند.
  */
 class SidebarPermissionsTest extends TestCase
 {
@@ -31,38 +27,38 @@ class SidebarPermissionsTest extends TestCase
      * @var array<string, array<int, string>>
      */
     private const LINKS = [
-        '/it/networks' => ['map', 'bw'],
-        '/it/wireless' => ['map', 'bw'],
-        '/it/zabbix-devices' => ['manage_zabbix'],
         '/tools' => ['manage_users'],
         '/users' => ['manage_users'],
         '/activity-log' => ['manage_users'],
-        '/hardware' => ['manage_hardware'],
-        '/maintenance' => ['manage_hardware'],
+        '/maintenance' => ['manage_maintenance'],
         '/reports/units' => ['manage_personnel'],
         '/reports/persons' => ['manage_personnel'],
-        '/reports/tickets' => ['manage_personnel'],
-        '/maps/unit' => ['map'],
+        '/reports/todos' => ['manage_personnel'],
+        '/reports/map-no-boundary' => ['manage_personnel'],
         '/hr-dashboard' => ['view_hr_dashboard'],
         '/hr/org-chart' => ['manage_org_chart', 'view_hr_dashboard'],
         '/kargozini/persons' => ['kargozini', 'manage_personnel'],
+        '/kargozini/estekhdams' => ['kargozini'],
+        '/kargozini/radifs' => ['kargozini'],
+        '/kargozini/tahsils' => ['kargozini'],
+        '/kargozini/semats' => ['kargozini'],
         '/units' => ['organization'],
-        // Issue #1246 — four pages, one permission, same on the menu and the route.
-        '/disease' => ['manage_diseases'],
-        '/disease/create' => ['manage_diseases'],
-        '/disease/patients' => ['manage_diseases'],
-        '/disease/manage' => ['manage_diseases'],
         '/todo' => ['calendar'],
         '/roles' => ['manage_roles'],
+        '/permissions' => ['manage_roles'],
         // Issue #897: /search stays visible to EVERY authenticated account
         // (no @can on the menu item, no role_or_permission on the route —
-        // units/todos branches serve every in-scope user; only the
-        // tickets/users sections are permission-gated inside the component).
+        // only the users section is permission-gated inside the component).
         // A universal link cannot name "no permission" in this map, so it
         // lists every known permission: each holder sees it, and the
         // unrelated-permission loop below stays vacuous. When adding a new
         // permission to this map, append it here too.
-        '/search' => ['map', 'bw', 'manage_zabbix', 'manage_users', 'manage_hardware', 'manage_personnel', 'view_hr_dashboard', 'manage_org_chart', 'kargozini', 'organization', 'calendar', 'manage_roles', 'manage_diseases'],
+        '/search' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        // Universal account links, same treatment as /search above.
+        '/dashboard' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/profile' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/settings' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/users/changepassword' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
     ];
 
     protected function setUp(): void
@@ -153,10 +149,10 @@ class SidebarPermissionsTest extends TestCase
 
     public function test_a_perm_without_any_of_the_required_ones_gets_403(): void
     {
-        // مدیریت گزارش‌ها، ابزارها و سخت‌افزار نباید با مجوزی دیگر باز شود.
+        // مدیریت گزارش‌ها، ابزارها و تعمیرات نباید با مجوزی دیگر باز شود.
         ['user' => $user] = $this->createUserWithUnit(['calendar']);
 
-        foreach (['/reports/units', '/tools', '/hardware', '/it/zabbix-devices', '/hr-dashboard'] as $path) {
+        foreach (['/reports/units', '/tools', '/maintenance', '/units', '/hr-dashboard'] as $path) {
             $this->actingAs($user)->get($path)->assertStatus(403);
         }
     }
@@ -187,19 +183,15 @@ class SidebarPermissionsTest extends TestCase
         $this->actingAs($hrOnly)->get('/hr/org-chart')->assertOk();
     }
 
-    public function test_it_pages_accept_map_or_bw(): void
+    public function test_maintenance_and_units_keep_their_own_gates(): void
     {
-        // منو و روت قبلاً یکی `bw` و دیگری `map` بود؛ حالا هر دو می‌پذیرند.
-        ['user' => $mapOnly] = $this->createUserWithUnit(['map']);
-        $this->actingAs($mapOnly)->get('/it/networks')->assertOk();
-        $this->actingAs($mapOnly)->get('/it/wireless')->assertOk();
+        ['user' => $maintenanceOnly] = $this->createUserWithUnit(['manage_maintenance']);
+        $this->actingAs($maintenanceOnly)->get('/maintenance')->assertOk();
+        $this->actingAs($maintenanceOnly)->get('/units')->assertStatus(403);
 
-        ['user' => $bwOnly] = $this->createUserWithUnit(['bw']);
-        $this->actingAs($bwOnly)->get('/it/networks')->assertOk();
-        $this->actingAs($bwOnly)->get('/it/wireless')->assertOk();
-
-        ['user' => $neither] = $this->createUserWithUnit(['calendar']);
-        $this->actingAs($neither)->get('/it/networks')->assertStatus(403);
+        ['user' => $organizationOnly] = $this->createUserWithUnit(['organization']);
+        $this->actingAs($organizationOnly)->get('/units')->assertOk();
+        $this->actingAs($organizationOnly)->get('/maintenance')->assertStatus(403);
     }
 
     public function test_reports_are_gated_but_activity_log_stays_on_manage_users(): void
@@ -217,11 +209,11 @@ class SidebarPermissionsTest extends TestCase
     public function test_merged_tools_group_keeps_each_items_gate(): void
     {
         $cases = [
-            'فقط manage_users' => [['manage_users'], ['/tools' => true, '/it/networks' => false, '/it/zabbix-devices' => false]],
-            'فقط map' => [['map'], ['/tools' => false, '/it/networks' => true, '/it/zabbix-devices' => false]],
-            'فقط manage_zabbix' => [['manage_zabbix'], ['/tools' => false, '/it/networks' => false, '/it/zabbix-devices' => true]],
-            'هر دو' => [['manage_users', 'map'], ['/tools' => true, '/it/networks' => true, '/it/zabbix-devices' => false]],
-            'هیچ‌کدام' => [['calendar'], ['/tools' => false, '/it/networks' => false, '/it/zabbix-devices' => false]],
+            'فقط manage_users' => [['manage_users'], ['/tools' => true, '/maintenance' => false]],
+            'فقط manage_maintenance' => [['manage_maintenance'], ['/tools' => false, '/maintenance' => true]],
+            'فقط op-cache' => [['op-cache'], ['/tools' => false, '/maintenance' => false]],
+            'هر دو' => [['manage_users', 'manage_maintenance'], ['/tools' => true, '/maintenance' => true]],
+            'هیچ‌کدام' => [['calendar'], ['/tools' => false, '/maintenance' => false]],
         ];
 
         foreach ($cases as $label => [$permissions, $expected]) {

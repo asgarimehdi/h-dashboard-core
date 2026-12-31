@@ -4,7 +4,7 @@
  * Isolated multi-unit E2E fixture for issue #2386.
  *
  * Creates a deterministic, uniquely-named slice of the organization graph
- * (two siblings + an unrelated unit, each with a child and a hardware row)
+ * (two siblings + an unrelated unit, each with a child, a person and a todo row)
  * plus one user:
  *   - mode `multi`:      member of units A and B (2 memberships)
  *   - mode `memberless`: no `user_units` rows, but its HR person still points
@@ -21,7 +21,7 @@
  *   php tests/e2e/context-fixture.php delete <token> <nCode>
  */
 
-use App\Models\Hardware;
+use App\Models\Todo;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -50,8 +50,7 @@ function fixtureNCode(): string
     do {
         $nCode = '8'.str_pad((string) random_int(0, 999999999), 9, '0', STR_PAD_LEFT);
     } while (Person::where('n_code', $nCode)->exists()
-        || User::withTrashed()->where('n_code', $nCode)->exists()
-        || Hardware::where('n_code', $nCode)->exists());
+        || User::withTrashed()->where('n_code', $nCode)->exists());
 
     return $nCode;
 }
@@ -90,10 +89,9 @@ if ($action === 'create') {
         $childB = $createUnit('B-CHILD', $unitB->id);
         $childC = $createUnit('C-CHILD', $unitC->id);
 
-        $makeHardware = static function (Unit $unit, string $suffix) use ($token): string {
-            $ownerCode = fixtureNCode();
+        $makePerson = static function (Unit $unit, string $suffix): void {
             Person::create([
-                'n_code' => $ownerCode,
+                'n_code' => fixtureNCode(),
                 'f_name' => 'E2E',
                 'l_name' => "Owner-{$suffix}",
                 'u_id' => $unit->id,
@@ -102,23 +100,11 @@ if ($action === 'create') {
                 'e_id' => 1,
                 'r_id' => 1,
             ]);
-
-            $pcName = "CTX-{$token}-PC-{$suffix}";
-            Hardware::create([
-                'n_code' => $ownerCode,
-                'pc_name' => $pcName,
-                'type' => 'desktop',
-                'os' => 'Windows 11',
-                'shutdown' => false,
-                'mark' => false,
-            ]);
-
-            return $pcName;
         };
 
-        $pcA = $makeHardware($childA, 'A');
-        $pcB = $makeHardware($childB, 'B');
-        $pcC = $makeHardware($childC, 'C');
+        $makePerson($childA, 'A');
+        $makePerson($childB, 'B');
+        $makePerson($childC, 'C');
 
         $nCode = fixtureNCode();
         Person::create([
@@ -139,6 +125,25 @@ if ($action === 'create') {
 
         $role = Role::findByName('admin', 'web');
         $user->assignRole($role);
+
+        // One unit-scoped todo per child unit: the scope-isolation probe a
+        // consumer can search for on the todo page. `unit_id` is set, so
+        // visibility follows the selected unit context, not ownership.
+        $makeTodo = static function (Unit $unit, string $suffix) use ($token, $user): string {
+            $title = "CTX-{$token}-TODO-{$suffix}";
+            Todo::create([
+                'title' => $title,
+                'unit_id' => $unit->id,
+                'user_id' => $user->id,
+                'is_completed' => false,
+            ]);
+
+            return $title;
+        };
+
+        $todoA = $makeTodo($childA, 'A');
+        $todoB = $makeTodo($childB, 'B');
+        $todoC = $makeTodo($childC, 'C');
 
         if ($mode === 'multi') {
             $user->setPrimaryUnit($unitA);
@@ -162,10 +167,10 @@ if ($action === 'create') {
                 'b' => ['id' => $childB->id, 'name' => $childB->name],
                 'c' => ['id' => $childC->id, 'name' => $childC->name],
             ],
-            'hardware' => [
-                'a' => $pcA,
-                'b' => $pcB,
-                'c' => $pcC,
+            'todos' => [
+                'a' => $todoA,
+                'b' => $todoB,
+                'c' => $todoC,
             ],
         ]);
     } catch (Throwable $e) {
@@ -210,11 +215,10 @@ if ($action === 'delete') {
             ->get();
         $personCodes = $persons->pluck('n_code')->all();
 
-        Hardware::query()
-            ->where('pc_name', 'like', "CTX-{$token}-PC-%")
-            ->when($personCodes !== [], fn ($query) => $query->orWhereIn('n_code', $personCodes))
-            ->get()
-            ->each(fn (Hardware $hardware) => $hardware->delete());
+        Todo::query()
+            ->where('title', 'like', "CTX-{$token}-TODO-%")
+            ->when($unitIds !== [], fn ($query) => $query->orWhereIn('unit_id', $unitIds))
+            ->delete();
 
         $user = User::withTrashed()->where('n_code', $nCode)->first();
         if ($user) {

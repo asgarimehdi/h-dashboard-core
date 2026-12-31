@@ -14,7 +14,7 @@ use Tests\TestCase;
  * the longest client-side HTTP CVE history of any such library) from every page.
  *
  * These are source-reading guards, the pattern already used by
- * `PageScriptSplittingTest` and `HardwareExportNormalizationTest`. They pin the
+ * `PageScriptSplittingTest` and the export normalization tests. They pin the
  * three behaviours the swap can silently break — the query-string encoding, a
  * non-array response, and a non-2xx HTTP status — because the repo has no JS
  * test runner, and this PR's whole point is to not add a dependency.

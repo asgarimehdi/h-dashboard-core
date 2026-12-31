@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Console\Commands\GenerateDailyReports;
 use App\Models\DailyReport;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -13,7 +12,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Str;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
@@ -23,19 +21,19 @@ covers(GenerateDailyReports::class);
  * Issue #1021 — the command used to spend five round-trips per unit
  * (Unit::find + one count per relation + exists + create), i.e. ~4,200
  * sequential queries for the documented 834-unit organisation, every morning.
- * The units and the two counts are one pass over the whole set now; only the
+ * The units and the todo count are one pass over the whole set now; only the
  * deliberate check-then-act write pair stays per unit.
  *
  * The plan's "global scopes still apply" case is a no-op in this codebase and is
- * asserted as such below rather than silently skipped: neither Ticket nor Todo
- * uses SoftDeletes, and HasOrganizationalScope contributes only the opt-in
- * `accessible()` local scope — nothing is applied to `Unit::tickets()` /
- * `Unit::todos()` that a `DB::table` aggregate would bypass.
+ * asserted as such below rather than silently skipped: Todo does not use
+ * SoftDeletes, and HasOrganizationalScope contributes only the opt-in
+ * `accessible()` local scope — nothing is applied to `Unit::todos()` that a
+ * `DB::table` aggregate would bypass.
  *
  * Maintenance warning: that equivalence is what makes the raw aggregate correct.
- * If a soft-delete or a global scope is ever added to `Ticket` or `Todo`, the
- * aggregates must move to the Eloquent builder — and no test in this file can
- * catch it, because a trashed row cannot be created before the trait exists.
+ * If a soft-delete or a global scope is ever added to `Todo`, the aggregate
+ * must move to the Eloquent builder — and no test in this file can catch it,
+ * because a trashed row cannot be created before the trait exists.
  */
 class GenerateDailyReportsCommandTest extends TestCase
 {
@@ -78,17 +76,6 @@ class GenerateDailyReportsCommandTest extends TestCase
         ));
     }
 
-    private function openTicket(Unit $unit): Ticket
-    {
-        return Ticket::create([
-            'ticket_code' => 'T-'.strtoupper(Str::random(8)),
-            'subject' => 't',
-            'content' => 'c',
-            'status' => 'created',
-            'unit_id' => $unit->id,
-        ]);
-    }
-
     private function openTodo(Unit $unit, string $title = 'todo'): Todo
     {
         return Todo::create([
@@ -102,13 +89,6 @@ class GenerateDailyReportsCommandTest extends TestCase
     public function test_report_generated_for_unit_filter(): void
     {
         $unit = Unit::create(['name' => 'Ward A']);
-        Ticket::create([
-            'ticket_code' => 'T-'.strtoupper(Str::random(8)),
-            'subject' => 't',
-            'content' => 'c',
-            'status' => 'created',
-            'unit_id' => $unit->id,
-        ]);
         Todo::create([
             'title' => 'todo',
             'start_at' => now(),
@@ -123,7 +103,7 @@ class GenerateDailyReportsCommandTest extends TestCase
         $this->assertDatabaseCount('daily_reports', 1);
         $report = DailyReport::first();
         $this->assertEquals($unit->id, $report->unit_id);
-        $this->assertStringContainsString('open tickets', $report->summary);
+        $this->assertStringContainsString('1 open todos', $report->summary);
     }
 
     public function test_report_not_duplicated_same_day(): void
@@ -180,7 +160,7 @@ class GenerateDailyReportsCommandTest extends TestCase
 
         $this->artisan('reports:generate-daily', ['--unit' => $unit->id])->assertExitCode(0);
 
-        $this->openTicket($unit); // arrives after the day's report was written
+        $this->openTodo($unit); // arrives after the day's report was written
 
         $this->artisan('reports:generate-daily', ['--unit' => $unit->id])
             ->expectsOutputToContain('Generated 0 daily report(s)')
@@ -188,7 +168,7 @@ class GenerateDailyReportsCommandTest extends TestCase
 
         $this->assertDatabaseCount('daily_reports', 1);
         $this->assertSame(
-            ['open_tickets' => 0, 'open_todos' => 0],
+            ['open_todos' => 0],
             DailyReport::first()->payload,
             'the second run must not rewrite the stored report',
         );
@@ -245,11 +225,10 @@ class GenerateDailyReportsCommandTest extends TestCase
 
     /**
      * Each unit gets its own numbers, and the summary stays byte-identical —
-     * `Unit {name}: {n} open tickets, {m} open todos.` is stored data.
+     * `Unit {name}: {m} open todos.` is stored data.
      *
-     * Two of the three units have an empty side on purpose: `beta` has no tickets
-     * and `gamma` has no todos, so this also pins the zero the `?? 0` default has
-     * to produce (issue #1021 Step 3).
+     * `gamma` has no todos on purpose, so this also pins the zero the `?? 0`
+     * default has to produce (issue #1021 Step 3).
      */
     public function test_each_unit_gets_its_own_counts_and_summary(): void
     {
@@ -257,15 +236,12 @@ class GenerateDailyReportsCommandTest extends TestCase
         $beta = Unit::create(['name' => 'Beta']);
         $gamma = Unit::create(['name' => 'Gamma']);
 
-        $this->openTicket($alpha);
-        $this->openTicket($alpha);
         $this->openTodo($alpha, 'a1');
         $this->openTodo($alpha, 'a2');
         $this->openTodo($alpha, 'a3');
 
         $this->openTodo($beta, 'b1');
 
-        $this->openTicket($gamma);
 
         $this->artisan('reports:generate-daily')
             ->expectsOutputToContain('Generated 3 daily report(s)')
@@ -275,44 +251,32 @@ class GenerateDailyReportsCommandTest extends TestCase
 
         $this->assertSame(3, $reports->count());
         $this->assertSame(
-            ['open_tickets' => 2, 'open_todos' => 3],
+            ['open_todos' => 3],
             $reports[$alpha->id]->payload,
         );
         $this->assertSame(
-            ['open_tickets' => 0, 'open_todos' => 1],
+            ['open_todos' => 1],
             $reports[$beta->id]->payload,
         );
         $this->assertSame(
-            ['open_tickets' => 1, 'open_todos' => 0],
+            ['open_todos' => 0],
             $reports[$gamma->id]->payload,
         );
 
-        $this->assertSame('Unit Alpha: 2 open tickets, 3 open todos.', $reports[$alpha->id]->summary);
-        $this->assertSame('Unit Beta: 0 open tickets, 1 open todos.', $reports[$beta->id]->summary);
-        $this->assertSame('Unit Gamma: 1 open tickets, 0 open todos.', $reports[$gamma->id]->summary);
+        $this->assertSame('Unit Alpha: 3 open todos.', $reports[$alpha->id]->summary);
+        $this->assertSame('Unit Beta: 1 open todos.', $reports[$beta->id]->summary);
+        $this->assertSame('Unit Gamma: 0 open todos.', $reports[$gamma->id]->summary);
     }
 
     /**
-     * The two aggregate predicates are the load-bearing part of the change: a
-     * dropped `Ticket::openSql()` / `is_completed = false` would silently
-     * rewrite every stored daily report from here on. #1728: `rejected` is a
-     * terminal status too — it is closed, so it must not be counted as open.
+     * The aggregate predicate is the load-bearing part of the change: a
+     * dropped `is_completed = false` would silently rewrite every stored
+     * daily report from here on.
      */
-    public function test_completed_rows_are_excluded_from_both_counts(): void
+    public function test_completed_rows_are_excluded_from_the_count(): void
     {
         $unit = Unit::create(['name' => 'Ward Counted']);
 
-        $this->openTicket($unit);
-        Ticket::create([
-            'ticket_code' => 'T-'.strtoupper(Str::random(8)),
-            'subject' => 'done', 'content' => 'c', 'status' => 'completed',
-            'unit_id' => $unit->id,
-        ]);
-        Ticket::create([
-            'ticket_code' => 'T-'.strtoupper(Str::random(8)),
-            'subject' => 'rejected', 'content' => 'c', 'status' => 'rejected',
-            'unit_id' => $unit->id,
-        ]);
         $this->openTodo($unit, 'open');
         Todo::create([
             'title' => 'done', 'start_at' => now(),
@@ -322,9 +286,9 @@ class GenerateDailyReportsCommandTest extends TestCase
         $this->artisan('reports:generate-daily', ['--unit' => $unit->id])->assertExitCode(0);
 
         $this->assertSame(
-            ['open_tickets' => 1, 'open_todos' => 1],
+            ['open_todos' => 1],
             DailyReport::first()->payload,
-            'completed and rejected tickets/todos must not be counted',
+            'completed todos must not be counted',
         );
     }
 
@@ -338,7 +302,6 @@ class GenerateDailyReportsCommandTest extends TestCase
         $quiet = Unit::create(['name' => 'Ward Quiet']);
 
         for ($i = 0; $i < 4; $i++) {
-            $this->openTicket($busy);
             $this->openTodo($busy, 'b'.$i);
         }
 
@@ -346,15 +309,15 @@ class GenerateDailyReportsCommandTest extends TestCase
 
         $reports = DailyReport::query()->get()->keyBy('unit_id');
 
-        $this->assertSame(['open_tickets' => 4, 'open_todos' => 4], $reports[$busy->id]->payload);
-        $this->assertSame(['open_tickets' => 0, 'open_todos' => 0], $reports[$quiet->id]->payload);
+        $this->assertSame(['open_todos' => 4], $reports[$busy->id]->payload);
+        $this->assertSame(['open_todos' => 0], $reports[$quiet->id]->payload);
     }
 
     /**
      * The regression this issue fixes: the read side used to cost 3N queries
      * (one Unit::find and two counts per unit), so the fan-out grew with the
-     * organisation. It is constant now — one pass over `units`, `tickets` and
-     * `todos` each, for any N.
+     * organisation. It is constant now — one pass over `units` and `todos`
+     * each, for any N.
      *
      * The residual per-unit queries are the `firstOrCreate` pair — one SELECT
      * plus at most one INSERT per unit — so this test asserts the read side
@@ -365,8 +328,7 @@ class GenerateDailyReportsCommandTest extends TestCase
         $seed = function (int $from, int $to): void {
             for ($i = $from; $i <= $to; $i++) {
                 $unit = Unit::create(['name' => 'Ward '.$i]);
-                $this->openTicket($unit);
-                $this->openTodo($unit, 'todo '.$i);
+                        $this->openTodo($unit, 'todo '.$i);
             }
         };
 
@@ -378,10 +340,9 @@ class GenerateDailyReportsCommandTest extends TestCase
 
         // `units` reads twice on purpose and always twice: once for
         // AccessService::allUnitIds() (the scope) and once for the preload. The
-        // counts are one GROUP BY each. All constant — the old shape was
-        // 2N + 1 units reads, N tickets reads and N todos reads (7/3/3 for the
-        // six-unit run).
-        $expected = ['units' => 2, 'tickets' => 1, 'todos' => 1];
+        // count is one GROUP BY. All constant — the old shape was
+        // 2N + 1 units reads and N todos reads (7/3 for the six-unit run).
+        $expected = ['units' => 2, 'todos' => 1];
 
         foreach ($expected as $table => $count) {
             $this->assertSame($count, $this->selectsOn($twoUnits, $table), "{$table} reads must not fan out (2 units)");
@@ -392,7 +353,7 @@ class GenerateDailyReportsCommandTest extends TestCase
     /**
      * The headline number from the issue: ~5 round-trips per unit becomes a
      * constant read phase plus the write pair. With 10 units the old shape issued
-     * 1 + 5N = 51 queries; the new one issues 4 + 2N = 24.
+     * 1 + 5N = 51 queries; the new one issues 3 + 2N = 23.
      *
      * This counts for itself instead of using `InteractsWithTestSetup::
      * assertQueryCount()`: that helper's listener is an arrow function, so
@@ -407,15 +368,14 @@ class GenerateDailyReportsCommandTest extends TestCase
 
         for ($i = 1; $i <= $units; $i++) {
             $unit = Unit::create(['name' => 'Ward '.$i]);
-            $this->openTicket($unit);
-            $this->openTodo($unit, 'todo '.$i);
+                $this->openTodo($unit, 'todo '.$i);
         }
 
         $statements = $this->queriesDuring(fn () => Artisan::call('reports:generate-daily'));
 
-        // 4 + 2N: allUnitIds + units preload + two aggregates + firstOrCreate per unit.
+        // 3 + 2N: allUnitIds + units preload + todo aggregate + firstOrCreate per unit.
         $this->assertLessThanOrEqual(
-            4 + 2 * $units,
+            3 + 2 * $units,
             count($statements),
             'the batched shape must hold: '.count($statements).' queries',
         );

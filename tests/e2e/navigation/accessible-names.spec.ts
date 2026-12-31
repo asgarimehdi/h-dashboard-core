@@ -30,13 +30,11 @@ type Page = import('@playwright/test').Page;
  *   /users                        42     checkbox, combobox, textbox
  *   /permissions                  38     checkbox, combobox, textbox
  *   /units                        62     checkbox, combobox, textbox
- *   /hardware                     62     checkbox, combobox, textbox
  *   /kargozini/persons            43     checkbox, combobox, textbox
  *   /maintenance                   2     checkbox, textbox
  *   /dashboard                     1     checkbox
- *   /it/zabbix-devices             1     checkbox, combobox, textbox
  *   ------------------------------------------------------
- *   total                         251
+ *   total                         188
  *
  * After this branch the button column is 0 on every one of those pages. The form
  * field column is unchanged, item for item — the table select-all checkbox, the
@@ -114,7 +112,7 @@ const PAGES: { path: string; why: string }[] = [
   { path: '/permissions', why: 'create / edit / delete permission' },
   { path: '/roles', why: 'create / edit / delete role' },
   { path: '/units', why: 'create / edit / delete unit' },
-  { path: '/hardware', why: 'edit / history / delete hardware, filter toggle' },
+  { path: '/todo', why: 'create / edit / delete todo' },
   { path: '/maintenance', why: 'create / save / cancel / edit / delete schedule' },
   { path: '/kargozini/persons', why: 'create / filter / reset / edit / delete person' },
   { path: '/kargozini/estekhdam', why: 'responsive create, save, cancel, edit, delete' },
@@ -122,7 +120,7 @@ const PAGES: { path: string; why: string }[] = [
   { path: '/kargozini/semat', why: 'responsive create, save, cancel, edit, delete' },
   { path: '/kargozini/tahsil', why: 'responsive create, save, cancel, edit, delete' },
   { path: '/activity-log', why: 'view activity detail' },
-  { path: '/it/zabbix-devices', why: 'test connection / edit / toggle / delete device' },
+  { path: '/reports/units', why: 'report filters and export' },
 ];
 
 test.describe('accessible names on action controls (#956)', () => {
@@ -172,14 +170,14 @@ test.describe('accessible names on action controls (#956)', () => {
     // (Button.php:91), so below that breakpoint the aria-label is the only name
     // left. Asserted at phone width, which is where the label is gone.
     //
-    // /hardware and /it/zabbix-devices are here because their create buttons
+    // /units and /maintenance are here because their create buttons
     // already carried a `label=` and so looked fine to a "has a name" check —
     // they were unnamed on mobile precisely because of that. The static guard
     // now enforces the rule for every page; this proves it in a real browser.
     const cases: { path: string; name: string }[] = [
       { path: '/users', name: 'کاربر جدید' },
-      { path: '/hardware', name: 'افزودن سخت‌افزار' },
-      { path: '/it/zabbix-devices', name: 'دستگاه جدید' },
+      { path: '/units', name: 'واحد جدید' },
+      { path: '/maintenance', name: 'برنامه نگهداری جدید' },
     ];
 
     await page.setViewportSize({ width: 390, height: 844 });

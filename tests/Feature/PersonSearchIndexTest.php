@@ -27,8 +27,8 @@ use Tests\TestCase;
  * `full_name_folded`, `full_name_rev_folded`) with plain trigram indexes, so
  * those sites are indexable too. Issue #1963 moved the persons list and HR
  * personnel searches onto those folded columns; `assertFoldedNameSearch()`
- * pins both. The one remaining unfolded site is the hardware person
- * autocomplete, which keeps the bare-column expression index.
+ * pins both, and the users-page person picker searches the folded full-name
+ * column too.
  *
  * The swap is only safe because `f_name` and `l_name` are NOT NULL: `||` is
  * NULL-propagating, while `concat()` treats NULL as an empty string. Both the
@@ -116,37 +116,6 @@ class PersonSearchIndexTest extends TestCase
         $this->assertStringNotContainsString("(f_name || ' ' || l_name) LIKE", $sql, "{$label}: the raw || expression arm must be gone");
     }
 
-    /**
-     * The person full-name search query is the one that matches `f_name` with a
-     * LIKE. Assert it is built with the exact `||` expression (index-eligible)
-     * and no longer with the `concat()` function (STABLE → index-blind).
-     *
-     * `$expectedExpression` is the exact, site-specific index expression — a
-     * bare `||` check would pass vacuously for any unrelated `||` later added
-     * to the query.
-     *
-     * @param  list<string>  $queries
-     */
-    private function assertFullNameSearchUsesOperator(array $queries, string $label, string $expectedExpression): void
-    {
-        $sql = null;
-
-        foreach ($queries as $query) {
-            if (str_contains($query, 'f_name') && str_contains($query, 'LIKE')) {
-                $sql = $query;
-                break;
-            }
-        }
-
-        $this->assertNotNull($sql, "{$label}: the full-name search query must run");
-        $this->assertStringContainsString(
-            $expectedExpression,
-            $sql,
-            "{$label}: the full-name search must build {$expectedExpression} so the trigram index applies"
-        );
-        $this->assertStringNotContainsString('concat(', strtolower($sql), "{$label}: concat() is STABLE and can never match the expression index");
-    }
-
     // ==================== Behaviour (unchanged by the operator swap) ====================
 
     public function test_full_name_search_matches_across_the_name_boundary(): void
@@ -184,7 +153,7 @@ class PersonSearchIndexTest extends TestCase
         $response->assertJsonCount(0, 'data');
     }
 
-    // ==================== Tripwire: the one unfolded site ====================
+    // ==================== Tripwire: folded-column sites ====================
 
     public function test_person_api_search_uses_the_folded_columns(): void
     {
@@ -212,17 +181,30 @@ class PersonSearchIndexTest extends TestCase
         $this->assertFoldedNameSearch($queries, 'HrStatsController::personnel()');
     }
 
-    public function test_hardware_person_autocomplete_uses_the_pipe_operator(): void
+    public function test_users_person_picker_searches_the_folded_column(): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_users']);
         $this->actingAs($user);
         Session::put('current_unit_id', $unit->id);
+        $this->createAliRezaei($unit->id);
 
         $queries = $this->captureQueries(function (): void {
-            Livewire::test('hardware.index')->set('personSearch', self::F_NAME);
+            Livewire::test('users.index')
+                ->set('formOpen', true)
+                ->set('person_search', self::F_NAME);
         });
 
-        $this->assertFullNameSearchUsesOperator($queries, 'hardware.index person autocomplete', "(f_name || ' ' || l_name) LIKE");
+        $sql = null;
+        foreach ($queries as $query) {
+            if (str_contains($query, 'full_name_folded') && str_contains($query, 'LIKE')) {
+                $sql = $query;
+                break;
+            }
+        }
+
+        $this->assertNotNull($sql, 'users.index person picker: the folded full-name search query must run');
+        $this->assertStringNotContainsString('"f_name"::text LIKE', $sql, 'users.index person picker: the raw f_name arm must be gone');
+        $this->assertStringNotContainsString('"l_name"::text LIKE', $sql, 'users.index person picker: the raw l_name arm must be gone');
     }
 
     // ==================== Issue #1126: the n_code arm ====================
@@ -274,19 +256,21 @@ class PersonSearchIndexTest extends TestCase
         $this->assertContains(self::N_CODE, array_column($response->json('data'), 'n_code'));
     }
 
-    public function test_n_code_substring_search_matches_through_hardware_autocomplete(): void
+    public function test_n_code_substring_search_matches_through_users_person_picker(): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_users']);
         $this->actingAs($user);
         Session::put('current_unit_id', $unit->id);
         $this->createAliRezaei($unit->id);
 
-        $component = Livewire::test('hardware.index')->set('personSearch', self::N_CODE_SUBSTRING);
+        $component = Livewire::test('users.index')
+            ->set('formOpen', true)
+            ->set('person_search', self::N_CODE_SUBSTRING);
 
         $this->assertContains(
             self::N_CODE,
-            array_column($component->instance()->personResults, 'n_code'),
-            'the n_code arm of the person autocomplete must keep matching substrings'
+            array_column($component->instance()->filteredPersons, 'value'),
+            'the n_code arm of the person picker must keep matching substrings'
         );
     }
 

@@ -83,11 +83,11 @@ test('the export omits generated columns and the restore recomputes them', funct
 });
 
 test('an empty table exports an empty array', function () {
-    expect(DB::table('zabbix_sync_logs')->count())->toBe(0);
+    expect(DB::table('notifications')->count())->toBe(0);
 
     $rows = $this->backupZipJson(
-        app(BackupService::class)->exportTable('zabbix_sync_logs')->path,
-        'zabbix_sync_logs.json'
+        app(BackupService::class)->exportTable('notifications')->path,
+        'notifications.json'
     );
 
     expect($rows)->toBe([]);
@@ -149,12 +149,11 @@ test('the manifest matches the pinned schema', function () {
 
     $manifest = $this->backupZipJson(app(BackupService::class)->exportAll()->path, 'manifest.json');
 
-    expect($manifest)->toHaveKeys(['version', 'exported_at', 'app_version', 'tables', 'skipped_attachments']);
+    expect($manifest)->toHaveKeys(['version', 'exported_at', 'app_version', 'tables']);
     expect($manifest['version'])->toBe(1);
-    expect($manifest['skipped_attachments'])->toBe(0);
     expect($manifest['exported_at'])->toBeString();
     expect($manifest['app_version'])->toBeString()->toMatch('/^[0-9a-f]{40}$/');
-    expect($manifest['tables'])->toHaveCount(37);
+    expect($manifest['tables'])->toHaveCount(24);
 
     foreach ($manifest['tables'] as $entry) {
         expect($entry)->toHaveKeys(['table', 'rows']);
@@ -318,7 +317,7 @@ test('a failing table read leaves no temp file behind', function () {
         {
             public function tables(): array
             {
-                return ['hardwares', 'a_table_that_does_not_exist'];
+                return ['todos', 'a_table_that_does_not_exist'];
             }
         });
 

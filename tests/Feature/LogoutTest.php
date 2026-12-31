@@ -88,9 +88,7 @@ class LogoutTest extends TestCase
     // Logout must not sign the mobile app out
     //
     // The browser session ends, but `flutter-app` is a separate product
-    // decision and its bearer token survives. (Issue #1399 removed the
-    // per-page `map-dashboard` token entirely: the map authenticates with the
-    // session cookie now, so there is nothing extra to revoke here.)
+    // decision and its bearer token survives.
     // ──────────────────────────────────────────────
 
     public function test_logout_keeps_other_tokens_alive(): void

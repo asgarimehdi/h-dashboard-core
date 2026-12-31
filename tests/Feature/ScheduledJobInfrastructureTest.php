@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Console\Commands\PruneStaleCache;
 use App\Jobs\ArchiveActivityLogsJob;
-use App\Jobs\SyncZabbixJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,9 +101,7 @@ class ScheduledJobInfrastructureTest extends TestCase
         $this->assertTrue($failed->withoutOverlapping);
         $this->assertSame(60, $failed->expiresAt);
 
-        // zabbix:sync is now dispatched as SyncZabbixJob, not an artisan command
         $descriptions = array_map(fn ($event) => $event->description ?? '', $events);
-        $this->assertContains(SyncZabbixJob::class, $descriptions);
 
         // #1809 STOP condition: the archive job must never be scheduled
         // org-wide — that would delete user-owned logs older than 90 days and
@@ -132,9 +129,9 @@ class ScheduledJobInfrastructureTest extends TestCase
         $events = $this->app->make(Schedule::class)->events();
 
         $this->assertCount(
-            12,
+            11,
             $events,
-            'the schedule must keep exactly the twelve registered items — zero means the wiring was dropped'
+            'the schedule must keep exactly the eleven registered items — zero means the wiring was dropped'
         );
     }
 
@@ -156,9 +153,9 @@ class ScheduledJobInfrastructureTest extends TestCase
             'sanctum:prune-expired' => 60,
             'backup:create' => 120,
             'ops:check' => 5,
-            // #2345: reports:generate-daily and the every-5-minute Zabbix job
-            // used the default 1440-minute expiry, so a crashed run held its
-            // lock for 24h (skipping a day of reports / stopping Zabbix sync).
+            // #2345: reports:generate-daily used the default 1440-minute
+            // expiry, so a crashed run held its lock for 24h, skipping a
+            // day of reports.
             'reports:generate-daily' => 120,
         ];
 
@@ -171,14 +168,6 @@ class ScheduledJobInfrastructureTest extends TestCase
             $this->assertTrue($event->withoutOverlapping, "{$command} must not overlap itself");
             $this->assertSame($minutes, $event->expiresAt, "{$command} must expire after {$minutes} minutes");
         }
-
-        $zabbix = collect($events)->first(
-            fn ($event) => ($event->description ?? null) === SyncZabbixJob::class
-        );
-
-        $this->assertNotNull($zabbix, SyncZabbixJob::class.' must stay in the schedule');
-        $this->assertTrue($zabbix->withoutOverlapping, 'SyncZabbixJob must not overlap itself');
-        $this->assertSame(10, $zabbix->expiresAt, 'SyncZabbixJob must expire after 10 minutes');
     }
 
     /**
@@ -225,11 +214,9 @@ class ScheduledJobInfrastructureTest extends TestCase
         $this->assertEquals(0, $exitCode);
     }
 
-    public function test_sync_zabbix_command_runs(): void
+    public function test_ops_check_command_runs(): void
     {
-        // ZabbixService will fail without real Zabbix - just verify command exists
-        $exitCode = Artisan::call('zabbix:sync');
-        // Command runs but may fail due to missing Zabbix connection - that's OK
+        $exitCode = Artisan::call('ops:check');
         $this->assertNotNull($exitCode);
     }
 

@@ -2,11 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Imports\HardwareImport;
-use App\Jobs\ImportHardwareJob;
+use App\Imports\PersonImport;
 use App\Jobs\ImportPersonsJob;
 use App\Models\Estekhdam;
-use App\Models\Hardware;
 use App\Models\Person;
 use App\Models\Radif;
 use App\Models\Semat;
@@ -28,7 +26,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-covers(HardwareImport::class);
+covers(PersonImport::class);
 
 uses(TestCase::class, RefreshDatabase::class);
 
@@ -57,30 +55,11 @@ beforeEach(function () {
     // the person's HR `u_id` is not an access grant. Give the actor real
     // membership so the queued import passes the session-free re-validation.
     $this->user->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
-    $this->user->givePermissionTo('manage_hardware');
     $this->user->givePermissionTo('kargozini');
     // ایشو #814: import پرسنل داخل کامپوننت هم `manage_personnel` می‌خواهد.
     $this->user->givePermissionTo('manage_personnel');
 
     Session::put('current_unit_id', $this->unit->id);
-});
-
-test('hardware import component shows preview and confirms import', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file)
-        ->call('importPreview')
-        ->assertSet('showPreview', true);
-
-    expect($component->instance()->previewStats['total'])->toBe(1);
-
-    $component->call('confirmImport');
-
-    $this->assertDatabaseHas('hardwares', ['pc_name' => 'PC-NEW']);
 });
 
 test('person import component shows preview and confirms import', function () {
@@ -105,9 +84,9 @@ test('import components are protected by RBAC', function () {
     $guestUser = User::factory()->create(); // No permissions
     $guestUser->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
 
-    // Test hardware import route middleware
+    // Test units import route middleware
     $this->actingAs($guestUser)
-        ->get('/hardware/import')
+        ->get('/units/import')
         ->assertStatus(403);
 
     // Test persons import route middleware
@@ -149,7 +128,6 @@ function unitlessUserWithManagePermissions(): User
     $user->person->update(['u_id' => null]); // no user_units row, no person.u_id
 
     $user->givePermissionTo('manage_personnel');
-    $user->givePermissionTo('manage_hardware');
 
     return $user;
 }
@@ -223,46 +201,7 @@ test('person import confirm refuses a user with no unit assignment', function ()
     $this->assertDatabaseMissing('persons', ['n_code' => '9876543210']);
 });
 
-test('hardware import refuses a user with no unit assignment', function () {
-    $unitlessUser = unitlessUserWithManagePermissions();
-
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    $component = Livewire::actingAs($unitlessUser)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file);
-
-    $component->call('importPreview')
-        ->assertSet('showPreview', false)
-        ->assertSet('importResults', null);
-
-    assertToastContains($component, 'حساب شما به هیچ واحدی تخصیص نیافته است');
-
-    $this->assertDatabaseMissing('hardwares', ['pc_name' => 'PC-NEW']);
-});
-
-test('hardware import confirm refuses a user with no unit assignment', function () {
-    $unitlessUser = unitlessUserWithManagePermissions();
-
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    $component = Livewire::actingAs($unitlessUser)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file)
-        ->set('importResults', ['created' => 0, 'updated' => 0, 'skipped' => 0]);
-
-    $component->call('confirmImport');
-
-    assertToastContains($component, 'حساب شما به هیچ واحدی تخصیص نیافته است');
-
-    $this->assertDatabaseMissing('hardwares', ['pc_name' => 'PC-NEW']);
-});
-
-// ایشو #872: `confirmImport()` در هر دو کامپوننت، آرایه‌ی `errors` را داخل
+// ایشو #872: `confirmImport()` در کامپوننت، آرایه‌ی `errors` را داخل
 // toast موفقیت درج می‌کرد. `HandleExceptions` هر level از `error_reporting(-1)`
 // را به `ErrorException` تبدیل می‌کند و `ErrorException extends Exception`،
 // پس `catch (\Exception $e)` آن را می‌بلعید — و دو دستورِ بعد از خطِ درج
@@ -315,30 +254,6 @@ test('person import confirm queues the import, clears the preview and notifies t
     $this->assertDatabaseHas('persons', ['n_code' => '9876543210', 'u_id' => $this->unit->id]);
 });
 
-test('hardware import confirm queues the import, clears the preview and notifies the parent', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file)
-        ->call('importPreview')
-        ->assertSet('showPreview', true);
-
-    $component->call('confirmImport')
-        ->assertSet('showPreview', false)
-        ->assertSet('importResults', null)
-        // #1194: the parent table must not be refreshed before the rows exist.
-        ->assertNotDispatched('hardware-imported')
-        ->assertSet('importRunning', true);
-
-    expect(assertToastContains($component, 'ایمپورت در حال انجام است'))
-        ->not->toContain('Array to string conversion');
-
-    $this->assertDatabaseHas('hardwares', ['pc_name' => 'PC-NEW']);
-});
-
 /**
  * #872 pinned that `errors` (an array) was never interpolated into a toast.
  * #1167 removed the counts from the confirm toast entirely, so the regression
@@ -365,25 +280,6 @@ test('person import confirm reads the preview actions before resetting the form'
     });
 });
 
-test('hardware import confirm reads the preview actions before resetting the form', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    Queue::fake();
-
-    $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file)
-        ->call('importPreview');
-
-    $component->call('confirmImport');
-
-    Queue::assertPushed(ImportHardwareJob::class, function (ImportHardwareJob $job) {
-        return $job->selectedActions === ['row_2' => 'create'];
-    });
-});
-
 /**
  * #1194: the parent table was refreshed at dispatch time — before the worker
  * had run, so before a single row existed. The imported devices then stayed
@@ -394,58 +290,19 @@ test('hardware import confirm reads the preview actions before resetting the for
  * of that contract: nothing is dispatched while the import is still running,
  * and the event fires once the result is there.
  */
-test('hardware import notifies the parent only after the queued job published its result', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    // The job must not run inside the request — that is the whole point of
-    // the queue. `Queue::fake()` keeps it pending.
-    Queue::fake();
-
-    $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file)
-        ->call('importPreview')
-        ->call('confirmImport')
-        ->assertSet('importRunning', true)
-        // The rows do not exist yet, so the parent must not be refreshed.
-        ->assertNotDispatched('hardware-imported');
-
-    // Poll while the worker has not reported back: still nothing.
-    $component->call('checkImportStatus')
-        ->assertSet('importRunning', true)
-        ->assertNotDispatched('hardware-imported');
-
-    // The worker finished and published the result.
-    $token = $component->get('statusToken');
-    ImportStatus::publish($this->user->id, $token, ['created' => 1, 'updated' => 0, 'skipped' => 0, 'errors' => []]);
-
-    $component->call('checkImportStatus')
-        // Now the rows exist, so the parent is refreshed.
-        ->assertDispatched('hardware-imported')
-        ->assertSet('importRunning', false)
-        ->assertSet('statusToken', null)
-        ->assertSet('importStats.new', 1)
-        ->assertSet('importStats.updated', 0);
-
-    expect(assertToastContains($component, 'ایمپورت تکمیل شد'))
-        ->toContain('1 ایجاد');
-});
-
 /**
  * #2078: a committed run whose post-commit side effect failed is still a
  * success. The warning is additive; it must not replace the success toast.
  */
 test('a committed import surfaces post-commit warnings without turning the success into a failure', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-WARN\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
+    $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
+    $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
+    $file = UploadedFile::fake()->createWithContent('persons.csv', $csvContent);
 
     Queue::fake();
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
+        ->test('kargozini.import-persons.import-persons')
         ->set('file', $file)
         ->call('importPreview')
         ->call('confirmImport');
@@ -455,7 +312,7 @@ test('a committed import surfaces post-commit warnings without turning the succe
     ImportStatus::publishWarnings($this->user->id, $token, ['فایل موقت ایمپورت پاک نشد.']);
 
     $component->call('checkImportStatus')
-        ->assertDispatched('hardware-imported')
+        ->assertDispatched('persons-imported')
         ->assertSet('importRunning', false)
         ->assertSet('importStats.new', 1);
 
@@ -499,14 +356,14 @@ test('person import notifies the parent only after the queued job published its 
  * unknown-status state instead of spinning silently.
  */
 test('the import poll stops at the deadline when no result is published', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
+    $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
+    $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
+    $file = UploadedFile::fake()->createWithContent('persons.csv', $csvContent);
 
     Queue::fake();
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
+        ->test('kargozini.import-persons.import-persons')
         ->set('file', $file)
         ->call('importPreview')
         ->call('confirmImport')
@@ -534,7 +391,7 @@ test('the import poll stops at the deadline when no result is published', functi
         // The claim TTL is 900s, so at the 30-minute deadline it has expired —
         // the message must not claim the job is still queued.
         ->assertSet('importClaimHeld', false)
-        ->assertNotDispatched('hardware-imported')
+        ->assertNotDispatched('persons-imported')
         ->assertSee('وضعیت ایمپورت نامشخص')
         ->assertSee('نشانه‌ای از اجرای آن در صف نیست');
 
@@ -544,7 +401,7 @@ test('the import poll stops at the deadline when no result is published', functi
         ->assertSet('importRunning', false)
         ->assertSet('importStatusUnknown', true)
         ->assertSet('statusToken', $token)
-        ->assertNotDispatched('hardware-imported');
+        ->assertNotDispatched('persons-imported');
 });
 
 /**
@@ -552,14 +409,14 @@ test('the import poll stops at the deadline when no result is published', functi
  * worker published after the deadline, once, and does not restart the poll.
  */
 test('rechecking after the poll deadline applies a late result once', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
+    $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
+    $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
+    $file = UploadedFile::fake()->createWithContent('persons.csv', $csvContent);
 
     Queue::fake();
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
+        ->test('kargozini.import-persons.import-persons')
         ->set('file', $file)
         ->call('importPreview')
         ->call('confirmImport')
@@ -578,7 +435,7 @@ test('rechecking after the poll deadline applies a late result once', function (
         ->assertSet('importStatusUnknown', false)
         ->assertSet('statusToken', null)
         ->assertSet('importStats.new', 1)
-        ->assertDispatched('hardware-imported');
+        ->assertDispatched('persons-imported');
 
     expect(assertToastContains($component, 'ایمپورت تکمیل شد'))
         ->toContain('1 ایجاد');
@@ -590,14 +447,14 @@ test('rechecking after the poll deadline applies a late result once', function (
  * forward and restore the unbounded poll the issue removed.
  */
 test('the import deadline anchor cannot be changed from the client', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
+    $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
+    $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
+    $file = UploadedFile::fake()->createWithContent('persons.csv', $csvContent);
 
     Queue::fake();
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
+        ->test('kargozini.import-persons.import-persons')
         ->set('file', $file)
         ->call('importPreview')
         ->call('confirmImport')
@@ -617,15 +474,15 @@ test('the import deadline anchor cannot be changed from the client', function ()
  * #1194: a failed import left the browser waiting forever — the component
  * had dispatched "in progress" and nothing ever told it that the job died.
  */
-test('a failed hardware import tells the user and frees the import slot', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
+test('a failed person import tells the user and frees the import slot', function () {
+    $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
+    $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
+    $file = UploadedFile::fake()->createWithContent('persons.csv', $csvContent);
 
     Queue::fake();
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
+        ->test('kargozini.import-persons.import-persons')
         ->set('file', $file)
         ->call('importPreview')
         ->call('confirmImport');
@@ -637,7 +494,7 @@ test('a failed hardware import tells the user and frees the import slot', functi
         ->assertSet('importRunning', false)
         ->assertSet('statusToken', null)
         // A failed import must not pretend the parent table needs a refresh.
-        ->assertNotDispatched('hardware-imported');
+        ->assertNotDispatched('persons-imported');
 
     expect(assertToastContains($component, 'ایمپورت ناموفق بود'))
         ->toContain('کارمند تکراری');
@@ -649,33 +506,6 @@ test('a failed hardware import tells the user and frees the import slot', functi
  * had already created. The claim is atomic, so the second click is rejected
  * with a message and no second job is queued.
  */
-test('a second hardware import is refused while one is still running', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-
-    Queue::fake();
-
-    $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', $file)
-        ->call('importPreview')
-        ->call('confirmImport')
-        ->assertSet('importRunning', true);
-
-    // The preview is gone after the first confirm, so the second click goes
-    // through the same path with a fresh preview.
-    $file2 = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
-    $component->set('file', $file2)
-        ->call('importPreview')
-        ->call('confirmImport');
-
-    Queue::assertPushed(ImportHardwareJob::class, 1);
-
-    expect(assertToastContains($component, 'یک ایمپورت در حال انجام است'))
-        ->not->toBeEmpty();
-});
-
 test('a second person import is refused while one is still running', function () {
     $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
     $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
@@ -707,14 +537,14 @@ test('a second person import is refused while one is still running', function ()
  * some rows looked exactly like one that succeeded.
  */
 test('a finished import surfaces its per-row errors', function () {
-    $csvContent = "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n";
-    $csvContent .= "1234567890\tPC-NEW\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-    $file = UploadedFile::fake()->createWithContent('hardware.csv', $csvContent);
+    $csvContent = "n_code\tf_name\tl_name\tt_id\te_id\ts_id\tr_id\tu_id\n";
+    $csvContent .= "9876543210\tعلی\tرضایی\t{$this->tahsil->id}\t{$this->estekhdam->id}\t{$this->semat->id}\t{$this->radif->id}\t".$this->unit->id."\n";
+    $file = UploadedFile::fake()->createWithContent('persons.csv', $csvContent);
 
     Queue::fake();
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
+        ->test('kargozini.import-persons.import-persons')
         ->set('file', $file)
         ->call('importPreview')
         ->call('confirmImport');
@@ -731,33 +561,13 @@ test('a finished import surfaces its per-row errors', function () {
 
     $component->call('checkImportStatus')
         ->assertSet('importStats.errors', 1)
-        ->assertDispatched('hardware-imported');
+        ->assertDispatched('persons-imported');
 
     expect(assertToastContains($component, 'Person 1234567890 not found'))
         ->toContain('ردیف 7');
 });
 
-// ایشو #814: همان لایه‌ی دوم برای import سخت‌افزار با مجوزِ گیتِ مسیرش.
-test('hardware import requires manage_hardware inside the component', function () {
-    $readOnlyUser = User::factory()->create();
-    $readOnlyUser->givePermissionTo('kargozini');
-
-    // #2342: the wizard now authorizes on boot, so the read-only preview is
-    // already refused at mount (and on every subsequent update request).
-    Livewire::actingAs($readOnlyUser)
-        ->test('hardware.import-hardware.import-hardware')
-        ->assertForbidden();
-
-    $this->assertDatabaseMissing('hardwares', ['pc_name' => 'PC-NEW']);
-});
-
 // ==================== #1678: the confirmed file must be the previewed file ====================
-
-function issue1678HardwareCsv(string $pcName): string
-{
-    return "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n"
-        ."1234567890\t{$pcName}\tpc\tWindows 11\tIntel i7\t16384\tSSD 512GB\t11:22:33:44:55:66\n";
-}
 
 function issue1678PersonsCsv(
     string $nCode,
@@ -807,20 +617,6 @@ function issue1678ConfirmWithSwappedFile(
         ->call('confirmImport');
 }
 
-test('hardware confirm refuses a spreadsheet swapped after preview', function () {
-    $component = issue1678ConfirmWithSwappedFile(
-        $this->user,
-        'hardware.import-hardware.import-hardware',
-        UploadedFile::fake()->createWithContent('hardware.csv', issue1678HardwareCsv('PC-ORIGINAL')),
-        UploadedFile::fake()->createWithContent('hardware.csv', issue1678HardwareCsv('PC-SWAPPED')),
-    );
-
-    Queue::assertNotPushed(ImportHardwareJob::class);
-    Storage::disk('local')->assertDirectoryEmpty('imports');
-
-    expect(assertToastContains($component, 'یکسان نیست'))->not->toBeEmpty();
-});
-
 test('person confirm refuses a spreadsheet swapped after preview', function () {
     $lookups = [$this->unit->id, $this->semat->id, $this->tahsil->id, $this->estekhdam->id, $this->radif->id];
 
@@ -835,21 +631,6 @@ test('person confirm refuses a spreadsheet swapped after preview', function () {
     Storage::disk('local')->assertDirectoryEmpty('imports');
 
     expect(assertToastContains($component, 'یکسان نیست'))->not->toBeEmpty();
-});
-
-test('hardware confirm refuses a swapped non-spreadsheet file', function () {
-    $component = issue1678ConfirmWithSwappedFile(
-        $this->user,
-        'hardware.import-hardware.import-hardware',
-        UploadedFile::fake()->createWithContent('hardware.csv', issue1678HardwareCsv('PC-ORIGINAL')),
-        UploadedFile::fake()->createWithContent('hardware.pdf', 'not a spreadsheet'),
-    );
-
-    Queue::assertNotPushed(ImportHardwareJob::class);
-    Storage::disk('local')->assertDirectoryEmpty('imports');
-    $component->assertHasErrors(['file']);
-
-    expect(assertToastContains($component, 'معتبر نیست'))->not->toBeEmpty();
 });
 
 test('person confirm refuses a swapped non-spreadsheet file', function () {
@@ -867,28 +648,6 @@ test('person confirm refuses a swapped non-spreadsheet file', function () {
     $component->assertHasErrors(['file']);
 
     expect(assertToastContains($component, 'معتبر نیست'))->not->toBeEmpty();
-});
-
-test('uploading a new hardware file clears the previous preview', function () {
-    Queue::fake();
-    Storage::fake('local');
-
-    $livewire = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', UploadedFile::fake()->createWithContent('hardware.csv', issue1678HardwareCsv('PC-FIRST')))
-        ->call('importPreview')
-        ->set('rowActions', ['row_2' => 'skip']);
-
-    $token = (string) $livewire->get('previewToken');
-
-    $livewire
-        ->set('file', UploadedFile::fake()->createWithContent('hardware.csv', issue1678HardwareCsv('PC-SECOND')))
-        ->assertSet('showPreview', false)
-        ->assertSet('previewToken', null)
-        ->assertSet('importResults', null)
-        ->assertSet('rowActions', []);
-
-    expect(ImportPreviewStore::get($token, $this->user->id))->toBeNull();
 });
 
 test('uploading a new person file clears the previous preview', function () {
@@ -929,18 +688,18 @@ test('confirm fails closed when the cached preview has no file hash', function (
         'skipped' => 0,
         'errors' => [],
         'changes' => [],
-        'preview' => [['n_code' => '1234567890', 'pc_name' => 'PC-X', 'status' => 'create']],
+        'preview' => [['n_code' => '9876500001', 'status' => 'create']],
     ], ImportPreviewStore::TTL_SECONDS);
 
     $component = Livewire::actingAs($this->user)
-        ->test('hardware.import-hardware.import-hardware')
-        ->set('file', UploadedFile::fake()->createWithContent('hardware.csv', issue1678HardwareCsv('PC-X')))
+        ->test('kargozini.import-persons.import-persons')
+        ->set('file', UploadedFile::fake()->createWithContent('persons.csv', issue1678PersonsCsv('9876500001', $this->unit->id, $this->semat->id, $this->tahsil->id, $this->estekhdam->id, $this->radif->id)))
         ->set('previewToken', $token)
         ->set('importResults', ['created' => 1, 'updated' => 0, 'skipped' => 0])
         ->set('showPreview', true)
         ->call('confirmImport');
 
-    Queue::assertNotPushed(ImportHardwareJob::class);
+    Queue::assertNotPushed(ImportPersonsJob::class);
     Storage::disk('local')->assertDirectoryEmpty('imports');
     expect(assertToastContains($component, 'یکسان نیست'))->not->toBeEmpty();
 });

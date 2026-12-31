@@ -48,22 +48,7 @@ class UserDeactivationConcurrencyTest extends TestCase
      * database would turn refresh into a 500. Only rows this test creates are
      * removed in `cleanUp()`.
      */
-    private const PERMISSIONS = [
-        'organization',
-        'manage_hardware',
-        'view_assigned_tickets',
-        'view_all_tickets',
-        'create_ticket',
-        'manage_unit_tickets',
-        'kargozini',
-        'manage_personnel',
-        'calendar',
-        'view_hr_dashboard',
-        'map',
-        'bw',
-        'manage_users',
-        'manage_roles',
-    ];
+    private const PERMISSIONS = ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'];
 
     public function test_refresh_that_loses_to_deactivation_gets_401_and_restore_revives_nothing(): void
     {

@@ -22,8 +22,8 @@ beforeEach(function () {
     $this->seedLookupTables();
 
     ['user' => $this->user, 'unit' => $this->unit] = $this->createUserWithUnit([
-        'kargozini', 'manage_users', 'manage_roles', 'manage_hardware',
-        'view_all_tickets', 'create_ticket', 'view_assigned_tickets', 'organization',
+        'kargozini', 'manage_users', 'manage_roles', 'manage_maintenance',
+        'calendar', 'organization',
     ]);
 
     $this->actingAs($this->user);
@@ -138,39 +138,23 @@ test('percent is literal in units index', function () {
     expect($names)->toBe(['Qwx%Literal']);
 });
 
-test('percent is literal in every ticket unit picker', function () {
+test('percent is literal in global search unit results', function () {
     foreach (['Qwx%Literal', 'QwxPlain'] as $name) {
         Unit::create([
             'name' => $name,
             'parent_id' => $this->unit->id,
             'is_active' => true,
-            'can_receive_tickets' => true,
         ]);
     }
 
-    $monitoring = Livewire::test('tickets.monitoring')
-        ->set('unitSearch', 'Qwx%')
-        ->get('filterUnits');
+    $results = Livewire::test('search.index')
+        ->set('query', 'Qwx%')
+        ->call('search')
+        ->get('results');
 
-    $create = Livewire::test('tickets.create')
-        ->set('search', 'Qwx%')
-        ->call('loadData')
-        ->get('units');
+    $names = array_column($results['units'], 'name');
 
-    $inbox = Livewire::test('tickets.inbox')
-        ->set('unitSearch', 'Qwx%')
-        ->get('units');
-
-    expect(array_column($monitoring, 'name'))->toBe(['Qwx%Literal'])
-        ->and(array_column($create, 'name'))->toBe(['Qwx%Literal'])
-        ->and(array_column($inbox, 'name'))->toBe(['Qwx%Literal']);
-
-    $bulk = Livewire::test('tickets.inbox')
-        ->set('bulkUnitSearch', 'Qwx%')
-        ->instance()
-        ->bulkUnits();
-
-    expect(array_column($bulk, 'name'))->toBe(['Qwx%Literal']);
+    expect($names)->toBe(['Qwx%Literal']);
 });
 
 test('underscore matches only a literal underscore', function () {

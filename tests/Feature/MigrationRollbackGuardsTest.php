@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\ActivityLogService;
@@ -16,12 +15,10 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * Issue #1525 — three historical migrations revert a nullable column back to
+ * Issue #1525 — historical migrations revert a nullable column back to
  * NOT NULL in `down()`, and each of them had only a comment standing between an
  * operator and irreversible data loss:
  *
- *   - `tickets.user_id`      — system tickets from `maintenance:generate-due`
- *                              are deliberately ownerless;
  *   - `activity_logs.user_id` — rows written with `logAs(null, …)` after a
  *                              restore replaced the acting user;
  *   - `persons.u_id`          — rows left behind by `ON DELETE SET NULL`.
@@ -55,7 +52,6 @@ class MigrationRollbackGuardsTest extends TestCase
      * @var array<string, array{0: string, 1: string, 2: string}>
      */
     private const GUARDED = [
-        '2026_08_29_000005_make_tickets_user_id_nullable' => ['tickets', 'user_id', 'tickets_user_fk'],
         '2026_09_03_002128_change_activity_logs_user_fk_to_set_null' => ['activity_logs', 'user_id', 'activity_logs_user_id_foreign'],
         '2026_09_03_002219_add_u_id_fk_to_persons_table' => ['persons', 'u_id', 'persons_u_id_foreign_units'],
     ];
@@ -67,42 +63,6 @@ class MigrationRollbackGuardsTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('The guard assertions read PostgreSQL catalogs (information_schema, pg_constraint).');
         }
-    }
-
-    // --- tickets -----------------------------------------------------------
-
-    public function test_tickets_rollback_fails_while_an_ownerless_system_ticket_exists(): void
-    {
-        $unit = Unit::factory()->create();
-        $ticket = Ticket::factory()->create(['unit_id' => $unit->id]);
-
-        $this->assertNull($ticket->user_id, 'TicketFactory must keep producing ownerless system tickets');
-
-        $abort = $this->rollbackAbortedBy('2026_08_29_000005_make_tickets_user_id_nullable');
-
-        $this->assertStringContainsString('has 1 NULL row(s)', $abort->getMessage(), 'The guard message must report the blocking row count');
-        $this->assertStringContainsString('Reassign them', $abort->getMessage(), 'The guard message must be actionable');
-
-        $this->assertDatabaseHas('migrations', ['migration' => '2026_08_29_000005_make_tickets_user_id_nullable']);
-        $this->assertSame('YES', $this->isNullable('tickets', 'user_id'));
-        $this->assertDatabaseHas('tickets', ['id' => $ticket->id]);
-    }
-
-    public function test_tickets_rollback_succeeds_once_every_ticket_has_an_owner(): void
-    {
-        $unit = Unit::factory()->create();
-        $user = User::factory()->create();
-
-        Ticket::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
-
-        $this->rollback('2026_08_29_000005_make_tickets_user_id_nullable')->assertSuccessful();
-
-        $this->assertDatabaseMissing('migrations', ['migration' => '2026_08_29_000005_make_tickets_user_id_nullable']);
-        $this->assertSame('NO', $this->isNullable('tickets', 'user_id'));
-        $this->assertSame('c', $this->confDelType('tickets_user_fk'));
-
-        $this->restoreSchema();
-        $this->assertSame('YES', $this->isNullable('tickets', 'user_id'));
     }
 
     // --- activity_logs -----------------------------------------------------
@@ -185,7 +145,7 @@ class MigrationRollbackGuardsTest extends TestCase
      * `2026_09_03_002128` reaches NOT NULL by REMOVING `->nullable()` — so the
      * set is keyed on `->change()`, the common denominator.
      */
-    public function test_exactly_three_migrations_revert_a_column_with_change(): void
+    public function test_exactly_two_migrations_revert_a_column_with_change(): void
     {
         $withChange = [];
 

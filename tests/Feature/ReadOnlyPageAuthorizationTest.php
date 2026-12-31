@@ -10,7 +10,7 @@ use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * Issue #1632 — seventeen read-only Livewire pages relied solely on their
+ * Issue #1632 — read-only Livewire pages relied solely on their
  * route's `role_or_permission` middleware, which runs exactly once on the full
  * page load and never on `POST /livewire/update`. A holder whose permission was
  * revoked mid-session could keep pulling the page's data from the open tab.
@@ -32,12 +32,11 @@ use Tests\TestCase;
  * permission name, so a typo would fail CLOSED and every negative test would
  * still pass while the page is locked for legitimate holders.
  *
- * Scope honesty: this is a data-leak fix for fourteen pages. `hr.dashboard`,
- * `it.networks` and `it.wireless` ship their data in public props at mount and
- * do not re-query on update, so for those three the guard is defense in depth
+ * Scope honesty: `hr.dashboard` ships its data in public props at mount and
+ * does not re-query on update, so for it the guard is defense in depth
  * (the update endpoint stops accepting requests). The bulk GIS layer
- * (`/api/gis/*`) and the Zabbix layer (`/api/zabbix/*`) are already gated
- * per-request by `routes/api.php` and are not part of this component surface.
+ * (`/api/gis/*`) is already gated per-request by `routes/api.php` and is not
+ * part of this component surface.
  */
 uses(TestCase::class, RefreshDatabase::class);
 uses(InteractsWithTestSetup::class);
@@ -75,19 +74,10 @@ dataset('readOnlyPages', [
     'reports.persons' => ['reports.persons', ['manage_personnel'], fn ($c, $u) => $c->call('chartPayload')],
     'reports.todos' => ['reports.todos', ['manage_personnel'], fn ($c, $u) => $c->call('chartPayload')],
     'reports.map-no-boundary' => ['reports.map-no-boundary', ['manage_personnel'], fn ($c, $u) => $c->call('getAllUnitsProperty')],
-    'tickets.monitoring' => ['tickets.monitoring', ['view_all_tickets'], fn ($c, $u) => $c->call('loadData')],
     'activity-log.index' => ['activity-log.index', ['manage_users'], fn ($c, $u) => $c->call('loadData')],
     'units.chart' => ['units.chart', ['organization'], fn ($c, $u) => $c->call('loadData')],
     'hr.dashboard' => ['hr.dashboard', ['view_hr_dashboard'], fn ($c, $u) => $c->set('showHelpModal', true)],
     'hr.org-chart' => ['hr.org-chart', ['manage_org_chart'], fn ($c, $u) => $c->call('loadPersonCounts')],
-    'map.map-dashboard' => ['map.map-dashboard', ['map'], fn ($c, $u) => $c->call('loadUnitDetails', $u->id)],
-    'it.networks' => ['it.networks', ['map'], fn ($c, $u) => $c->set('showHelpModal', true)],
-    'it.wireless' => ['it.wireless', ['map'], fn ($c, $u) => $c->call('itemIds')],
-    'maps.unit' => ['maps.unit', ['map'], fn ($c, $u) => $c->call('loadUnits')],
-    'maps.county' => ['maps.county', ['map'], fn ($c, $u) => $c->call('loadData')],
-    'maps.point' => ['maps.point', ['map'], fn ($c, $u) => $c->set('showHelpModal', true)],
-    'maps.route' => ['maps.route', ['map'], fn ($c, $u) => $c->set('showHelpModal', true)],
-    'maps.route2' => ['maps.route2', ['map'], fn ($c, $u) => $c->call('swapPoints')],
 ]);
 
 test('an update request is refused after the page permission is revoked', function (string $component, array $abilities, Closure $probe) {
@@ -135,26 +125,12 @@ test('hr.org-chart accepts either half of its union gate', function (string $abi
     Livewire::test('hr.org-chart')->assertStatus(200);
 })->with(['manage_org_chart', 'view_hr_dashboard']);
 
-dataset('itUnionPages', [
-    'networks+map' => ['it.networks', 'map'],
-    'networks+bw' => ['it.networks', 'bw'],
-    'wireless+map' => ['it.wireless', 'map'],
-    'wireless+bw' => ['it.wireless', 'bw'],
-]);
-
-test('it.networks and it.wireless accept either half of their union gate', function (string $component, string $ability) {
-    ['user' => $user] = $this->createUserWithUnit([$ability]);
-    $this->actingAs($user);
-
-    Livewire::test($component)->assertStatus(200);
-})->with('itUnionPages');
-
 test('a user with neither half of a union gate is refused', function (string $component) {
     ['user' => $user] = $this->createUserWithUnit([]);
     $this->actingAs($user);
 
     Livewire::test($component)->assertStatus(403);
-})->with(['hr.org-chart', 'it.networks', 'it.wireless']);
+})->with(['hr.org-chart']);
 
 test('every read-only page pins the same gate its route uses', function () {
     $single = [
@@ -163,16 +139,9 @@ test('every read-only page pins the same gate its route uses', function () {
         'resources/views/livewire/reports/persons.blade.php' => 'manage_personnel',
         'resources/views/livewire/reports/todos.blade.php' => 'manage_personnel',
         'resources/views/livewire/reports/map-no-boundary.blade.php' => 'manage_personnel',
-        'resources/views/livewire/tickets/⚡monitoring.blade.php' => 'view_all_tickets',
         'resources/views/livewire/activity-log/index.blade.php' => 'manage_users',
         'resources/views/livewire/units/chart.blade.php' => 'organization',
         'resources/views/livewire/hr/dashboard.blade.php' => 'view_hr_dashboard',
-        'resources/views/livewire/map/map-dashboard.blade.php' => 'map',
-        'resources/views/livewire/maps/unit.blade.php' => 'map',
-        'resources/views/livewire/maps/county.blade.php' => 'map',
-        'resources/views/livewire/maps/point.blade.php' => 'map',
-        'resources/views/livewire/maps/route.blade.php' => 'map',
-        'resources/views/livewire/maps/route2.blade.php' => 'map',
         'resources/views/livewire/units/map.blade.php' => 'organization',
     ];
 
@@ -189,8 +158,6 @@ test('every read-only page pins the same gate its route uses', function () {
 
     $union = [
         'resources/views/livewire/hr/org-chart.blade.php' => ['manage_org_chart', 'view_hr_dashboard'],
-        'resources/views/livewire/it/networks.blade.php' => ['map', 'bw'],
-        'resources/views/livewire/it/wireless.blade.php' => ['map', 'bw'],
     ];
 
     foreach ($union as $file => $abilities) {

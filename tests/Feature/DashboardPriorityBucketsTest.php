@@ -3,23 +3,21 @@
 namespace Tests\Feature;
 
 use App\Models\MaintenanceSchedule;
-use App\Models\Ticket;
+use App\Models\Todo;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
-covers(Ticket::class);
+covers(Todo::class);
 
 /**
- * Issue #954 — the dashboard's three priority tiles and its open-tickets
- * tile must agree. The tiles count `urgent`/`normal`/`low` over open
- * tickets; the open tile counts open tickets regardless of priority. When a
- * value outside the three (the nightly `medium`) entered the scope, the sum
- * of the tiles silently fell short of the open count — a disagreement no
- * single tile could show. This equality is the drift guard: it fails for
- * ANY stored priority no bucket reads, now and in the future.
+ * The dashboard's todo tiles must agree: total = pending + completed, over
+ * the same scoped set. The regression shape is a maintenance schedule coming
+ * due — the unattended command writes its todo into the scope — alongside a
+ * manually created pending todo and a completed one, so the equality is not
+ * vacuously true for a single-row scope.
  */
 class DashboardPriorityBucketsTest extends TestCase
 {
@@ -33,13 +31,11 @@ class DashboardPriorityBucketsTest extends TestCase
         $this->seedLookupTables();
     }
 
-    public function test_priority_tiles_sum_to_open_tickets_with_a_generated_maintenance_ticket(): void
+    public function test_todo_tiles_sum_to_total_with_a_generated_maintenance_todo(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        // The regression shape: a maintenance schedule becomes due and the
-        // unattended 03:00 command writes its ticket into the scope.
         MaintenanceSchedule::create([
             'unit_id' => $unit->id,
             'title' => 'Nightly generator check',
@@ -48,38 +44,20 @@ class DashboardPriorityBucketsTest extends TestCase
         ]);
         $this->artisan('maintenance:generate-due')->assertExitCode(0);
 
-        // A second open ticket with a different bucket, so the equality is
-        // not vacuously true for a single-ticket scope.
-        Ticket::create([
-            'ticket_code' => 'T-BUCKETS-URGENT',
-            'user_id' => $user->id,
-            'unit_id' => $unit->id,
-            'subject' => 'Urgent open ticket',
-            'content' => 'Body',
-            'priority' => 'urgent',
-            'status' => 'forwarded',
-        ]);
+        // A second pending todo, so the equality is not vacuous.
+        Todo::factory()->pending()->create(['unit_id' => $unit->id]);
 
-        // A completed ticket: open on neither side of the equality.
-        Ticket::create([
-            'ticket_code' => 'T-BUCKETS-DONE',
-            'user_id' => $user->id,
-            'unit_id' => $unit->id,
-            'subject' => 'Completed ticket',
-            'content' => 'Body',
-            'priority' => 'low',
-            'status' => 'completed',
-        ]);
+        // A completed todo: counted in the total and the completed tile only.
+        Todo::factory()->completed()->create(['unit_id' => $unit->id]);
 
         $component = Livewire::test('dashboard');
 
-        // Both sides share the same "open" definition: created + forwarded.
-        $this->assertSame(2, $component->get('openTickets'));
-
-        $bucketSum = $component->get('urgentTickets')
-            + $component->get('normalTickets')
-            + $component->get('lowTickets');
-
-        $this->assertSame($component->get('openTickets'), $bucketSum);
+        $this->assertSame(3, $component->get('totalTodos'));
+        $this->assertSame(2, $component->get('pendingTodos'));
+        $this->assertSame(1, $component->get('completedTodos'));
+        $this->assertSame(
+            $component->get('totalTodos'),
+            $component->get('pendingTodos') + $component->get('completedTodos')
+        );
     }
 }

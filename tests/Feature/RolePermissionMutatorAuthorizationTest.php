@@ -4,7 +4,6 @@ use App\Jobs\ArchiveActivityLogsJob;
 use App\Jobs\CleanNotificationsJob;
 use App\Models\ActivityLog;
 use App\Models\Notification;
-use App\Models\Ticket;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,9 +90,7 @@ function revokedPermissionsTab(?Closure $seed = null): array
  * Same shape for `tools.tools` (gated by `manage_users`).
  *
  * `$seed` runs after the component is mounted and before the revoke, so the
- * fixture data belongs to the SAME actor and unit the tab was opened with —
- * otherwise `archiveTickets()` would pass for the wrong reason (the ticket
- * sitting in another unit that the actor cannot reach anyway).
+ * fixture data belongs to the SAME actor and unit the tab was opened with.
  */
 function revokedToolsTab(?Closure $seed = null): array
 {
@@ -193,11 +190,11 @@ test('createPermission is refused after manage_roles is revoked', function () {
 });
 
 test('updatePermission is refused after manage_roles is revoked', function () {
-    $permission = Permission::findByName('manage_hardware');
+    $permission = Permission::findByName('manage_maintenance');
 
     [, $component] = revokedPermissionsTab(function ($c) use ($permission) {
         $c->call('editPermission', $permission->id)
-            ->set('name', 'hijacked-hardware-892')
+            ->set('name', 'hijacked-maintenance-892')
             ->set('label', 'مجوز تغییریافته');
     });
 
@@ -205,13 +202,13 @@ test('updatePermission is refused after manage_roles is revoked', function () {
 
     $this->assertDatabaseHas('permissions', [
         'id' => $permission->id,
-        'name' => 'manage_hardware',
+        'name' => 'manage_maintenance',
         'label' => $permission->label,
     ]);
 });
 
 test('editPermission is refused after manage_roles is revoked', function () {
-    $permission = Permission::findByName('manage_hardware');
+    $permission = Permission::findByName('manage_maintenance');
 
     [, $component] = revokedPermissionsTab();
     $component->call('editPermission', $permission->id)->assertForbidden();
@@ -220,7 +217,7 @@ test('editPermission is refused after manage_roles is revoked', function () {
 });
 
 test('delete permission is refused with 403 after manage_roles is revoked', function () {
-    $permission = Permission::findByName('manage_hardware');
+    $permission = Permission::findByName('manage_maintenance');
 
     [, $component] = revokedPermissionsTab();
     $component->call('delete', $permission->id)->assertForbidden();
@@ -229,27 +226,8 @@ test('delete permission is refused with 403 after manage_roles is revoked', func
 });
 
 // ======================================================================
-// tools.tools — all three mutators (org-wide deletions)
+// tools.tools — both mutators (org-wide deletions)
 // ======================================================================
-
-test('archiveTickets is refused after manage_users is revoked', function () {
-    [, $component] = revokedToolsTab(function ($user, $unit) {
-        Ticket::create([
-            'ticket_code' => 'TKT-892-ARCHIVE',
-            'user_id' => $user->id,
-            'unit_id' => $unit->id,
-            'subject' => 'تیکت قدیمی ۸۹۲',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'completed',
-            'completed_at' => now()->subDays(60),
-        ]);
-    });
-
-    $component->set('archiveDays', 30)->call('archiveTickets')->assertForbidden();
-
-    $this->assertDatabaseHas('tickets', ['ticket_code' => 'TKT-892-ARCHIVE', 'status' => 'completed']);
-});
 
 test('cleanActivities is refused after manage_users is revoked', function () {
     Queue::fake();
@@ -258,7 +236,7 @@ test('cleanActivities is refused after manage_users is revoked', function () {
         ActivityLog::create([
             'user_id' => $user->id,
             'type' => 'test',
-            'subject_type' => 'ticket',
+            'subject_type' => 'todo',
             'subject_id' => 1,
             'description' => 'گزارش قدیمی ۸۹۲',
         ]);
@@ -298,21 +276,21 @@ test('cleanNotifications is refused after manage_users is revoked', function () 
 test('the mutator permission matches the page gate permission', function () {
     // Guards the #812-style mistake of gating a page with a permission other
     // than the one its route checks: roles/permissions are `manage_roles`,
-    // tools is `manage_users`, hardware is `manage_hardware`, units is
+    // tools is `manage_users`, maintenance is `manage_maintenance`, units is
     // `organization` and the four lookup tables are `kargozini`.
     //
-    // Not every entry has a `mount()` — hardware/index and the lookup
+    // Not every entry has a `mount()` — the lookup
     // components rely on the route gate alone — so the invariant under test is
     // "every mutator authorizes exactly the permission its route gate
     // requires", which is what a `$this->authorize(...)` call has to name.
     // Spatie answers `false` for an unknown permission name instead of
-    // throwing, so a typo here (`manage_hardwares`) would fail CLOSED and turn
+    // throwing, so a typo here (`manage_maintenances`) would fail CLOSED and turn
     // a green suite into a locked-out app. This scan is what catches it.
     $source = [
         'resources/views/livewire/roles/index.blade.php' => 'manage_roles',
         'resources/views/livewire/permissions/index.blade.php' => 'manage_roles',
         'resources/views/livewire/tools/tools.blade.php' => 'manage_users',
-        'resources/views/livewire/hardware/index.blade.php' => 'manage_hardware',
+        'resources/views/livewire/maintenance/index.blade.php' => 'manage_maintenance',
         'resources/views/livewire/units/index.blade.php' => 'organization',
         'resources/views/livewire/units/map.blade.php' => 'organization',
         'resources/views/livewire/kargozini/estekhdam.blade.php' => 'kargozini',
@@ -320,7 +298,7 @@ test('the mutator permission matches the page gate permission', function () {
         'resources/views/livewire/kargozini/semat.blade.php' => 'kargozini',
         'resources/views/livewire/kargozini/radif.blade.php' => 'kargozini',
         'resources/views/livewire/todo/todo.blade.php' => 'calendar',
-        'resources/views/livewire/tickets/⚡create.blade.php' => 'create_ticket',
+        'resources/views/livewire/kargozini/person.blade.php' => 'manage_personnel',
     ];
 
     foreach ($source as $file => $permission) {
@@ -344,7 +322,6 @@ test('AuthorizationException is not swallowed by the delete handlers', function 
     foreach ([
         'resources/views/livewire/roles/index.blade.php',
         'resources/views/livewire/permissions/index.blade.php',
-        'resources/views/livewire/hardware/index.blade.php',
         'resources/views/livewire/kargozini/estekhdam.blade.php',
         'resources/views/livewire/kargozini/tahsil.blade.php',
         'resources/views/livewire/kargozini/semat.blade.php',
@@ -392,7 +369,7 @@ test('AuthorizationException is not swallowed by the delete handlers', function 
         $genericCatch = strpos($contents, 'catch (\\Exception $e');
 
         if ($genericCatch === false) {
-            // `hardware/index.blade.php` imports neither; its generic catch is
+            // Some components import neither; their generic catch is
             // `catch (Exception $e)`.
             $genericCatch = strpos($contents, 'catch (Exception $e');
         }

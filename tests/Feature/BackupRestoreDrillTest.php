@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\Attachment;
+use App\Models\MaintenanceSchedule;
 use App\Models\Person;
-use App\Models\Ticket;
+use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -14,8 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Tests\Support\Concerns\InteractsWithBackupFiles;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
@@ -23,7 +21,7 @@ use Tests\TestCase;
 /**
  * Issue #2270 — the documented restore drill, automated: a full backup is
  * restored into a brand-new PostgreSQL database and a brand-new storage root,
- * then the row counts, Spatie grants and attachment bytes are verified there.
+ * then the row counts, Spatie grants and business rows are verified there.
  */
 uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class, InteractsWithBackupFiles::class);
 
@@ -33,8 +31,6 @@ beforeEach(function () {
     $this->seedLookupTables();
 
     $this->useIsolatedBackupStorage();
-    File::ensureDirectoryExists(storage_path('framework/testing/disks/local'));
-    Storage::fake('local');
 });
 
 afterEach(function () {
@@ -42,7 +38,7 @@ afterEach(function () {
 });
 
 /**
- * @return array{0: User, 1: Attachment, 2: string}
+ * @return array{0: User, 1: Todo}
  */
 function seedBackupRestoreDrillGraph(): array
 {
@@ -52,32 +48,24 @@ function seedBackupRestoreDrillGraph(): array
 
     $user = User::factory()->create(['id' => 1902, 'n_code' => $person->n_code]);
     $user->assignRole('admin');
-    $user->givePermissionTo('view_all_tickets');
+    $user->givePermissionTo('manage_maintenance');
 
-    $ticket = Ticket::create([
-        'ticket_code' => 'T-2270-DRILL-'.Str::upper(Str::random(8)),
-        'user_id' => $user->id,
+    $schedule = MaintenanceSchedule::create([
         'unit_id' => $unit->id,
-        'subject' => 'تیکت تمرین بازیابی',
-        'content' => 'متن',
-        'priority' => 'normal',
-        'status' => 'created',
+        'title' => 'زمان‌بندی تمرین بازیابی',
+        'frequency' => 'monthly',
+        'recurrence_interval' => 1,
     ]);
 
-    $path = 'attachments/'.Str::lower(Str::random(10)).'.bin';
-    $bytes = "restore-drill\x00\x01\xFE\xFF-bytes";
-
-    Storage::disk('local')->put($path, $bytes);
-
-    $attachment = Attachment::create([
-        'ticket_id' => $ticket->id,
+    $todo = Todo::create([
+        'title' => 'وظیفه تمرین بازیابی',
+        'unit_id' => $unit->id,
         'user_id' => $user->id,
-        'file_path' => $path,
-        'file_name' => 'drill.bin',
-        'file_size' => strlen($bytes),
+        'schedule_id' => $schedule->id,
+        'is_completed' => false,
     ]);
 
-    return [$user, $attachment, $bytes];
+    return [$user, $todo];
 }
 
 /**
@@ -115,8 +103,8 @@ function backupRestoreDrillConnection(array $connection, string $database): PDO
     );
 }
 
-test('a full backup restores into a temporary database and path with its rows, grants and attachments', function () {
-    [$user, $attachment, $bytes] = seedBackupRestoreDrillGraph();
+test('a full backup restores into a temporary database and path with its rows and grants', function () {
+    [$user, $todo] = seedBackupRestoreDrillGraph();
 
     $expectedCounts = [];
     foreach (app(TableRegistry::class)->tables() as $table) {
@@ -198,7 +186,7 @@ test('a full backup restores into a temporary database and path with its rows, g
             );
         }
 
-        expect($result['tables'])->toHaveCount(37);
+        expect($result['tables'])->toHaveCount(24);
         expect($result['rowCount'])->toBe(array_sum($expectedCounts));
 
         $drill = backupRestoreDrillConnection($connection, $database);
@@ -224,12 +212,12 @@ test('a full backup restores into a temporary database and path with its rows, g
         $statement = $drill->prepare(
             'SELECT COUNT(*) FROM model_has_permissions WHERE model_type = ? AND model_id = ? AND permission_id = (SELECT id FROM permissions WHERE name = ?)'
         );
-        $statement->execute([User::class, $user->id, 'view_all_tickets']);
+        $statement->execute([User::class, $user->id, 'manage_maintenance']);
         expect((int) $statement->fetchColumn())->toBe(1);
 
-        $restoredFile = $targetRoot.'/app/private/'.$attachment->file_path;
-        expect(file_exists($restoredFile))->toBeTrue();
-        expect(file_get_contents($restoredFile))->toBe($bytes);
+        $statement = $drill->prepare('SELECT title FROM todos WHERE id = ?');
+        $statement->execute([$todo->id]);
+        expect($statement->fetchColumn())->toBe('وظیفه تمرین بازیابی');
     } finally {
         $drill = null;
 

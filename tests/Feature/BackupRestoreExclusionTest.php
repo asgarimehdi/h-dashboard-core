@@ -184,7 +184,7 @@ test('a concurrent insert during a full restore is blocked by the restore table 
 
     $archive = app(BackupService::class)->exportAll();
 
-    // The test transaction never wrote `zabbix_devices`, so the probe's
+    // The test transaction never wrote `todos`, so the probe's
     // INSERT conflicts ONLY with the restore's SHARE ROW EXCLUSIVE lock.
     $probe = backupExclusionProbe();
     $blocked = null;
@@ -193,8 +193,8 @@ test('a concurrent insert during a full restore is blocked by the restore table 
         backupExclusionWhenRestoreLocks(function () use (&$blocked, $probe): void {
             $blocked = backupExclusionAttemptBlocked($probe, static function (Connection $connection): void {
                 $connection->insert(
-                    'INSERT INTO "zabbix_devices" ("name", "type", "created_at", "updated_at") '
-                    ."VALUES ('restore-probe-row', 'network', now(), now())"
+                    'INSERT INTO "todos" ("title", "start_at", "created_at", "updated_at") '
+                    ."VALUES ('restore-probe-row', now(), now(), now())"
                 );
             });
         }, $probe);
@@ -203,7 +203,7 @@ test('a concurrent insert during a full restore is blocked by the restore table 
 
         expect($result->full)->toBeTrue();
         expect($blocked)->toBe('55P03', 'A concurrent insert must block on the restore table lock.');
-        expect(DB::table('zabbix_devices')->where('name', 'restore-probe-row')->count())->toBe(0);
+        expect(DB::table('todos')->where('title', 'restore-probe-row')->count())->toBe(0);
         expect(DB::table('users')->where('id', 9301)->count())->toBe(1);
     } finally {
         DB::purge('pgsql_probe');

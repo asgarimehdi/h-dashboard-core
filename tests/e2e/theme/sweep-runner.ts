@@ -71,8 +71,8 @@ export const SURFACES = [
   'badge ghost',
   'leaflet zoom',
   'leaflet attribution',
-  'dashboard trend line',
-  'dashboard pie slice',
+  'reports status slice',
+  'reports unit slice',
   'hr chart axis text',
   'hr chart value label',
   'hr chart bar',
@@ -256,8 +256,8 @@ async function injectBadgeProbes(page: Page): Promise<void> {
 /**
  * Wait for a Highcharts container after a hard navigation.
  *
- * `renderTicketCharts` polls for the library (100 × 50 ms) and draws on hard
- * load. A cold script fetch can lose that race — seen once on `luxury` in the
+ * The chart initializers poll for the library and draw on hard load. A cold
+ * script fetch can lose that race — seen once on `luxury` in the
  * 2026-10-23 re-baseline — so a reload runs the initializer again (the theme is
  * already persisted in localStorage, and `setTheme` is re-applied to keep the
  * settle/freeze state identical) before failing.
@@ -377,7 +377,7 @@ export async function sweepTheme(page: Page, theme: string, recorder: SweepRecor
   );
 
   // ---- 5. Buttons / badges ----------------------------------------------
-  await page.goto('/hardware');
+  await page.goto('/units');
   await page.waitForLoadState('networkidle');
   await setTheme(page, theme);
   recorder.add(theme, 'button solid', await measureText(page, 'button solid', '.btn-success:visible'));
@@ -416,7 +416,7 @@ export async function sweepTheme(page: Page, theme: string, recorder: SweepRecor
   await page.evaluate(() => document.getElementById('badge-probes')?.remove());
 
   // ---- 6. Leaflet controls ----------------------------------------------
-  await page.goto('/maps/county');
+  await page.goto('/reports/map-no-boundary');
   await page.waitForLoadState('networkidle');
   await setTheme(page, theme);
   recorder.add(theme, 'leaflet zoom', await measureText(page, 'leaflet zoom', '.leaflet-control-zoom-in'));
@@ -428,32 +428,29 @@ export async function sweepTheme(page: Page, theme: string, recorder: SweepRecor
   await capture(page, theme, 'maps', options);
 
   // ---- 7. Charts ---------------------------------------------------------
-  await page.goto('/dashboard');
+  await page.goto('/reports/todos');
   await page.waitForLoadState('networkidle');
   await setTheme(page, theme);
-  await waitForChart(page, theme, '#ticketTrendChart svg');
+  await waitForChart(page, theme, '#statusChart svg');
   await page.waitForTimeout(400);
 
   // The palette is theme-aware, so read the rendered series colour instead of
   // hard-coding a hex (a stale hex would silently measure the wrong colour).
-  const trendStroke = await computedColor(page, '#ticketTrendChart .highcharts-graph', 'stroke');
+  const statusFill = await computedColor(page, '#statusChart .highcharts-point', 'fill');
   recorder.add(
     theme,
-    'dashboard trend line',
-    await measureColorOn(page, 'dashboard trend line', trendStroke, '#ticketTrendChart', {
+    'reports status slice',
+    await measureColorOn(page, 'reports status slice', statusFill, '#statusChart', {
       x: 8,
       y: 8,
     }),
     3
   );
-  const sliceFill = await computedColor(page, '#ticketStatusChart .highcharts-point', 'fill');
+  const unitFill = await computedColor(page, '#unitChart .highcharts-point', 'fill');
   recorder.add(
     theme,
-    'dashboard pie slice',
-    await measureColorOn(page, 'dashboard pie slice', sliceFill, '#ticketStatusChart', {
-      x: 8,
-      y: 8,
-    }),
+    'reports unit slice',
+    await measureColorOn(page, 'reports unit slice', unitFill, '#unitChart', { x: 8, y: 8 }),
     3
   );
 

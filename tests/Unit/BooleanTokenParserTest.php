@@ -17,7 +17,7 @@ covers(BooleanTokenParser::class);
  */
 class BooleanTokenParserTest extends TestCase
 {
-    private function hardwareParser(): BooleanTokenParser
+    private function invertedParser(): BooleanTokenParser
     {
         return new BooleanTokenParser(
             trueTokens: ['1', 'true', 'yes', 'on', 'بله', 'تایید', 'خاموش', 'علامت‌دار', 'علامت', 'دارد'],
@@ -38,7 +38,7 @@ class BooleanTokenParserTest extends TestCase
     /**
      * @return array<string, array{0: mixed, 1: bool|null, 2: string|null}>
      */
-    public static function hardwareCases(): array
+    public static function invertedCases(): array
     {
         return [
             'latin true' => ['1', true, null],
@@ -50,7 +50,7 @@ class BooleanTokenParserTest extends TestCase
             'exporter mark zwnj' => ["علامت\u{200C}دار", true, null],
             'exporter mark folded space' => ['علامت دار', true, null],
             'mark dash is explicit false' => ['-', false, null],
-            'فعال is false for hardware' => ['فعال', false, null],
+            'فعال is false in the inverted table' => ['فعال', false, null],
             'blank is not stated' => ['', null, null],
             'csv null is not stated' => ['\\N', null, null],
             'padded token is trimmed' => ['  خاموش  ', true, null],
@@ -74,12 +74,12 @@ class BooleanTokenParserTest extends TestCase
         ];
     }
 
-    #[DataProvider('hardwareCases')]
-    public function test_hardware_tokens_are_tri_state_and_folded(mixed $value, ?bool $expected, ?string $unknown): void
+    #[DataProvider('invertedCases')]
+    public function test_inverted_tokens_are_tri_state_and_folded(mixed $value, ?bool $expected, ?string $unknown): void
     {
         $this->assertSame(
             ['value' => $expected, 'unknown' => $unknown],
-            $this->hardwareParser()->parse($value),
+            $this->invertedParser()->parse($value),
         );
     }
 

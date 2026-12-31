@@ -33,9 +33,7 @@ beforeEach(function () {
     ]);
 
     $this->user = User::factory()->create(['n_code' => $this->person->n_code]);
-    $this->user->givePermissionTo('manage_hardware');
-    // /reports/* is gated by `manage_personnel` (routes/web.php) — the HTTP
-    // assertion below needs that permission in addition to manage_hardware.
+    // /reports/* is gated by `manage_personnel` (routes/web.php).
     $this->user->givePermissionTo('manage_personnel');
 
     // Membership (`user_units`) is the sole source of scope (#1830, owner
@@ -48,7 +46,6 @@ beforeEach(function () {
 
 test('report pages render successfully for authenticated user', function () {
     $pages = [
-        'reports.advanced' => '/reports/tickets',
         'reports.units' => '/reports/units',
         'reports.todos' => '/reports/todos',
         'reports.persons' => '/reports/persons',
@@ -98,19 +95,18 @@ test('map-no-boundary page renders without crash when boundary is missing', func
 
 test('reports pages render Persian labels', function () {
     Livewire::actingAs($this->user)
-        ->test('reports.advanced')
-        ->assertSee('گزارش تیکت‌ها');
+        ->test('reports.persons')
+        ->assertSee('گزارش پرسنل');
 });
 
-test('advanced reports page ships the Highcharts core and accessibility modules', function () {
-    $response = $this->actingAs($this->user)->get('/reports/tickets');
+test('persons report page ships the Highcharts core module', function () {
+    $response = $this->actingAs($this->user)->get('/reports/persons');
 
     $response->assertSee('js/chart/highcharts.js');
-    $response->assertSee('js/chart/accessibility.js');
 });
 
-test('advanced reports page does not ship the unused treemap, treegraph and exporting modules', function () {
-    $response = $this->actingAs($this->user)->get('/reports/tickets');
+test('persons report page does not ship the unused treemap, treegraph and exporting modules', function () {
+    $response = $this->actingAs($this->user)->get('/reports/persons');
 
     $response->assertDontSee('js/chart/treemap.js');
     $response->assertDontSee('js/chart/treegraph.js');

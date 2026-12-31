@@ -12,26 +12,25 @@ import type { Page } from '@playwright/test';
  * Probed DOM facts (not guessed):
  * - Sidebar sections = `.drawer-side summary` (collapsible), menu items = `.drawer-side a[href]`
  * - Forbidden navigation returns HTTP 403 with body "403 ... access rights"
- * - admin sidebar has 9 sections; unit_manager 4; expert/user 2
+ * - admin sidebar has 5 sections; unit_manager 2; expert/user 0 (تقویم is a plain item)
  */
 
-// Sidebar section titles each role should see (subset of the admin's 9).
-// NOTE: «گزارش‌ها» requires `manage_personnel` (routes/web.php) — expert/user
-// no longer see that section and would get 403 on /reports/*.
+// Sidebar section titles each role should see (subset of the admin's 5).
+// NOTE: «گزارش‌ها» requires `manage_personnel`/`manage_users` — expert/user
+// (calendar only) see no collapsible section at all, just the تقویم item.
 const EXPECTED_SECTIONS: Record<string, string[]> = {
   admin: [
-    'منابع انسانی', 'مدیریت تیکت‌ها', 'مدیریت سازمان', 'کار با نقشه',
-    'ابزارهای مدیریتی', 'سخت‌افزار', 'گزارش‌ها', 'مدیریت', 'راهنما و پشتیبانی',
+    'منابع انسانی', 'مدیریت سازمان', 'ابزارهای مدیریتی', 'گزارش‌ها', 'مدیریت',
   ],
-  // unit_manager: no HR, no maps, no IT tools, no management
-  unit_manager: ['مدیریت تیکت‌ها', 'مدیریت سازمان', 'گزارش‌ها', 'راهنما و پشتیبانی'],
-  expert: ['مدیریت تیکت‌ها', 'راهنما و پشتیبانی'],
-  user: ['مدیریت تیکت‌ها', 'راهنما و پشتیبانی'],
+  // unit_manager (organization + manage_personnel): org + reports only
+  unit_manager: ['مدیریت سازمان', 'گزارش‌ها'],
+  expert: [],
+  user: [],
 };
 
 // hrefs that must (or must not) appear in a role's sidebar.
 const EVERYONE_ITEMS = ['/profile', '/settings', '/users/changepassword', '/search'];
-const ADMIN_ONLY_ITEMS = ['/users', '/roles', '/permissions', '/hardware', '/tools', '/it/zabbix-devices'];
+const ADMIN_ONLY_ITEMS = ['/users', '/roles', '/permissions', '/tools', '/tools/backup', '/maintenance', '/hr-dashboard'];
 
 async function loginAs(page: Page, nCode: string) {
   await page.goto('/login');
@@ -82,7 +81,7 @@ test.describe('RBAC — sidebar menu per role', () => {
 });
 
 test.describe('RBAC — forbidden direct navigation returns 403', () => {
-  const FORBIDDEN_FOR_NON_ADMIN = ['/users', '/roles', '/permissions', '/hardware'];
+  const FORBIDDEN_FOR_NON_ADMIN = ['/users', '/roles', '/permissions', '/maintenance'];
 
   for (const [role, nCode] of Object.entries(ROLE_ACCOUNTS)) {
     if (role === 'admin') continue; // admin is allowed everywhere

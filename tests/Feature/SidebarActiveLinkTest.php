@@ -35,17 +35,11 @@ class SidebarActiveLinkTest extends TestCase
         '/search', '/dashboard',
         '/kargozini/estekhdams', '/kargozini/radifs',
         '/kargozini/tahsils', '/kargozini/semats',
-        '/tickets/new', '/tickets/new?category=bug',
-        '/tickets/new?category=support', '/tickets/inbox',
-        '/monitoring', '/todo', '/units',
+        '/todo', '/units',
         '/kargozini/persons', '/hr-dashboard', '/hr/org-chart',
-        '/disease', '/disease/create', '/disease/patients', '/disease/manage',
-        '/map', '/maps/unit', '/maps/route',
-        '/maps/route2', '/maps/county', '/maps/point',
-        '/it/networks', '/it/wireless', '/it/zabbix-devices',
-        '/tools', '/tools/backup', '/hardware', '/maintenance',
+        '/maintenance', '/tools', '/tools/backup',
         '/reports/units', '/reports/persons', '/reports/todos',
-        '/reports/map-no-boundary', '/reports/tickets',
+        '/reports/map-no-boundary',
         '/activity-log', '/users', '/roles',
         '/permissions', '/profile',
         '/users/changepassword', '/settings',
@@ -57,14 +51,12 @@ class SidebarActiveLinkTest extends TestCase
         $this->seed(PermissionSeeder::class);
         $this->withoutVite();
 
-        // `manage_diseases` گروه بیماری‌ها و `admin` آیتم بک‌آپ را رندر می‌کند؛
-        // بدون این دو، تست drift آن لینک‌ها را در DOM نمی‌بیند.
+        // همهٔ مجوزهای حفظ‌شده + نقش `admin` (آیتم بک‌آپ) تا تست drift همهٔ
+        // لینک‌ها را در DOM ببیند.
         ['user' => $user] = $this->createUserWithUnit([
-            'map', 'bw', 'manage_zabbix', 'manage_users', 'manage_hardware',
-            'manage_personnel', 'view_hr_dashboard', 'manage_org_chart',
-            'kargozini', 'organization', 'calendar', 'manage_roles',
-            'create_ticket', 'view_assigned_tickets', 'view_all_tickets',
-            'manage_diseases',
+            'kargozini', 'organization', 'op-cache', 'calendar',
+            'manage_users', 'manage_roles', 'manage_maintenance',
+            'view_hr_dashboard', 'manage_personnel', 'manage_org_chart',
         ], 'admin');
 
         $this->actingAs($user);
@@ -76,37 +68,35 @@ class SidebarActiveLinkTest extends TestCase
     public static function pageProvider(): array
     {
         return [
-            // صفحاتی که امروز چند هایلایت می‌گیرند (باگ اصلی)
-            '/maps/route' => ['/maps/route', '/maps/route'],
-            '/maps/route2' => ['/maps/route2', '/maps/route2'],
-            '/maps/point' => ['/maps/point', '/maps/point'],
-            '/maps/county' => ['/maps/county', '/maps/county'],
-            '/maps/unit' => ['/maps/unit', '/maps/unit'],
+            // والد و فرزندانش هر دو ورودی سایدبار دارند (#1531)
+            '/kargozini/estekhdams' => ['/kargozini/estekhdams', '/kargozini/estekhdams'],
+            '/kargozini/radifs' => ['/kargozini/radifs', '/kargozini/radifs'],
+            '/kargozini/tahsils' => ['/kargozini/tahsils', '/kargozini/tahsils'],
+            '/kargozini/semats' => ['/kargozini/semats', '/kargozini/semats'],
+            '/kargozini/persons' => ['/kargozini/persons', '/kargozini/persons'],
             '/users/changepassword' => ['/users/changepassword', '/users/changepassword'],
-            // #1531 — والد و فرزندانش هر دو ورودی سایدبار دارند
-            '/disease' => ['/disease', '/disease'],
-            '/disease/create' => ['/disease/create', '/disease/create'],
-            '/disease/manage' => ['/disease/manage', '/disease/manage'],
-            '/disease/patients' => ['/disease/patients', '/disease/patients'],
             '/tools' => ['/tools', '/tools'],
             '/tools/backup' => ['/tools/backup', '/tools/backup'],
             // ردیف مرزی: فرزند بدون ورودی مستقل → والد
-            '/tools/backup/full' => ['/tools/backup', '/tools/backup'],
+            '/tools/backup/full' => ['/tools/backup/full', '/tools/backup'],
             // صفحه‌ای که صفر هایلایت داشت
             '/dashboard' => ['/dashboard', '/dashboard'],
             // کوئری صفحهٔ جاری نباید هایلایت را بشکند (Livewire #[Url])
-            '/users?page=2' => ['/users', '/users'],
-            '/units?page=3' => ['/units', '/units'],
-            '/reports/tickets?days=7' => ['/reports/tickets', '/reports/tickets'],
-            '/monitoring?priority=high' => ['/monitoring', '/monitoring'],
+            '/users?page=2' => ['/users?page=2', '/users'],
+            '/units?page=3' => ['/units?page=3', '/units'],
+            '/reports/todos?days=7' => ['/reports/todos?days=7', '/reports/todos'],
+            '/kargozini/persons?page=2' => ['/kargozini/persons?page=2', '/kargozini/persons'],
             // صفحات فرزند بدون آیتم مستقل → والد
-            '/units/chart' => ['/units', '/units'],
-            '/units/export' => ['/units', '/units'],
-            '/units/7/map' => ['/units', '/units'],
-            // میان‌برهای کوئری‌دار: صفحهٔ واقعی همان /tickets/new است
-            '/tickets/new?category=bug' => ['/tickets/new', '/tickets/new'],
-            '/tickets/new?category=support' => ['/tickets/new', '/tickets/new'],
-            '/tickets/new' => ['/tickets/new', '/tickets/new'],
+            '/units/chart' => ['/units/chart', '/units'],
+            '/units/export' => ['/units/export', '/units'],
+            '/units/7/map' => ['/units/7/map', '/units'],
+            '/units/import' => ['/units/import', '/units'],
+            '/reports/units' => ['/reports/units', '/reports/units'],
+            '/reports/persons' => ['/reports/persons', '/reports/persons'],
+            '/reports/map-no-boundary' => ['/reports/map-no-boundary', '/reports/map-no-boundary'],
+            '/hr-dashboard' => ['/hr-dashboard', '/hr-dashboard'],
+            '/hr/org-chart' => ['/hr/org-chart', '/hr/org-chart'],
+            '/maintenance' => ['/maintenance', '/maintenance'],
         ];
     }
 

@@ -9,7 +9,7 @@ use Tests\TestCase;
  *
  * Issue #953 pinned the APP_KEY; the same repo also carried literal DB/Redis
  * passwords in `.env.example.pgsql`, `.env.testing` and `.env-example-github`,
- * and a literal Zabbix token in `.env.example`. Blanking them is step one; this
+ * and a literal API token in `.env.example`. Blanking them is step one; this
  * is the gate that stops them coming back.
  *
  * The rule is deliberately NOT "any non-empty value". `.env.example`
@@ -102,7 +102,7 @@ class EnvSecretGuardTest extends TestCase
 
     public function test_a_secret_shaped_key_left_empty_passes(): void
     {
-        $this->track('.env.testing', "APP_KEY=\nDB_PASSWORD=\nREDIS_PASSWORD=\nZABBIX_TOKEN=\n");
+        $this->track('.env.testing', "APP_KEY=\nDB_PASSWORD=\nREDIS_PASSWORD=\nAPI_TOKEN=\n");
 
         [$exit, $output] = $this->guard($this->sandbox);
 
@@ -181,7 +181,7 @@ class EnvSecretGuardTest extends TestCase
     {
         $this->track('.env.example.pgsql', "DB_PASSWORD=fake-literal-password-03\nDB_ROOT_PASSWORD=fake-literal-password-04\n");
         $this->track('.env.testing', "REDIS_PASSWORD=fake-literal-password-05\n");
-        $this->track('.env.example', "ZABBIX_TOKEN=fake-literal-token-06\n");
+        $this->track('.env.example', "API_TOKEN=fake-literal-token-06\n");
 
         [$exit, $output] = $this->guard($this->sandbox);
 
@@ -191,7 +191,7 @@ class EnvSecretGuardTest extends TestCase
             $this->assertStringContainsString($file, $output, "{$file} was not reported");
         }
 
-        foreach (['DB_PASSWORD', 'DB_ROOT_PASSWORD', 'REDIS_PASSWORD', 'ZABBIX_TOKEN'] as $key) {
+        foreach (['DB_PASSWORD', 'DB_ROOT_PASSWORD', 'REDIS_PASSWORD', 'API_TOKEN'] as $key) {
             $this->assertStringContainsString($key, $output, "{$key} was not reported");
         }
     }

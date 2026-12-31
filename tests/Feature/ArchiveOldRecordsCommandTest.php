@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Console\Commands\ArchiveOldRecords;
 use App\Models\ActivityLog;
 use App\Models\ActivityLogArchive;
-use App\Models\Ticket;
+use App\Models\Todo;
 use App\Models\User;
 use App\Services\ActivityLogService;
 use Illuminate\Database\QueryException;
@@ -76,7 +76,7 @@ class ArchiveOldRecordsCommandTest extends TestCase
      * Every other test here builds its fixture with `type => 'login'`, which
      * `ActivityLogService::login()` writes with NO json — so the archive
      * command's json columns were never exercised and the suite stayed green
-     * over a command that dies mid-chunk. The first ticket accept in this app
+     * over a command that dies mid-chunk. A todo update in this app
      * calls `ActivityLogService::updated()`, so THAT is the shape that has to
      * work.
      *
@@ -91,10 +91,10 @@ class ArchiveOldRecordsCommandTest extends TestCase
         $user = User::factory()->create();
 
         $log = ActivityLogService::updated(
-            new Ticket(['id' => 7]),
+            (new Todo)->forceFill(['id' => 7]),
             ['status' => 'open', 'title' => 'قبلی'],
             ['status' => 'closed', 'title' => 'جدید'],
-            'تیکت تغییر وضعیت'
+            'وظیفه تغییر وضعیت'
         );
         $log->forceFill(['created_at' => now()->subYears(2)])->save();
 
@@ -150,10 +150,10 @@ class ArchiveOldRecordsCommandTest extends TestCase
 
         for ($i = 0; $i < 3; $i++) {
             $log = ActivityLogService::updated(
-                new Ticket(['id' => $i]),
+                (new Todo)->forceFill(['id' => $i]),
                 ['status' => 'open'],
                 ['status' => 'closed'],
-                "تیکت {$i}"
+                "وظیفه {$i}"
             );
             $log->forceFill(['created_at' => now()->subYears(2)])->save();
         }
@@ -176,10 +176,10 @@ class ArchiveOldRecordsCommandTest extends TestCase
         $user = User::factory()->create();
 
         $log = ActivityLogService::updated(
-            new Ticket(['id' => 42]),
+            (new Todo)->forceFill(['id' => 42]),
             ['status' => 'open'],
             ['status' => 'closed'],
-            'تیکت خشک'
+            'وظیفه خشک'
         );
         $log->forceFill(['created_at' => now()->subYears(2)])->save();
 

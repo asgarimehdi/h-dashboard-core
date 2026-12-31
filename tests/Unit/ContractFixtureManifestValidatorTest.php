@@ -62,7 +62,7 @@ it('rejects manifest corruption, unsupported values and ambiguous failed states'
         'run id mismatch' => $manifest['run_id'] = str_repeat('b', 32),
         'unknown status' => $manifest['status'] = 'cleaned_elsewhere',
         'preparing run' => $manifest['status'] = 'preparing',
-        'unknown resource type' => $manifest['resources'][0]['type'] = 'ticket',
+        'unknown resource type' => $manifest['resources'][0]['type'] = 'unknown-resource',
         'invalid resource id' => $manifest['resources'][0]['id'] = '001',
         'duplicate resource' => $manifest['resources'][] = ['type' => 'tahsil', 'id' => '1'],
         'alias outside resources' => $manifest['aliases']['OUT'] = ['type' => 'unit', 'id' => '999'],

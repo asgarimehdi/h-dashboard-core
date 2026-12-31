@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Hardware;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Services\AccessService;
@@ -44,13 +43,11 @@ class RevokedUnitScopeTest extends TestCase
         config(['cache.default' => 'array']);
     }
 
-    private function makeHardwareInUnit(Unit $unit, string $pcName): Hardware
+    private function makePersonInUnit(Unit $unit, string $firstName): Person
     {
-        $person = Person::factory()->create(['u_id' => $unit->id]);
-
-        return Hardware::factory()->create([
-            'n_code' => $person->n_code,
-            'pc_name' => $pcName,
+        return Person::factory()->create([
+            'u_id' => $unit->id,
+            'f_name' => $firstName,
         ]);
     }
 
@@ -81,20 +78,20 @@ class RevokedUnitScopeTest extends TestCase
      */
     public function test_livewire_action_stops_seeing_a_revoked_session_unit(): void
     {
-        ['user' => $user, 'unit' => $revokedUnit] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user, 'unit' => $revokedUnit] = $this->createUserWithUnit(['kargozini']);
         $liveUnit = Unit::factory()->create();
         $user->units()->attach($liveUnit->id, ['role' => 'staff', 'is_primary' => false]);
 
-        $this->makeHardwareInUnit($revokedUnit, 'REVOKED-HW-B');
-        $this->makeHardwareInUnit($liveUnit, 'LIVE-HW-C');
+        $this->makePersonInUnit($revokedUnit, 'REVOKED-PERSON-B');
+        $this->makePersonInUnit($liveUnit, 'LIVE-PERSON-C');
 
         $this->actingAs($user);
         Session::put('current_unit_id', $revokedUnit->id);
 
         // Mount while the membership is still held, exactly like an open tab.
-        $component = Livewire::test('hardware.index')
-            ->assertSee('REVOKED-HW-B')
-            ->assertDontSee('LIVE-HW-C');
+        $component = Livewire::test('kargozini.person')
+            ->assertSee('REVOKED-PERSON-B')
+            ->assertDontSee('LIVE-PERSON-C');
 
         // An admin removes the membership. No page load follows.
         $user->units()->detach($revokedUnit->id);
@@ -105,8 +102,8 @@ class RevokedUnitScopeTest extends TestCase
         app()->forgetScopedInstances();
 
         $component->call('$refresh')
-            ->assertDontSee('REVOKED-HW-B')
-            ->assertSee('LIVE-HW-C');
+            ->assertDontSee('REVOKED-PERSON-B')
+            ->assertSee('LIVE-PERSON-C');
     }
 
     /**
@@ -117,24 +114,21 @@ class RevokedUnitScopeTest extends TestCase
      */
     public function test_stateful_api_call_stops_seeing_a_revoked_session_unit(): void
     {
-        ['user' => $user, 'unit' => $revokedUnit] = $this->createUserWithUnit(['map', 'manage_hardware']);
-        $revokedUnit->update(['lat' => 36.6, 'lng' => 48.5]);
+        ['user' => $user, 'unit' => $revokedUnit] = $this->createUserWithUnit(['organization']);
+        $revokedUnit->update(['name' => 'REVOKED-UNIT-B', 'lat' => 36.6, 'lng' => 48.5]);
 
-        $liveUnit = Unit::factory()->create(['lat' => 36.7, 'lng' => 48.6]);
+        $liveUnit = Unit::factory()->create(['name' => 'LIVE-UNIT-C', 'lat' => 36.7, 'lng' => 48.6]);
         $user->units()->attach($liveUnit->id, ['role' => 'staff', 'is_primary' => false]);
-
-        $this->makeHardwareInUnit($revokedUnit, 'REVOKED-HW-B');
-        $this->makeHardwareInUnit($liveUnit, 'LIVE-HW-C');
 
         $this->actingAs($user);
         Session::put('current_unit_id', $revokedUnit->id);
 
-        $before = $this->getJson('/api/gis/hardware?bbox=48,36,49,37', ['Referer' => url('/map')]);
+        $before = $this->getJson('/api/gis/units?bbox=48,36,49,37', ['Referer' => url('/dashboard')]);
         $before->assertOk();
 
-        $beforeNames = collect($before->json('features'))->pluck('properties.pc_name');
-        $this->assertContains('REVOKED-HW-B', $beforeNames);
-        $this->assertNotContains('LIVE-HW-C', $beforeNames);
+        $beforeNames = collect($before->json('features'))->pluck('properties.name');
+        $this->assertContains('REVOKED-UNIT-B', $beforeNames);
+        $this->assertNotContains('LIVE-UNIT-C', $beforeNames);
 
         $user->units()->detach($revokedUnit->id);
 
@@ -142,12 +136,12 @@ class RevokedUnitScopeTest extends TestCase
         // service the test container otherwise keeps (see the Livewire test).
         app()->forgetScopedInstances();
 
-        $after = $this->getJson('/api/gis/hardware?bbox=48,36,49,37', ['Referer' => url('/map')]);
+        $after = $this->getJson('/api/gis/units?bbox=48,36,49,37', ['Referer' => url('/dashboard')]);
         $after->assertOk();
 
-        $afterNames = collect($after->json('features'))->pluck('properties.pc_name');
-        $this->assertNotContains('REVOKED-HW-B', $afterNames);
-        $this->assertContains('LIVE-HW-C', $afterNames);
+        $afterNames = collect($after->json('features'))->pluck('properties.name');
+        $this->assertNotContains('REVOKED-UNIT-B', $afterNames);
+        $this->assertContains('LIVE-UNIT-C', $afterNames);
     }
 
     /**
@@ -206,7 +200,7 @@ class RevokedUnitScopeTest extends TestCase
      */
     public function test_bearer_token_scope_still_comes_from_live_memberships(): void
     {
-        ['user' => $user, 'unit' => $revokedUnit] = $this->createUserWithUnit(['map']);
+        ['user' => $user, 'unit' => $revokedUnit] = $this->createUserWithUnit(['organization']);
         $liveUnit = Unit::factory()->create(['lat' => 36.6, 'lng' => 48.5]);
         $revokedUnit->update(['lat' => 36.7, 'lng' => 48.6]);
         $user->units()->attach($liveUnit->id, ['role' => 'staff', 'is_primary' => false]);

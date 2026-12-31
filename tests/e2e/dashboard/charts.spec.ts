@@ -3,9 +3,9 @@ import { test, expect, login } from '../shared/fixtures';
 /**
  * Plan 011 — Dashboard charts
  * Probed DOM facts:
- * - Highcharts: #ticketTrendChart (areaspline) + #ticketStatusChart (pie)
- * - Renders .highcharts-root containers with .highcharts-point SVG nodes
- *   (35 total points across both charts when data present).
+ * - The main dashboard carries no Highcharts; the HR dashboard renders
+ *   #hrChartByUnit / #hrChartBySemat / #hrChartByTahsil / #hrChartByEstekhdam
+ *   bar charts (.highcharts-root containers with .highcharts-point nodes).
  * - Task progress card "وضعیت وظایف" with % bar; recent activity "آخرین فعالیت‌ها"
  *   with "مشاهده همه →" link to /activity-log.
  */
@@ -18,15 +18,21 @@ test.describe('dashboard charts', () => {
     await page.waitForTimeout(2500); // Highcharts async init
   });
 
-  test('receives trend and status charts render', async ({ page }) => {
-    await expect(page.locator('#ticketTrendChart')).toBeVisible();
-    await expect(page.locator('#ticketStatusChart')).toBeVisible();
+  test('HR dashboard bar charts render', async ({ page }) => {
+    await page.goto('/hr-dashboard');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2500); // Highcharts async init
+    await expect(page.locator('#hrChartByUnit')).toBeVisible();
+    await expect(page.locator('#hrChartBySemat')).toBeVisible();
     // Highcharts draws SVG containers.
     expect(await page.locator('.highcharts-root').count()).toBeGreaterThanOrEqual(2);
   });
 
   test('charts render SVG data points', async ({ page }) => {
-    // Pie + areaspline both produce .highcharts-point nodes.
+    await page.goto('/hr-dashboard');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2500); // Highcharts async init
+    // Bar series produce .highcharts-point nodes.
     expect(await page.locator('.highcharts-point').count()).toBeGreaterThan(0);
   });
 
@@ -36,6 +42,9 @@ test.describe('dashboard charts', () => {
     // CSP_ENFORCING the browser blocks that element (style-src-elem) and every
     // default fill resolves to black, so the documented fix ships the variables
     // through resources/css/app.css and sets `palette.injectCSS: false`.
+    await page.goto('/hr-dashboard');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2500); // Highcharts async init
     await expect(page.locator('style.highcharts-palette')).toHaveCount(0);
 
     const facts = await page.evaluate(() => ({

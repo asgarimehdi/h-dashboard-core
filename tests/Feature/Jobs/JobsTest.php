@@ -6,7 +6,6 @@ use App\Jobs\ArchiveActivityLogsJob;
 use App\Jobs\CleanNotificationsJob;
 use App\Jobs\GenerateDailyReportsJob;
 use App\Jobs\SendNotificationJob;
-use App\Jobs\SyncZabbixJob;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -564,14 +563,13 @@ class JobsTest extends TestCase
     }
 
     /**
-     * Guards the other direction: the two short jobs are correct on the default
-     * connection (30s < 90s), so a future edit pinning them has to be deliberate
+     * Guards the other direction: the short job is correct on the default
+     * connection (30s < 90s), so a future edit pinning it has to be deliberate
      * rather than a copy of the pattern above.
      */
     public function test_short_jobs_are_not_pinned_to_a_long_running_connection(): void
     {
         $jobs = [
-            new SyncZabbixJob,
             new SendNotificationJob(1, 'test', 'Test notification'),
         ];
 

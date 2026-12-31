@@ -2,21 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\Hardware;
-use App\Models\HardwareAudit;
 use App\Models\Notification;
-use App\Models\Person;
-use App\Models\Ticket;
-use App\Models\TicketComment;
 use App\Models\Todo;
-use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Support\Concerns\InteractsWithTestSetup;
@@ -92,25 +85,14 @@ class ApiAbilityTest extends TestCase
     private function flutterAbilities(): array
     {
         return [
-            'units:read',
-            'hardware:read', 'hardware:write',
-            'tickets:read', 'tickets:write',
+            'units:read', 'units:write',
             'persons:read', 'persons:write',
             'todos:read', 'todos:write',
             'hr:read',
-            'notifications:read',
+            'notifications:read', 'notifications:write',
             'gis:read',
             'reports:read',
-            'traffic:read',
         ];
-    }
-
-    private function createHardwareForUnit(int $unitId, array $data = []): Hardware
-    {
-        $person = Person::factory()->create(['u_id' => $unitId]);
-        $data['n_code'] = $person->n_code;
-
-        return Hardware::factory()->create($data);
     }
 
     // ──────────────────────────────────────────────
@@ -119,7 +101,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_units_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read']);
+        $token = $this->createTokenWithAbilities(['notifications:read']);
         $this->apiGet('/api/units', $token)->assertForbidden();
     }
 
@@ -157,362 +139,12 @@ class ApiAbilityTest extends TestCase
     }
 
     // ──────────────────────────────────────────────
-    // Hardware
-    // ──────────────────────────────────────────────
-
-    public function test_hardware_read_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['units:read']);
-        $this->apiGet('/api/hardware', $token)->assertForbidden();
-    }
-
-    public function test_hardware_read_allowed_with_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['hardware:read'], ['manage_hardware']);
-        $this->apiGet('/api/hardware', $token)->assertOk();
-    }
-
-    public function test_hardware_write_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['hardware:read'], ['manage_hardware']);
-        $this->apiPost('/api/hardware', ['n_code' => '123', 'pc_name' => 'test'], $token)->assertForbidden();
-    }
-
-    public function test_hardware_audit_rollback_denied_with_read_only_token(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['manage_hardware']);
-        $hardware = $this->createHardwareForUnit($user->units->first()->id);
-        $hardware->update(['cpu' => 'Intel i7']);
-        $audit = HardwareAudit::where('hardware_id', $hardware->id)
-            ->where('action', 'updated')
-            ->first();
-
-        $token = $user->createToken('test-token', ['hardware:read'])->plainTextToken;
-        $this->apiPost("/api/hardware/{$hardware->id}/audits/{$audit->id}/rollback", ['field' => 'cpu'], $token)->assertForbidden();
-    }
-
-    public function test_hardware_audit_rollback_allowed_with_write_ability(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['manage_hardware']);
-        $hardware = $this->createHardwareForUnit($user->units->first()->id);
-        $hardware->update(['cpu' => 'Intel i7']);
-        $audit = HardwareAudit::where('hardware_id', $hardware->id)
-            ->where('action', 'updated')
-            ->first();
-
-        $token = $user->createToken('test-token', ['hardware:read', 'hardware:write'])->plainTextToken;
-        $response = $this->apiPost("/api/hardware/{$hardware->id}/audits/{$audit->id}/rollback", ['field' => 'cpu'], $token);
-        $this->assertNotEquals(403, $response->getStatusCode());
-    }
-
-    public function test_hardware_audit_restore_record_denied_with_read_only_token(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['manage_hardware']);
-        $hardware = $this->createHardwareForUnit($user->units->first()->id);
-        $createdAudit = HardwareAudit::where('hardware_id', $hardware->id)
-            ->where('action', 'created')
-            ->first();
-        $hardware->forceDelete();
-
-        $token = $user->createToken('test-token', ['hardware:read'])->plainTextToken;
-        $this->apiPost("/api/hardware/audits/{$createdAudit->id}/restore-record", [], $token)->assertForbidden();
-    }
-
-    public function test_hardware_audit_restore_record_allowed_with_write_ability(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['manage_hardware']);
-        $hardware = $this->createHardwareForUnit($user->units->first()->id);
-        $createdAudit = HardwareAudit::where('hardware_id', $hardware->id)
-            ->where('action', 'created')
-            ->first();
-        $hardware->forceDelete();
-
-        $token = $user->createToken('test-token', ['hardware:read', 'hardware:write'])->plainTextToken;
-        $response = $this->apiPost("/api/hardware/audits/{$createdAudit->id}/restore-record", [], $token);
-        $this->assertNotEquals(403, $response->getStatusCode());
-    }
-
-    // ──────────────────────────────────────────────
-    // Tickets
-    // ──────────────────────────────────────────────
-
-    public function test_tickets_read_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['hardware:read'], ['view_all_tickets']);
-        $this->apiGet('/api/tickets', $token)->assertForbidden();
-    }
-
-    public function test_tickets_read_allowed_with_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['tickets:read'], ['view_all_tickets']);
-        $this->apiGet('/api/tickets', $token)->assertOk();
-    }
-
-    public function test_tickets_read_denied_without_permission(): void
-    {
-        $token = $this->createTokenWithAbilities(['tickets:read']);
-        $this->apiGet('/api/tickets', $token)->assertForbidden();
-    }
-
-    public function test_tickets_write_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['tickets:read'], ['create_ticket']);
-        $this->apiPost('/api/tickets', ['title' => 'Test'], $token)->assertForbidden();
-    }
-
-    // ──────────────────────────────────────────────
-    // Ticket writes do not require tickets:read (issue #895)
-    // ──────────────────────────────────────────────
-
-    /**
-     * Issue #895: the six ticket write routes and the five comment write routes
-     * used to sit INSIDE the outer `ability:tickets:read` group, and nested
-     * middleware is AND. The `user` role holds `create_ticket` only, so
-     * `getApiTokenAbilities()` minted `tickets:write` WITHOUT `tickets:read`
-     * and every write 403'd with "Invalid ability provided." — while the same
-     * account worked on the web UI, which gates `tickets/new` on `create_ticket`
-     * alone. The writes now have their own group; only the redundant read
-     * ability came off, the `permission:*` gates are untouched.
-     *
-     * This is the exact token shape `POST /api/login` produces, and the suite
-     * has never made this assertion.
-     */
-    public function test_user_role_token_can_create_ticket(): void
-    {
-        $this->seed(RoleSeeder::class);
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit([], 'user');
-
-        // #1523: the destination must be active and receiving.
-        $unit->update(['is_active' => true, 'can_receive_tickets' => true]);
-        // #2139: the caller's own unit is rejected; use a different eligible
-        // unit — exactly the case a `user`-role token could not discover
-        // before `GET /api/tickets/target-units` existed.
-        $target = Unit::factory()->create();
-        $target->update(['is_active' => true, 'can_receive_tickets' => true]);
-
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-
-        // Sanity: this role holds create_ticket and nothing that grants tickets:read.
-        $this->assertNotContains('tickets:read', $this->getTokenAbilities($token));
-
-        $this->apiPost('/api/tickets', [
-            'subject' => 'Created by a user-role token',
-            'content' => 'Body',
-            'priority' => 'normal',
-            'unit_id' => $target->id,
-        ], $token)->assertCreated();
-    }
-
-    public function test_ticket_read_still_denied_without_tickets_read_ability(): void
-    {
-        $this->seed(RoleSeeder::class);
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit([], 'user');
-        // A real row, so route-model binding resolves and the ability gate —
-        // not a 404 from the implicit binding — is what answers.
-        $ticket = Ticket::create([
-            'ticket_code' => 'T-895-READ',
-            'user_id' => $user->id,
-            'unit_id' => $unit->id,
-            'subject' => 'Readable only with tickets:read',
-            'content' => 'Body',
-            'priority' => 'normal',
-            'status' => 'created',
-        ]);
-
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-
-        // Lifting the read ability off the write group must not open the read routes.
-        $this->apiGet('/api/tickets', $token)->assertForbidden();
-        $this->apiGet("/api/tickets/{$ticket->id}", $token)->assertForbidden();
-        $this->apiGet("/api/tickets/{$ticket->id}/comments", $token)->assertForbidden();
-    }
-
-    /**
-     * Lifting `ability:tickets:read` off the write group makes five ticket
-     * handlers and one comment handler reachable by a token that previously
-     * could not reach them at all. Each of `assign`/`accept`/`complete` and
-     * comment-store is `UnitScopedRequest`-based and re-checks the unit
-     * itself, so a foreign `unit_id`/ticket must still be rejected — this
-     * block pins that, because a request shape that was previously
-     * impossible is exactly where a fail-open scope check would hide.
-     *
-     * `store` is the deliberate exception (#2139): it no longer scope-checks
-     * the destination, because ticket forwarding is cross-unit by design
-     * (#818) and `target-units` must agree with it. That contract is pinned
-     * by `test_ticket_store_allows_foreign_eligible_unit_with_write_only_ability`.
-     *
-     * The token is minted from `getApiTokenAbilities()` (what login issues) and
-     * carries only `tickets:write` — never `tickets:read`.
-     *
-     * `assign` and `complete` are gated on `manage_unit_tickets`, so the actor
-     * is granted it ON PURPOSE: otherwise the permission gate, not the unit
-     * scope, would be what answers 403 and the assertion would prove nothing
-     * (same reasoning as the #849 block in tests/Feature/UsersManagementTest.php).
-     */
-    private function createTicketWriterInOwnUnit(array $extraPermissions = []): array
-    {
-        $this->seed(RoleSeeder::class);
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(
-            array_merge(['create_ticket'], $extraPermissions),
-            'user'
-        );
-
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-        $this->assertNotContains('tickets:read', $this->getTokenAbilities($token));
-
-        return ['user' => $user, 'unit' => $unit, 'token' => $token];
-    }
-
-    private function createTicketInUnit(int $unitId, array $overrides = []): Ticket
-    {
-        return Ticket::create(array_merge([
-            'ticket_code' => 'T-'.Str::upper(Str::random(8)),
-            'user_id' => null,
-            'unit_id' => $unitId,
-            'subject' => 'Scope probe',
-            'content' => 'Body',
-            'priority' => 'normal',
-            'status' => 'created',
-        ], $overrides));
-    }
-
-    public function test_ticket_store_allows_foreign_eligible_unit_with_write_only_ability(): void
-    {
-        ['user' => $user, 'token' => $token] = $this->createTicketWriterInOwnUnit();
-        $foreignUnit = Unit::factory()->create();
-        // #1523: the foreign unit must be a valid destination.
-        $foreignUnit->update(['is_active' => true, 'can_receive_tickets' => true]);
-
-        // #2139: cross-unit referral is intentional (#818); a write-only token
-        // that reaches the handler may target any eligible unit. It must still
-        // be the eligibility rule — not the ability gate — that decides.
-        $this->apiPost('/api/tickets', [
-            'subject' => 'Foreign unit',
-            'content' => 'Body',
-            'priority' => 'normal',
-            'unit_id' => $foreignUnit->id,
-        ], $token)
-            ->assertCreated()
-            ->assertJsonPath('data.unit.id', $foreignUnit->id);
-
-        $this->assertDatabaseHas('tickets', ['subject' => 'Foreign unit', 'unit_id' => $foreignUnit->id]);
-        $this->assertSame(1, Ticket::count());
-        $this->assertNotNull($user->id);
-    }
-
-    public function test_ticket_assign_rejects_foreign_unit_with_write_only_ability(): void
-    {
-        ['token' => $token] = $this->createTicketWriterInOwnUnit(['manage_unit_tickets']);
-        $foreignUnit = Unit::factory()->create();
-        $ticket = $this->createTicketInUnit($foreignUnit->id);
-        ['user' => $assignee] = $this->createUserWithUnit();
-
-        $this->apiPost("/api/tickets/{$ticket->id}/assign", [
-            'assignee_id' => $assignee->id,
-        ], $token)
-            ->assertForbidden()
-            ->assertJson(['message' => 'Unit not accessible.']);
-
-        $this->assertNull($ticket->fresh()->current_assignee_id);
-    }
-
-    public function test_ticket_accept_rejects_foreign_unit_with_write_only_ability(): void
-    {
-        ['user' => $user, 'token' => $token] = $this->createTicketWriterInOwnUnit();
-        $foreignUnit = Unit::factory()->create();
-        $ticket = $this->createTicketInUnit($foreignUnit->id, ['user_id' => $user->id]);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/accept", [], $token)
-            ->assertForbidden()
-            ->assertJson(['message' => 'Unit not accessible.']);
-
-        $this->assertSame('created', $ticket->fresh()->status);
-    }
-
-    public function test_ticket_complete_rejects_foreign_unit_with_write_only_ability(): void
-    {
-        ['user' => $user, 'token' => $token] = $this->createTicketWriterInOwnUnit(['manage_unit_tickets']);
-        $foreignUnit = Unit::factory()->create();
-        $ticket = $this->createTicketInUnit($foreignUnit->id, [
-            'user_id' => $user->id,
-            'status' => 'accepted',
-            'accepted_at' => now(),
-        ]);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/complete", [], $token)
-            ->assertForbidden()
-            ->assertJson(['message' => 'Unit not accessible.']);
-
-        $this->assertSame('accepted', $ticket->fresh()->status);
-    }
-
-    public function test_ticket_reject_rejects_foreign_unit_with_write_only_ability(): void
-    {
-        ['token' => $token] = $this->createTicketWriterInOwnUnit(['manage_unit_tickets']);
-        $foreignUnit = Unit::factory()->create();
-        $ticket = $this->createTicketInUnit($foreignUnit->id);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/reject", [], $token)
-            ->assertForbidden()
-            ->assertJson(['message' => 'Unit not accessible.']);
-
-        $this->assertSame('created', $ticket->fresh()->status);
-    }
-
-    public function test_ticket_forward_rejects_foreign_unit_with_write_only_ability(): void
-    {
-        ['token' => $token] = $this->createTicketWriterInOwnUnit(['manage_unit_tickets']);
-        $foreignUnit = Unit::factory()->create();
-        $target = Unit::factory()->create(['is_active' => true, 'can_receive_tickets' => true]);
-        $ticket = $this->createTicketInUnit($foreignUnit->id);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/forward", [
-            'unit_id' => $target->id,
-        ], $token)
-            ->assertForbidden()
-            ->assertJson(['message' => 'Unit not accessible.']);
-
-        $this->assertSame($foreignUnit->id, $ticket->fresh()->unit_id);
-    }
-
-    public function test_ticket_reject_and_forward_denied_without_write_ability(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_unit_tickets'], 'admin');
-        $target = Unit::factory()->create(['is_active' => true, 'can_receive_tickets' => true]);
-        $ticket = $this->createTicketInUnit($unit->id);
-
-        $token = $user->createToken('read-only', ['tickets:read'])->plainTextToken;
-
-        $this->apiPost("/api/tickets/{$ticket->id}/reject", [], $token)->assertForbidden();
-        $this->apiPost("/api/tickets/{$ticket->id}/forward", ['unit_id' => $target->id], $token)->assertForbidden();
-
-        $fresh = $ticket->fresh();
-        $this->assertSame('created', $fresh->status);
-        $this->assertSame($unit->id, $fresh->unit_id);
-    }
-
-    public function test_ticket_comment_store_rejects_foreign_unit_with_write_only_ability(): void
-    {
-        ['user' => $user, 'token' => $token] = $this->createTicketWriterInOwnUnit();
-        $foreignUnit = Unit::factory()->create();
-        $ticket = $this->createTicketInUnit($foreignUnit->id, ['user_id' => $user->id]);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/comments", [
-            'body' => 'Should never land',
-        ], $token)
-            ->assertForbidden()
-            ->assertJson(['message' => 'Ticket not accessible.']);
-
-        $this->assertSame(0, TicketComment::count());
-    }
-
-    // ──────────────────────────────────────────────
     // Persons
     // ──────────────────────────────────────────────
 
     public function test_persons_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read']);
+        $token = $this->createTokenWithAbilities(['notifications:read']);
         $this->apiGet('/api/persons', $token)->assertForbidden();
     }
 
@@ -534,7 +166,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_todos_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read'], ['calendar']);
+        $token = $this->createTokenWithAbilities(['notifications:read'], ['calendar']);
         $this->apiGet('/api/todos', $token)->assertForbidden();
     }
 
@@ -626,7 +258,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_hr_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read'], ['view_hr_dashboard']);
+        $token = $this->createTokenWithAbilities(['notifications:read'], ['view_hr_dashboard']);
         $this->apiGet('/api/hr/stats', $token)->assertForbidden();
     }
 
@@ -648,7 +280,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_reports_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read']);
+        $token = $this->createTokenWithAbilities(['notifications:read']);
         $this->apiGet('/api/reports/units', $token)->assertForbidden();
     }
 
@@ -664,7 +296,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_notifications_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read']);
+        $token = $this->createTokenWithAbilities(['units:read']);
         $this->apiGet('/api/notifications', $token)->assertForbidden();
     }
 
@@ -677,8 +309,8 @@ class ApiAbilityTest extends TestCase
     /**
      * Issue #1002: mutations are gated behind their own `notifications:write`
      * ability, so a read-only token keeps its 200s on the two GETs and gets
-     * a 403 on both POSTs — the endpoint group stays bifurcated like tickets
-     * and persons already are.
+     * a 403 on both POSTs — the endpoint group stays bifurcated like persons
+     * already is.
      */
     public function test_notifications_read_only_token_denied_on_writes(): void
     {
@@ -744,125 +376,50 @@ class ApiAbilityTest extends TestCase
 
     public function test_gis_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['hardware:read'], ['map']);
-        $this->apiGet('/api/gis/stats', $token)->assertForbidden();
+        $token = $this->createTokenWithAbilities(['units:read'], ['organization']);
+        $this->apiGet('/api/gis/units', $token)->assertForbidden();
     }
 
     public function test_gis_read_allowed_with_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['gis:read'], ['map']);
-        $this->apiGet('/api/gis/stats', $token)->assertOk();
+        $token = $this->createTokenWithAbilities(['gis:read'], ['organization']);
+        $this->apiGet('/api/gis/units', $token)->assertOk();
+    }
+
+    public function test_gis_clusters_allowed_with_ability(): void
+    {
+        $token = $this->createTokenWithAbilities(['gis:read'], ['organization']);
+        $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
 
     public function test_gis_read_denied_without_permission(): void
     {
         $token = $this->createTokenWithAbilities(['gis:read']);
-        $this->apiGet('/api/gis/stats', $token)->assertForbidden();
+        $this->apiGet('/api/gis/units', $token)->assertForbidden();
     }
 
     /**
-     * Issue #895: `getApiTokenAbilities()` grants `gis:read` on `map|bw`, but the
-     * route group asked for `role_or_permission:map` alone, so a `bw`-only
-     * holder received an ability no route would accept. The gate now matches the
-     * grant — the same `map|bw` the traffic group at routes/api.php:70 already
-     * uses and the `AGENTS.md` web-route precedent.
+     * `organization` is the permission that mints `gis:read`
+     * (ApiAbilities::MAP), and the route group gates on the same permission —
+     * a login-shaped token must pass both halves.
      */
-    public function test_bw_permission_can_access_gis_read(): void
+    public function test_organization_permission_token_can_access_gis_read(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['bw']);
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['organization']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
-        $this->apiGet('/api/gis/stats', $token)
-            ->assertOk()
-            ->assertJsonStructure(['units', 'hardware', 'open_tickets'])
-            ->assertJsonPath('hardware', null)
-            ->assertJsonPath('open_tickets', null);
-    }
-
-    /**
-     * #1743 / #2469: a `bw`-only account keeps unit geography, loses the data.
-     *
-     * The GIS group used to be one uniform gate, so `map|bw` alone exposed the
-     * hardware inventory and the ticket subjects. The two data routes now
-     * require the same permission the app enforces for that data elsewhere
-     * (`/api/hardware`, `/api/tickets`), and `/stats` returns null for the two
-     * data counts when the caller lacks their permission (#2469). The unit
-     * aggregate and the disease layer stay untouched.
-     */
-    public function test_bw_only_holder_is_forbidden_from_gis_data_endpoints(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['bw']);
-        $abilities = $user->getApiTokenAbilities();
-        $this->assertContains('gis:read', $abilities); // grant unchanged (#895)
-        $token = $user->createToken('flutter-app', $abilities)->plainTextToken;
-
-        $this->apiGet('/api/gis/hardware', $token)->assertForbidden();
-        $this->apiGet('/api/gis/tickets', $token)->assertForbidden();
-
-        foreach (['units', 'clusters'] as $endpoint) {
-            $this->apiGet("/api/gis/{$endpoint}", $token)->assertOk();
-        }
-
-        $this->apiGet('/api/gis/stats', $token)
-            ->assertOk()
-            ->assertJsonStructure(['units', 'hardware', 'open_tickets'])
-            ->assertJsonPath('hardware', null)
-            ->assertJsonPath('open_tickets', null);
-
-        $this->apiGet('/api/gis/diseases', $token)->assertOk(); // disease routes untouched
-    }
-
-    /** #1743 / #2469: a `map`-only account loses the data layers and stats counts too. */
-    public function test_map_only_holder_is_forbidden_from_gis_data_endpoints(): void
-    {
-        $token = $this->createTokenWithAbilities(['gis:read'], ['map']);
-
-        $this->apiGet('/api/gis/hardware', $token)->assertForbidden();
-        $this->apiGet('/api/gis/tickets', $token)->assertForbidden();
+        $this->assertContains('gis:read', $this->getTokenAbilities($token));
         $this->apiGet('/api/gis/units', $token)->assertOk();
-        $this->apiGet('/api/gis/stats', $token)
-            ->assertOk()
-            ->assertJsonStructure(['units', 'hardware', 'open_tickets'])
-            ->assertJsonPath('hardware', null)
-            ->assertJsonPath('open_tickets', null);
+        $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
 
-    /** #1743: nested middleware is AND — a data permission without `map|bw` is not enough. */
-    public function test_manage_hardware_alone_is_not_enough_without_the_gis_gate(): void
+    /** Nested middleware is AND — `gis:read` without `organization` is not enough. */
+    public function test_manage_personnel_alone_is_not_enough_without_the_gis_gate(): void
     {
-        $token = $this->createTokenWithAbilities(['gis:read'], ['manage_hardware']);
+        $token = $this->createTokenWithAbilities(['gis:read'], ['manage_personnel']);
 
-        $this->apiGet('/api/gis/hardware', $token)->assertForbidden();
-    }
-
-    /**
-     * #1743 verdict pin: `/gis/tickets` mirrors `/api/tickets` exactly — the
-     * `view_assigned_tickets|view_all_tickets` union, with no extra
-     * assignment filter invented for GIS.
-     */
-    public function test_view_assigned_tickets_holder_may_read_gis_tickets(): void
-    {
-        $token = $this->createTokenWithAbilities(['gis:read'], ['map', 'view_assigned_tickets']);
-
-        $this->apiGet('/api/gis/tickets', $token)->assertOk();
-    }
-
-    // ──────────────────────────────────────────────
-    // Traffic
-    // ──────────────────────────────────────────────
-
-    public function test_traffic_read_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['hardware:read']);
-        $this->apiGet('/api/zabbix/multi-latest', $token)->assertForbidden();
-    }
-
-    public function test_traffic_read_allowed_with_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['traffic:read'], ['map']);
-        // Multi-latest requires item_ids — 422 means ability check passed, validation ran next
-        $response = $this->apiGet('/api/zabbix/multi-latest', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
+        $this->apiGet('/api/gis/units', $token)->assertForbidden();
+        $this->apiGet('/api/gis/clusters', $token)->assertForbidden();
     }
 
     // ──────────────────────────────────────────────
@@ -873,25 +430,21 @@ class ApiAbilityTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithUnit(
             permissions: [
-                'view_all_tickets', 'create_ticket', 'manage_unit_tickets',
-                'calendar', 'view_hr_dashboard', 'map',
-                'organization', 'manage_hardware', 'manage_personnel',
+                'calendar', 'view_hr_dashboard', 'manage_org_chart',
+                'organization', 'manage_personnel',
             ]
         );
         $token = $user->createToken('legacy', ['*'])->plainTextToken;
 
         $this->apiGet('/api/units', $token)->assertOk();
-        $this->apiGet('/api/hardware', $token)->assertOk();
-        $this->apiGet('/api/tickets', $token)->assertOk();
         $this->apiGet('/api/persons', $token)->assertOk();
         $this->apiGet('/api/todos', $token)->assertOk();
         $this->apiGet('/api/hr/stats', $token)->assertOk();
+        $this->apiGet('/api/hr/org-chart', $token)->assertOk();
         $this->apiGet('/api/reports/units', $token)->assertOk();
         $this->apiGet('/api/notifications', $token)->assertOk();
-        $this->apiGet('/api/gis/stats', $token)->assertOk();
-        // Multi-latest requires item_ids — 422 means ability check passed
-        $response = $this->apiGet('/api/zabbix/multi-latest', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
+        $this->apiGet('/api/gis/units', $token)->assertOk();
+        $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
 
     // ──────────────────────────────────────────────
@@ -902,27 +455,21 @@ class ApiAbilityTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithUnit(
             permissions: [
-                'view_all_tickets', 'create_ticket', 'manage_unit_tickets',
-                'calendar', 'view_hr_dashboard', 'map',
-                'organization', 'manage_hardware', 'manage_personnel',
+                'calendar', 'view_hr_dashboard', 'manage_org_chart',
+                'organization', 'manage_personnel',
             ]
         );
         $token = $user->createToken('flutter', $this->flutterAbilities())->plainTextToken;
 
         $this->apiGet('/api/units', $token)->assertOk();
-        $this->apiGet('/api/hardware', $token)->assertOk();
-        $this->apiGet('/api/hardware/stats', $token)->assertOk();
-        $this->apiGet('/api/tickets', $token)->assertOk();
         $this->apiGet('/api/persons', $token)->assertOk();
         $this->apiGet('/api/todos', $token)->assertOk();
         $this->apiGet('/api/hr/stats', $token)->assertOk();
         $this->apiGet('/api/hr/org-chart', $token)->assertOk();
         $this->apiGet('/api/reports/units', $token)->assertOk();
         $this->apiGet('/api/notifications', $token)->assertOk();
-        $this->apiGet('/api/gis/stats', $token)->assertOk();
-        // Multi-latest requires item_ids — 422 means ability check passed
-        $response = $this->apiGet('/api/zabbix/multi-latest', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
+        $this->apiGet('/api/gis/units', $token)->assertOk();
+        $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
 
     // ──────────────────────────────────────────────
@@ -966,43 +513,45 @@ class ApiAbilityTest extends TestCase
 
     public function test_user_role_token_carries_only_its_own_abilities(): void
     {
-        // user role has only 'create_ticket' permission
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket']);
+        // user role has only the 'calendar' permission
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
 
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
         $this->assertContains('notifications:read', $abilities);
-        $this->assertContains('tickets:write', $abilities); // from create_ticket
-        $this->assertNotContains('hardware:read', $abilities);
+        $this->assertContains('notifications:write', $abilities);
+        $this->assertContains('todos:read', $abilities); // from calendar
+        $this->assertContains('todos:write', $abilities); // from calendar
         $this->assertNotContains('reports:read', $abilities);
         $this->assertNotContains('persons:read', $abilities);
         $this->assertNotContains('units:read', $abilities);
-        $this->assertNotContains('todos:read', $abilities);
         $this->assertNotContains('hr:read', $abilities);
         $this->assertNotContains('gis:read', $abilities);
-        $this->assertNotContains('traffic:read', $abilities);
     }
 
-    public function test_expert_role_token_includes_tickets_read(): void
+    public function test_expert_role_token_carries_only_its_own_abilities(): void
     {
-        // expert role has create_ticket + view_assigned_tickets
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket', 'view_assigned_tickets']);
+        // expert role has only the 'calendar' permission, like user
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
 
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
-        $this->assertContains('tickets:read', $abilities); // from view_assigned_tickets
-        $this->assertContains('tickets:write', $abilities); // from create_ticket
-        $this->assertNotContains('hardware:read', $abilities);
+        $this->assertContains('todos:read', $abilities);
+        $this->assertContains('todos:write', $abilities);
+        $this->assertNotContains('units:read', $abilities);
+        $this->assertNotContains('persons:read', $abilities);
         $this->assertNotContains('reports:read', $abilities);
+        $this->assertNotContains('hr:read', $abilities);
+        $this->assertNotContains('gis:read', $abilities);
     }
 
     public function test_unit_manager_role_token_includes_reports_and_units(): void
     {
-        // unit_manager has: create_ticket, manage_unit_tickets, view_assigned_tickets, organization, manage_personnel
+        // unit_manager has: organization, manage_personnel
         ['user' => $user] = $this->createUserWithUnit(
-            permissions: ['create_ticket', 'manage_unit_tickets', 'view_assigned_tickets', 'organization', 'manage_personnel']
+            permissions: ['organization', 'manage_personnel']
         );
 
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
@@ -1010,24 +559,21 @@ class ApiAbilityTest extends TestCase
 
         $this->assertContains('units:read', $abilities);
         $this->assertContains('units:write', $abilities);
-        $this->assertContains('tickets:read', $abilities);
-        $this->assertContains('tickets:write', $abilities);
+        $this->assertContains('gis:read', $abilities); // from organization
         $this->assertContains('persons:read', $abilities); // from manage_personnel
         $this->assertContains('persons:write', $abilities); // from manage_personnel
         $this->assertContains('reports:read', $abilities); // from manage_personnel
-        $this->assertNotContains('hardware:read', $abilities);
+        $this->assertNotContains('todos:read', $abilities);
         $this->assertNotContains('hr:read', $abilities);
-        $this->assertNotContains('gis:read', $abilities);
-        $this->assertNotContains('traffic:read', $abilities);
     }
 
     public function test_admin_role_token_includes_all_abilities(): void
     {
         // admin gets all permissions via RoleSeeder::syncPermissions(Permission::all())
         ['user' => $user] = $this->createUserWithUnit(permissions: [
-            'view_all_tickets', 'create_ticket', 'manage_unit_tickets',
-            'calendar', 'view_hr_dashboard', 'map',
-            'organization', 'manage_hardware', 'manage_personnel',
+            'kargozini', 'organization', 'op-cache', 'calendar',
+            'manage_users', 'manage_roles', 'manage_maintenance',
+            'view_hr_dashboard', 'manage_personnel', 'manage_org_chart',
         ]);
 
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
@@ -1035,15 +581,12 @@ class ApiAbilityTest extends TestCase
 
         $expected = [
             'units:read', 'units:write',
-            'hardware:read', 'hardware:write',
-            'tickets:read', 'tickets:write',
             'persons:read', 'persons:write',
             'todos:read', 'todos:write',
             'hr:read',
-            'notifications:read',
+            'notifications:read', 'notifications:write',
             'gis:read',
             'reports:read',
-            'traffic:read',
         ];
 
         foreach ($expected as $ability) {
@@ -1065,142 +608,52 @@ class ApiAbilityTest extends TestCase
     }
 
     // ──────────────────────────────────────────────
-    // tickets:write is minted from manage_unit_tickets too (#1867)
-    // ──────────────────────────────────────────────
-
-    public function test_manage_unit_tickets_only_token_can_update_and_complete(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_unit_tickets']);
-
-        $ticket = $this->createTicketInUnit($unit->id, [
-            'current_assignee_id' => $user->id,
-            'status' => 'accepted',
-            'accepted_at' => now(),
-        ]);
-
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-        $abilities = $this->getTokenAbilities($token);
-
-        $this->assertContains('tickets:write', $abilities);
-        $this->assertNotContains('tickets:read', $abilities);
-
-        // Both routes are gated on permission:manage_unit_tickets.
-        $this->apiPut("/api/tickets/{$ticket->id}", [
-            'subject' => 'Edited by a unit manager',
-        ], $token)
-            ->assertOk()
-            ->assertJson(['data' => ['subject' => 'Edited by a unit manager']]);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/complete", [], $token)
-            ->assertOk()
-            ->assertJson(['data' => ['status' => 'completed']]);
-
-        $this->assertSame('completed', $ticket->fresh()->status);
-    }
-
-    public function test_token_without_create_or_manage_unit_tickets_still_cannot_complete(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
-
-        $ticket = $this->createTicketInUnit($unit->id, [
-            'current_assignee_id' => $user->id,
-            'status' => 'accepted',
-            'accepted_at' => now(),
-        ]);
-
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-
-        $this->assertNotContains('tickets:write', $this->getTokenAbilities($token));
-
-        $this->apiPost("/api/tickets/{$ticket->id}/complete", [], $token)
-            ->assertForbidden()
-            // Sanctum's CheckAbilities message — proves the ability gate,
-            // not some later 403, is what answered.
-            ->assertJson(['message' => 'Invalid ability provided.']);
-
-        $this->assertSame('accepted', $ticket->fresh()->status);
-    }
-
-    public function test_manage_unit_tickets_only_token_does_not_open_create_or_accept(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_unit_tickets']);
-        $unit->update(['is_active' => true, 'can_receive_tickets' => true]);
-
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-        $this->assertContains('tickets:write', $this->getTokenAbilities($token));
-
-        // The ability now passes, so this 403 is the permission:create_ticket gate.
-        $this->apiPost('/api/tickets', [
-            'subject' => 'Must not be created',
-            'content' => 'Body',
-            'priority' => 'normal',
-            'unit_id' => $unit->id,
-        ], $token)->assertForbidden();
-
-        $this->assertDatabaseMissing('tickets', ['subject' => 'Must not be created']);
-
-        // accept also stays behind permission:create_ticket.
-        $ticket = $this->createTicketInUnit($unit->id, [
-            'user_id' => $user->id,
-            'current_assignee_id' => $user->id,
-            'status' => 'forwarded',
-        ]);
-
-        $this->apiPost("/api/tickets/{$ticket->id}/accept", [], $token)->assertForbidden();
-        $this->assertSame('forwarded', $ticket->fresh()->status);
-    }
-
-    // ──────────────────────────────────────────────
     // New Spatie gates on read groups (Plan 003)
     // ──────────────────────────────────────────────
 
     public function test_user_role_cannot_access_reports_read(): void
     {
-        // user role has only create_ticket → no manage_personnel → 403 on /api/reports/*
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket']);
+        // user role has only calendar → no manage_personnel → 403 on /api/reports/*
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/reports/units', $token)->assertForbidden();
         $this->apiGet('/api/reports/todos', $token)->assertForbidden();
-        $this->apiGet('/api/reports/tickets', $token)->assertForbidden();
     }
 
-    public function test_user_role_cannot_access_hardware_read(): void
+    public function test_user_role_cannot_access_hr_read(): void
     {
-        // user role has only create_ticket → no manage_hardware → 403 on /api/hardware
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket']);
+        // user role has only calendar → no view_hr_dashboard → 403 on /api/hr/*
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
-        $this->apiGet('/api/hardware', $token)->assertForbidden();
-        $this->apiGet('/api/hardware/stats', $token)->assertForbidden();
+        $this->apiGet('/api/hr/stats', $token)->assertForbidden();
+        $this->apiGet('/api/hr/org-chart', $token)->assertForbidden();
     }
 
     public function test_user_role_cannot_access_units_read(): void
     {
-        // user role has only create_ticket → no organization → 403 on /api/units
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket']);
+        // user role has only calendar → no organization → 403 on /api/units
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/units', $token)->assertForbidden();
     }
 
-    public function test_user_role_cannot_access_zabbix_read(): void
+    public function test_user_role_cannot_access_gis_read(): void
     {
-        // user role has only create_ticket → no map|bw → 403 on /api/zabbix/*
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket']);
+        // user role has only calendar → no organization → 403 on /api/gis/*
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
-        // Multi-latest requires item_ids — 422 means gate passed, validation ran next
-        $response = $this->apiGet('/api/zabbix/multi-latest', $token);
-        $this->assertEquals(403, $response->getStatusCode());
-
-        $this->apiGet('/api/zabbix/traffic', $token)->assertForbidden();
+        $this->apiGet('/api/gis/units', $token)->assertForbidden();
+        $this->apiGet('/api/gis/clusters', $token)->assertForbidden();
     }
 
     public function test_user_role_cannot_access_persons_read(): void
     {
-        // user role has only create_ticket → no kargozini|manage_personnel → 403 on /api/persons
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['create_ticket']);
+        // user role has only calendar → no kargozini|manage_personnel → 403 on /api/persons
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/persons', $token)->assertForbidden();
@@ -1215,32 +668,13 @@ class ApiAbilityTest extends TestCase
         $this->apiGet('/api/persons', $token)->assertOk();
     }
 
-    public function test_map_permission_can_access_zabbix_read(): void
+    public function test_organization_permission_can_access_gis_read(): void
     {
-        // map permission grants traffic:read + gis:read + the Spatie gate map|bw
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['map']);
+        // organization permission grants gis:read + the Spatie gate on /api/gis/*
+        ['user' => $user] = $this->createUserWithUnit(permissions: ['organization']);
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
-        // Multi-latest requires item_ids — 422 means gate passed, validation ran next
-        $response = $this->apiGet('/api/zabbix/multi-latest', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
-
-        // Traffic endpoint also requires item_ids — 422 means gate passed
-        $response = $this->apiGet('/api/zabbix/traffic', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
-        $this->apiGet('/api/gis/stats', $token)->assertOk();
-    }
-
-    public function test_bw_permission_can_access_zabbix_read(): void
-    {
-        // bw permission also grants map|bw gate
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['bw']);
-        $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
-
-        $response = $this->apiGet('/api/zabbix/multi-latest', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
-
-        $response = $this->apiGet('/api/zabbix/traffic', $token);
-        $this->assertContains($response->getStatusCode(), [200, 422]);
+        $this->apiGet('/api/gis/units', $token)->assertOk();
+        $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
 }

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Traits\HasOrganizationalScope;
@@ -26,7 +25,7 @@ class HasOrganizationalScopeTest extends TestCase
         $this->seedLookupTables();
     }
 
-    public function test_accessible_scope_filters_tickets_by_unit(): void
+    public function test_accessible_scope_returns_only_the_in_scope_row(): void
     {
         ['user' => $user] = $this->createUserWithUnit();
         $unit = $user->units()->first();
@@ -34,31 +33,14 @@ class HasOrganizationalScopeTest extends TestCase
 
         $otherUnit = Unit::create(['name' => 'واحد دیگر']);
 
-        $myTicket = Ticket::create([
-            'ticket_code' => 'TKT-001',
-            'user_id' => $user->id,
-            'unit_id' => $unit->id,
-            'subject' => 'تیکت من',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'created',
-        ]);
-
-        Ticket::create([
-            'ticket_code' => 'TKT-002',
-            'user_id' => $user->id,
-            'unit_id' => $otherUnit->id,
-            'subject' => 'تیکت دیگری',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'created',
-        ]);
+        $myTodo = Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'وظیفه من']);
+        Todo::factory()->create(['unit_id' => $otherUnit->id, 'title' => 'وظیفه دیگری']);
 
         $this->actingAs($user);
-        $tickets = Ticket::accessible()->get();
+        $todos = Todo::accessible()->get();
 
-        $this->assertCount(1, $tickets);
-        $this->assertEquals($myTicket->id, $tickets->first()->id);
+        $this->assertCount(1, $todos);
+        $this->assertEquals($myTodo->id, $todos->first()->id);
     }
 
     public function test_accessible_scope_filters_todos_by_unit(): void
@@ -115,20 +97,12 @@ class HasOrganizationalScopeTest extends TestCase
         $unit = $user->units()->first();
         Session::put('current_unit_id', $unit->id);
 
-        Ticket::create([
-            'ticket_code' => 'TKT-001',
-            'user_id' => $user->id,
-            'unit_id' => $unit->id,
-            'subject' => 'تیکت',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'created',
-        ]);
+        Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'وظیفه']);
 
         $this->actingAs($user);
-        $tickets = Ticket::accessible(unitColumn: 'unit_id', withRelated: true)->get();
+        $todos = Todo::accessible(unitColumn: 'unit_id', withRelated: true)->get();
 
-        $this->assertCount(1, $tickets);
-        $this->assertTrue($tickets->first()->relationLoaded('unit'));
+        $this->assertCount(1, $todos);
+        $this->assertTrue($todos->first()->relationLoaded('unit'));
     }
 }

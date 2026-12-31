@@ -202,12 +202,12 @@ test.describe('todo calendar', () => {
       };
       const out: Record<string, Probe> = {};
 
-      for (const type of ['todo', 'ticket']) {
+      for (const variant of ['pending', 'completed']) {
         const nodes = hook({
           event: {
-            id: type === 'todo' ? 'todo-42' : 'ticket-42',
-            title: type === 'todo' ? payload : '🎫 ' + payload,
-            extendedProps: { type, is_completed: false, status: payload },
+            id: variant === 'pending' ? 'todo-42' : 'todo-43',
+            title: payload,
+            extendedProps: { type: 'todo', is_completed: variant === 'completed' },
           },
           timeText: payload,
         }).domNodes;
@@ -216,7 +216,7 @@ test.describe('todo calendar', () => {
         nodes.forEach((n: HTMLElement) => wrapper.appendChild(n));
         document.body.appendChild(wrapper);
 
-        out[type] = {
+        out[variant] = {
           // Anything that became an ELEMENT is the bug; text is the goal.
           injectedElements: wrapper.querySelectorAll('img, script, iframe, svg image').length,
           rawTagsInDom: wrapper.innerHTML.includes('<img') || wrapper.innerHTML.includes('<script'),
@@ -227,13 +227,13 @@ test.describe('todo calendar', () => {
       return out;
     });
 
-    expect(result.todo.injectedElements).toBe(0);
-    expect(result.todo.rawTagsInDom).toBe(false);
-    expect(result.todo.textPreserved).toBe(true);
+    expect(result.pending.injectedElements).toBe(0);
+    expect(result.pending.rawTagsInDom).toBe(false);
+    expect(result.pending.textPreserved).toBe(true);
 
-    expect(result.ticket.injectedElements).toBe(0);
-    expect(result.ticket.rawTagsInDom).toBe(false);
-    expect(result.ticket.textPreserved).toBe(true);
+    expect(result.completed.injectedElements).toBe(0);
+    expect(result.completed.rawTagsInDom).toBe(false);
+    expect(result.completed.textPreserved).toBe(true);
 
     // And nothing executed while we were building it.
     const fired = await page.evaluate(

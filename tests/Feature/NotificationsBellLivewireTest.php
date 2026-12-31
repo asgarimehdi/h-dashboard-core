@@ -87,15 +87,15 @@ class NotificationsBellLivewireTest extends TestCase
 
         Notification::create([
             'user_id' => $user->id,
-            'type' => 'ticket_created',
-            'title' => 'تیکت جدید',
-            'url' => '/tickets/inbox',
+            'type' => 'todo_assigned',
+            'title' => 'کار جدید',
+            'url' => '/todo',
             'is_read' => false,
         ]);
 
         Livewire::test('notifications.bell')
             ->call('toggleDropdown')
-            ->assertSeeHtml('href="/tickets/inbox"')
+            ->assertSeeHtml('href="/todo"')
             ->assertSeeHtml('openNotification');
     }
 
@@ -111,7 +111,7 @@ class NotificationsBellLivewireTest extends TestCase
             '/\\evil.example/phish',
             'javascript:alert(1)',
             'data:text/html,<script>alert(1)</script>',
-            'tickets/inbox',
+            'todo',
         ];
 
         foreach ($unsafeUrls as $index => $unsafeUrl) {
@@ -142,16 +142,16 @@ class NotificationsBellLivewireTest extends TestCase
 
         $notif = Notification::create([
             'user_id' => $user->id,
-            'type' => 'ticket_created',
-            'title' => 'تیکت جدید',
-            'url' => '/tickets/inbox',
+            'type' => 'todo_assigned',
+            'title' => 'کار جدید',
+            'url' => '/todo',
             'is_read' => false,
         ]);
 
         Livewire::test('notifications.bell')
             ->assertSet('unreadCount', 1)
             ->call('openNotification', $notif->id)
-            ->assertRedirect('/tickets/inbox')
+            ->assertRedirect('/todo')
             ->assertSet('unreadCount', 0);
 
         $this->assertDatabaseHas('notifications', [
@@ -191,9 +191,9 @@ class NotificationsBellLivewireTest extends TestCase
 
         $notif = Notification::create([
             'user_id' => $otherUser->id,
-            'type' => 'ticket_created',
-            'title' => 'تیکت کاربر دیگر',
-            'url' => '/tickets/inbox',
+            'type' => 'todo_assigned',
+            'title' => 'کار کاربر دیگر',
+            'url' => '/todo',
             'is_read' => false,
         ]);
 

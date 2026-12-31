@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\ReportController;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -121,65 +120,42 @@ class ReportsApiTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $data['overdue']);
     }
 
-    // --- /api/reports/tickets ---
-
-    public function test_tickets_report_requires_auth(): void
-    {
-        $this->getJson('/api/reports/tickets')->assertStatus(401);
-    }
-
-    public function test_tickets_report_returns_statistics(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createApiUser();
-
-        Ticket::create([
-            'ticket_code' => 'TKT-001', 'user_id' => $user->id, 'unit_id' => $unit->id,
-            'subject' => 'تست', 'content' => 'متن', 'priority' => 'urgent', 'status' => 'created',
-        ]);
-        Ticket::create([
-            'ticket_code' => 'TKT-002', 'user_id' => $user->id, 'unit_id' => $unit->id,
-            'subject' => 'تست ۲', 'content' => 'متن', 'priority' => 'normal', 'status' => 'completed',
-        ]);
-
-        $token = $this->authenticateAsUser($user);
-
-        $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->getJson('/api/reports/tickets');
-
-        $response->assertOk()
-            ->assertJsonStructure([
-                'total',
-                'by_status',
-                'by_priority',
-                'by_day',
-            ]);
-
-        $data = $response->json();
-        $this->assertEquals(2, $data['total']);
-        $this->assertArrayHasKey('urgent', $data['by_priority']);
-        $this->assertArrayHasKey('normal', $data['by_priority']);
-    }
-
-    public function test_tickets_report_respects_scope(): void
+    public function test_todos_report_respects_scope(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createApiUser();
         $otherUnit = Unit::create(['name' => 'واحد دیگر']);
 
-        Ticket::create([
-            'ticket_code' => 'TKT-001', 'user_id' => $user->id, 'unit_id' => $unit->id,
-            'subject' => 'تست', 'content' => 'متن', 'priority' => 'normal', 'status' => 'created',
-        ]);
-        Ticket::create([
-            'ticket_code' => 'TKT-002', 'user_id' => $user->id, 'unit_id' => $otherUnit->id,
-            'subject' => 'تست ۲', 'content' => 'متن', 'priority' => 'normal', 'status' => 'created',
-        ]);
+        Todo::factory()->pending()->create(['unit_id' => $unit->id]);
+        Todo::factory()->pending()->create(['unit_id' => $otherUnit->id]);
 
         $token = $this->authenticateAsUser($user);
 
         $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->getJson('/api/reports/tickets');
+            ->getJson('/api/reports/todos');
 
+        $response->assertOk();
         $data = $response->json();
-        $this->assertEquals(1, $data['total']);
+        $this->assertEquals(1, $data['pending']);
+        $this->assertEquals(0, $data['completed']);
+        $this->assertSame(1, array_sum($data['by_unit']));
+    }
+
+    public function test_todos_report_by_day_covers_the_default_window(): void
+    {
+        ['user' => $user, 'unit' => $unit] = $this->createApiUser();
+        Todo::factory()->pending()->create([
+            'unit_id' => $unit->id,
+            'start_at' => now(),
+            'end_at' => now()->addDay(),
+        ]);
+        $token = $this->authenticateAsUser($user);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/reports/todos');
+
+        $response->assertOk();
+        $byDay = $response->json('by_day');
+        $this->assertCount(30, $byDay);
+        $this->assertSame(1, array_sum(array_column($byDay, 'count')));
     }
 }

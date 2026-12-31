@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Middleware\NoStoreApiResponses;
-use App\Models\Disease;
 use App\Support\CacheHeaders;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,7 +23,7 @@ beforeEach(function () {
  * #2046: every `/api/*` response is PII-bearing, so none of them may be
  * stored by a browser or the Flutter client's HTTP cache. Symfony re-orders
  * `Cache-Control`, so pin the directive SET, not the literal order — the same
- * pattern TicketAttachmentDownloadTest uses for the download controllers.
+ * pattern the download-controller tests use.
  */
 function assertApiResponseIsNoStore(TestResponse $response): void
 {
@@ -44,13 +43,12 @@ test('a PII API response carries no-store', function () {
     assertApiResponseIsNoStore($response);
 });
 
-test('the disease-map GeoJSON carries no-store', function () {
-    // Owner decision on #2046: the disease map's GeoJSON is in scope too.
-    ['user' => $user] = $this->createUserWithUnit(['map']);
+test('the GIS units GeoJSON carries no-store', function () {
+    // Owner decision on #2046: the GIS GeoJSON is in scope too.
+    ['user' => $user] = $this->createUserWithUnit(['organization']);
     $token = $this->createApiToken($user, ['gis:read']);
-    $disease = Disease::factory()->create();
 
-    $response = $this->apiGet('/api/gis/disease-map?disease='.$disease->id, $token);
+    $response = $this->apiGet('/api/gis/units', $token);
 
     $response->assertOk();
     assertApiResponseIsNoStore($response);

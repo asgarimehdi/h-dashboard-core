@@ -364,21 +364,19 @@ class ApiLoginTest extends TestCase
         $expectedAbilities = [
             'notifications:read', 'notifications:write',
             'units:read', 'units:write',
-            'hardware:read', 'hardware:write',
-            'tickets:read', 'tickets:write',
             'persons:read', 'persons:write',
             'todos:read', 'todos:write',
             'hr:read',
-            'traffic:read', 'gis:read',
+            'gis:read',
             'reports:read',
         ];
 
         $this->assertEquals($expectedAbilities, $token->abilities);
     }
 
-    public function test_user_with_manage_hardware_gets_hardware_abilities(): void
+    public function test_user_with_calendar_gets_todos_abilities(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user] = $this->createUserWithUnit(['calendar']);
 
         $response = $this->postJson('/api/login', [
             'n_code' => $user->n_code,
@@ -390,8 +388,8 @@ class ApiLoginTest extends TestCase
         $token = $user->tokens()->latest()->first();
 
         $this->assertNotNull($token);
-        $this->assertContains('hardware:read', $token->abilities);
-        $this->assertContains('hardware:write', $token->abilities);
+        $this->assertContains('todos:read', $token->abilities);
+        $this->assertContains('todos:write', $token->abilities);
         $this->assertContains('notifications:read', $token->abilities);
     }
 

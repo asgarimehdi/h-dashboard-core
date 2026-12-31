@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\Disease;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Services\AccessService;
+use App\Support\OptionCatalog;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +19,7 @@ beforeEach(function () {
     $this->seedLookupTables();
 
     ['user' => $this->actor, 'unit' => $this->actorUnit] = $this->createUserWithUnit([
-        'manage_diseases',
-        'manage_hardware',
+        'manage_maintenance',
     ]);
 
     $this->actingAs($this->actor);
@@ -28,9 +27,8 @@ beforeEach(function () {
 
 /**
  * Count SQL statements whose exact select list matches $sqlPrefix, and return a
- * reader. The select list is the discriminator: the case list eager-loads
- * `disease:id,name_fa` / `subjectUnit:id,name`, so a warm render DOES read both
- * tables with a 2-column select and must not be counted here.
+ * reader. The select list is the discriminator: other reads of the same table
+ * with a different column list must not be counted here.
  */
 function option_cache_reads(string $sqlPrefix): Closure
 {
@@ -47,19 +45,7 @@ function option_cache_reads(string $sqlPrefix): Closure
     };
 }
 
-test('a warm disease-index search render does not re-read unit options', function () {
-    $reads = option_cache_reads('select "id", "name", "is_active" from "units"');
-
-    $component = Livewire::test('disease.index');
-    $cold = $reads();
-    expect($cold)->toBeGreaterThan(0);
-
-    $component->set('search', 'فشار');
-
-    expect($reads())->toBe($cold);
-});
-
-test('a warm maintenance render does not re-read unit options', function () {
+test('a warm maintenance search render does not re-read unit options', function () {
     $reads = option_cache_reads('select "id", "name", "is_active" from "units"');
 
     $component = Livewire::test('maintenance.index');
@@ -71,22 +57,10 @@ test('a warm maintenance render does not re-read unit options', function () {
     expect($reads())->toBe($cold);
 });
 
-test('a warm disease-index search render does not re-read the disease catalogue', function () {
-    $reads = option_cache_reads('select "id", "name_fa", "is_active" from "diseases"');
+test('a warm maintenance re-render does not re-read unit options', function () {
+    $reads = option_cache_reads('select "id", "name", "is_active" from "units"');
 
-    $component = Livewire::test('disease.index');
-    $cold = $reads();
-    expect($cold)->toBeGreaterThan(0);
-
-    $component->set('search', 'فشار');
-
-    expect($reads())->toBe($cold);
-});
-
-test('a warm disease-create re-render does not re-read the disease catalogue', function () {
-    $reads = option_cache_reads('select "id", "name_fa", "is_active" from "diseases"');
-
-    $component = Livewire::test('disease.create');
+    $component = Livewire::test('maintenance.index');
     $cold = $reads();
     expect($cold)->toBeGreaterThan(0);
 
@@ -95,13 +69,14 @@ test('a warm disease-create re-render does not re-read the disease catalogue', f
     expect($reads())->toBe($cold);
 });
 
-test('the disease unit filter excludes an inactive base unit but keeps active descendants', function () {
+test('the active-only unit catalogue excludes an inactive base unit but keeps active descendants', function () {
     $child = Unit::factory()->create(['name' => 'واحد فعال ۱۷۶۱', 'parent_id' => $this->actorUnit->id]);
     Unit::factory()->create(['name' => 'واحد بیرون ۱۷۶۱']);
 
     $this->actorUnit->update(['name' => 'واحد خودی ۱۷۶۱', 'is_active' => false]);
 
-    $labels = array_column(Livewire::test('disease.index')->instance()->unitOptions(), 'label');
+    $ids = app(AccessService::class)->accessibleUnitIds();
+    $labels = array_column(OptionCatalog::units($ids, true), 'label');
 
     expect($labels)->toContain($child->name)
         ->and($labels)->not->toContain('واحد خودی ۱۷۶۱')
@@ -115,16 +90,6 @@ test('the maintenance unit picker keeps an inactive base unit', function () {
         ->assertViewHas('unitOptions', fn ($options) => collect($options)->contains('label', 'واحد خودی ۱۷۶۲'));
 });
 
-test('a unit written after the cache is warm appears on the next disease render', function () {
-    $component = Livewire::test('disease.index');
-
-    Unit::create(['name' => 'واحد تازه ۱۷۶۱', 'parent_id' => $this->actorUnit->id]);
-
-    $labels = array_column($component->call('$refresh')->instance()->unitOptions(), 'label');
-
-    expect($labels)->toContain('واحد تازه ۱۷۶۱');
-});
-
 test('a unit written after the cache is warm appears on the next maintenance render', function () {
     $component = Livewire::test('maintenance.index');
 
@@ -134,90 +99,102 @@ test('a unit written after the cache is warm appears on the next maintenance ren
         ->assertViewHas('unitOptions', fn ($options) => collect($options)->contains('label', 'واحد تازه ۱۷۶۲'));
 });
 
+test('a unit renamed after the cache is warm appears in the direct catalogue', function () {
+    $ids = [$this->actorUnit->id];
+    OptionCatalog::units($ids, false);
+
+    $this->actorUnit->update(['name' => 'واحد تازه ۱۷۶۱']);
+
+    $labels = array_column(OptionCatalog::units($ids, false), 'label');
+
+    expect($labels)->toContain('واحد تازه ۱۷۶۱');
+});
+
 test('a warmed wide scope never leaks unit options into a narrower scope', function () {
-    ['user' => $wide, 'unit' => $wideUnit] = $this->createUserWithUnit(['manage_diseases']);
-    ['user' => $narrow, 'unit' => $narrowUnit] = $this->createUserWithUnit(['manage_diseases']);
+    ['user' => $wide, 'unit' => $wideUnit] = $this->createUserWithUnit(['manage_maintenance']);
+    ['user' => $narrow, 'unit' => $narrowUnit] = $this->createUserWithUnit(['manage_maintenance']);
 
     $wideUnit->update(['name' => 'واحد گسترده ۱۷۶۱']);
     $narrowUnit->update(['name' => 'واحد محدود ۱۷۶۱']);
 
     $this->actingAs($wide);
     Session::put('current_unit_id', $wideUnit->id);
-    Livewire::test('disease.index')->assertSee('واحد گسترده ۱۷۶۱');
+    Livewire::test('maintenance.index')->assertSee('واحد گسترده ۱۷۶۱');
 
     $this->actingAs($narrow);
     Session::put('current_unit_id', $narrowUnit->id);
-    Livewire::test('disease.index')
+    Livewire::test('maintenance.index')
         ->assertSee('واحد محدود ۱۷۶۱')
         ->assertDontSee('واحد گسترده ۱۷۶۱');
 });
 
 test('an empty scope does not inherit a warmed wider scope', function () {
-    Livewire::test('disease.index')->assertSee($this->actorUnit->name);
+    Livewire::test('maintenance.index')->assertSee($this->actorUnit->name);
 
     $this->actor->units()->detach();
     $this->actor->person?->update(['u_id' => null]);
     Session::forget('current_unit_id');
     app(AccessService::class)->clearCache($this->actor);
 
-    Livewire::test('disease.index')
-        ->assertSet('emptyScope', true)
+    expect(OptionCatalog::units([], false))->toBe([]);
+
+    Livewire::test('maintenance.index')
         ->assertDontSee($this->actorUnit->name);
 });
 
-test('a disease write invalidates the catalogue and the two pickers stay separate', function () {
-    $index = Livewire::test('disease.index');
-    $create = Livewire::test('disease.create');
+test('a unit write invalidates the catalogue and the two pickers stay separate', function () {
+    $active = Unit::create(['name' => 'واحد فعال تازه ۱۷۶۱', 'parent_id' => $this->actorUnit->id, 'is_active' => true]);
+    $retired = Unit::create(['name' => 'واحد بازنشسته ۱۷۶۱', 'parent_id' => $this->actorUnit->id, 'is_active' => false]);
+    $ids = [$active->id, $retired->id];
 
-    $active = Disease::factory()->create(['name_fa' => 'بیماری تازه ۱۷۶۱']);
-    $retired = Disease::factory()->create(['name_fa' => 'بیماری بازنشسته ۱۷۶۱', 'is_active' => false]);
+    $allValues = array_column(OptionCatalog::units($ids, false), 'value');
+    $activeValues = array_column(OptionCatalog::units($ids, true), 'value');
 
-    $index->call('$refresh');
-    $create->call('$refresh');
-
-    $indexValues = array_column($index->instance()->diseaseOptions(), 'value');
-    $createValues = array_column($create->instance()->diseaseOptions(), 'value');
-
-    expect($indexValues)->toContain($active->id)
-        ->and($indexValues)->toContain($retired->id);
-    expect($createValues)->toContain($active->id)
-        ->and($createValues)->not->toContain($retired->id);
+    expect($allValues)->toContain($active->id)
+        ->and($allValues)->toContain($retired->id);
+    expect($activeValues)->toContain($active->id)
+        ->and($activeValues)->not->toContain($retired->id);
 });
 
-test('a disease write bumps the disease_catalog namespace', function () {
-    $this->assertCacheInvalidated('disease_catalog', fn () => Disease::factory()->create());
+test('a unit write bumps the unit_hierarchy namespace', function () {
+    $this->assertCacheInvalidated('unit_hierarchy', fn () => Unit::create([
+        'name' => 'واحد نسخه کش ۱۷۶۱',
+        'parent_id' => $this->actorUnit->id,
+    ]));
 });
 
-test('a warm disease-index unit picker does not re-read units while the modal is open', function () {
+test('a warm unit picker does not re-read units on the second call', function () {
     $reads = option_cache_reads('select "id", "name", "parent_id", "unit_type_id" from "units"');
+    $ids = app(AccessService::class)->accessibleUnitIds();
 
-    $component = Livewire::test('disease.index');
-    $component->set('unitModal', true);          // cold: picker builds
+    OptionCatalog::unitsForPicker($ids);
     $cold = $reads();
     expect($cold)->toBeGreaterThan(0);
 
-    $component->call('$refresh');                // warm: modal still open
+    OptionCatalog::unitsForPicker($ids);
     expect($reads())->toBe($cold);
 });
 
-test('a warm disease-create unit picker does not re-read units while the modal is open', function () {
+test('a warm maintenance render does not re-read picker rows', function () {
     $reads = option_cache_reads('select "id", "name", "parent_id", "unit_type_id" from "units"');
-
-    $component = Livewire::test('disease.create');
-    $component->set('unitModal', true);
+    $ids = app(AccessService::class)->accessibleUnitIds();
+    OptionCatalog::unitsForPicker($ids);
     $cold = $reads();
     expect($cold)->toBeGreaterThan(0);
 
-    $component->call('$refresh');
+    Livewire::test('maintenance.index')->call('$refresh');
+    OptionCatalog::unitsForPicker($ids);
+
     expect($reads())->toBe($cold);
 });
 
-test('a unit written while the picker is warm appears on the next picker render', function () {
-    $component = Livewire::test('disease.index')->set('unitModal', true);
+test('a unit renamed while the picker is warm appears on the next picker render', function () {
+    $ids = [$this->actorUnit->id];
+    OptionCatalog::unitsForPicker($ids);
 
-    Unit::create(['name' => 'واحد تازه ۱۹۵۵', 'parent_id' => $this->actorUnit->id]);
+    $this->actorUnit->update(['name' => 'واحد تازه ۱۹۵۵']);
 
-    $names = array_column($component->call('$refresh')->instance()->unitTree(), 'name');
+    $names = array_column(OptionCatalog::unitsForPicker($ids), 'name');
     expect($names)->toContain('واحد تازه ۱۹۵۵');
 });
 
@@ -229,10 +206,25 @@ test('a unit-type rename is reflected in the picker rows', function () {
         'unit_type_id' => $type->id,
     ]);
 
-    $component = Livewire::test('disease.index')->set('unitModal', true);
+    $ids = [$unit->id];
+    OptionCatalog::unitsForPicker($ids);
 
     $type->update(['name' => 'نوع ب ۱۹۵۵']);
 
-    $rows = collect($component->call('$refresh')->instance()->unitTree());
+    $rows = collect(OptionCatalog::unitsForPicker($ids));
     expect($rows->firstWhere('id', $unit->id)['unit_type_name'])->toBe('نوع ب ۱۹۵۵');
+});
+
+test('the unit picker excludes inactive units', function () {
+    $this->actorUnit->update(['name' => 'واحد غیرفعال پیکر ۱۹۵۵', 'is_active' => false]);
+    $child = Unit::factory()->create(['name' => 'واحد فعال پیکر ۱۹۵۵', 'parent_id' => $this->actorUnit->id]);
+
+    $names = array_column(OptionCatalog::unitsForPicker([$this->actorUnit->id, $child->id]), 'name');
+
+    expect($names)->toContain($child->name)
+        ->and($names)->not->toContain('واحد غیرفعال پیکر ۱۹۵۵');
+});
+
+test('an empty scope picker returns no rows', function () {
+    expect(OptionCatalog::unitsForPicker([]))->toBe([]);
 });

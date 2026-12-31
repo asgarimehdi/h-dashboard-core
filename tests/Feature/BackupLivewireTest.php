@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\BackupRun;
-use App\Models\Hardware;
+use App\Models\Todo;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -156,28 +156,28 @@ test('an admin restores a table from an uploaded zip', function () {
 });
 
 test('an admin restores a 600-row table from an uploaded zip', function () {
-    Hardware::factory()->create();
+    Todo::factory()->create(['unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
 
     $path = $this->backupMakeGeneratedZip(
-        storage_path('app/private/backup/livewire-hardwares-'.Str::random(8).'.zip'),
-        'hardwares',
+        storage_path('app/private/backup/livewire-todos-'.Str::random(8).'.zip'),
+        'todos',
         600,
     );
 
     $file = UploadedFile::fake()->createWithContent(
-        'backup-hardwares.zip',
+        'backup-todos.zip',
         (string) file_get_contents($path)
     );
 
     Livewire::actingAs($this->admin)
         ->test('backup.index')
         ->set('backupFile', $file)
-        ->set('restoreTarget', 'hardwares')
+        ->set('restoreTarget', 'todos')
         ->set('confirmPassword', 'password')
         ->call('restoreBackup')
         ->assertHasNoErrors();
 
-    expect(DB::table('hardwares')->count())->toBe(600);
+    expect(DB::table('todos')->count())->toBe(600);
 });
 
 test('a broken zip fails with a persian error and changes nothing', function () {
@@ -233,7 +233,7 @@ test('the warning about the users table is shown when users is the target', func
         ->assertSee('نقش‌ها و مجوزها، توکن‌ها و نشست‌های وب همهٔ حساب‌های پیش از بازگردانی باطل می‌شوند و بازنمی‌گردند');
 
     Livewire::test('backup.index')
-        ->set('restoreTarget', 'tickets')
+        ->set('restoreTarget', 'todos')
         ->assertDontSee('نقش‌ها و مجوزها، توکن‌ها و نشست‌های وب همهٔ حساب‌های پیش از بازگردانی باطل می‌شوند و بازنمی‌گردند');
 });
 
@@ -289,7 +289,7 @@ test('the backup page shows a warning run with its message', function () {
     BackupRun::create([
         'status' => BackupRun::STATUS_WARNING,
         'archive' => 'backup-full-20261201-020000-bbbbbbbb.zip',
-        'message' => '2 فایل پیوست گمشده یا نامعتبر در بک‌آپ رد شد؛ آرشیو ناقص است.',
+        'message' => '2 فایل گمشده یا نامعتبر در بک‌آپ رد شد؛ آرشیو ناقص است.',
     ]);
 
     $this->actingAs($this->admin);
@@ -297,7 +297,7 @@ test('the backup page shows a warning run with its message', function () {
     Livewire::test('backup.index')
         ->assertSee('هشدار')
         ->assertSee('backup-full-20261201-020000-bbbbbbbb.zip')
-        ->assertSee('2 فایل پیوست گمشده');
+        ->assertSee('2 فایل گمشده');
 });
 
 test('non-admin does not see the backup menu item', function () {
@@ -329,94 +329,94 @@ test('non-admin gets 403 on backup.full route', function () {
 // --- #2047: a restore needs a fresh password confirmation every time ---
 
 test('#2047: restore without a password confirmation replaces nothing and opens the prompt', function () {
-    Hardware::factory()->create(['pc_name' => 'archived-row']);
+    Todo::factory()->create(['title' => 'archived-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
 
-    $archive = app(BackupService::class)->exportTable('hardwares');
-    $rows = $this->backupZipJson($archive->path, 'hardwares.json');
+    $archive = app(BackupService::class)->exportTable('todos');
+    $rows = $this->backupZipJson($archive->path, 'todos.json');
 
     // Created AFTER the archive, so a blocked restore leaves one extra row.
-    Hardware::factory()->create(['pc_name' => 'extra-row']);
-    $before = DB::table('hardwares')->count();
+    Todo::factory()->create(['title' => 'extra-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
+    $before = DB::table('todos')->count();
     expect($before)->toBe(count($rows) + 1);
 
     $file = UploadedFile::fake()->createWithContent(
-        'backup-hardwares.zip',
+        'backup-todos.zip',
         (string) file_get_contents($archive->path)
     );
 
     Livewire::actingAs($this->admin)
         ->test('backup.index')
         ->set('backupFile', $file)
-        ->set('restoreTarget', 'hardwares')
+        ->set('restoreTarget', 'todos')
         ->call('restoreBackup')
         ->assertSet('showPasswordConfirmModal', true);
 
-    expect(DB::table('hardwares')->count())->toBe($before);
+    expect(DB::table('todos')->count())->toBe($before);
 });
 
 test('#2047: restore with a wrong password is rejected and replaces nothing', function () {
-    Hardware::factory()->create(['pc_name' => 'archived-row']);
+    Todo::factory()->create(['title' => 'archived-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
 
-    $archive = app(BackupService::class)->exportTable('hardwares');
-    Hardware::factory()->create(['pc_name' => 'extra-row']);
-    $before = DB::table('hardwares')->count();
+    $archive = app(BackupService::class)->exportTable('todos');
+    Todo::factory()->create(['title' => 'extra-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
+    $before = DB::table('todos')->count();
 
     $file = UploadedFile::fake()->createWithContent(
-        'backup-hardwares.zip',
+        'backup-todos.zip',
         (string) file_get_contents($archive->path)
     );
 
     Livewire::actingAs($this->admin)
         ->test('backup.index')
         ->set('backupFile', $file)
-        ->set('restoreTarget', 'hardwares')
+        ->set('restoreTarget', 'todos')
         ->set('confirmPassword', 'wrong-password')
         ->call('restoreBackup')
         ->assertHasErrors(['confirmPassword']);
 
-    expect(DB::table('hardwares')->count())->toBe($before);
+    expect(DB::table('todos')->count())->toBe($before);
 });
 
 test('#2047: restore with the correct password proceeds and a later restore prompts again', function () {
-    Hardware::factory()->create(['pc_name' => 'archived-row']);
+    Todo::factory()->create(['title' => 'archived-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
 
-    $archive = app(BackupService::class)->exportTable('hardwares');
-    $rows = $this->backupZipJson($archive->path, 'hardwares.json');
+    $archive = app(BackupService::class)->exportTable('todos');
+    $rows = $this->backupZipJson($archive->path, 'todos.json');
 
     $file = UploadedFile::fake()->createWithContent(
-        'backup-hardwares.zip',
+        'backup-todos.zip',
         (string) file_get_contents($archive->path)
     );
 
     Livewire::actingAs($this->admin)
         ->test('backup.index')
         ->set('backupFile', $file)
-        ->set('restoreTarget', 'hardwares')
+        ->set('restoreTarget', 'todos')
         ->set('confirmPassword', 'password')
         ->call('restoreBackup')
         ->assertHasNoErrors();
 
-    expect(DB::table('hardwares')->count())->toBe(count($rows));
+    expect(DB::table('todos')->count())->toBe(count($rows));
 
     // Owner decision #1: restore is confirmed fresh each time, not once per
     // session timeout.
     Livewire::actingAs($this->admin)
         ->test('backup.index')
         ->set('backupFile', $file)
-        ->set('restoreTarget', 'hardwares')
+        ->set('restoreTarget', 'todos')
         ->call('restoreBackup')
         ->assertSet('showPasswordConfirmModal', true);
 });
 
 test('#2324: a restore refused because another restore is running shows a persian error and changes nothing', function () {
-    Hardware::factory()->create(['pc_name' => 'archived-row']);
+    Todo::factory()->create(['title' => 'archived-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
 
-    $archive = app(BackupService::class)->exportTable('hardwares');
-    Hardware::factory()->create(['pc_name' => 'extra-row']);
-    $before = DB::table('hardwares')->count();
+    $archive = app(BackupService::class)->exportTable('todos');
+    Todo::factory()->create(['title' => 'extra-row', 'unit_id' => $this->unit->id, 'user_id' => $this->admin->id]);
+    $before = DB::table('todos')->count();
 
     $file = UploadedFile::fake()->createWithContent(
-        'backup-hardwares.zip',
+        'backup-todos.zip',
         (string) file_get_contents($archive->path)
     );
 
@@ -435,7 +435,7 @@ test('#2324: a restore refused because another restore is running shows a persia
         $component = Livewire::actingAs($this->admin)
             ->test('backup.index')
             ->set('backupFile', $file)
-            ->set('restoreTarget', 'hardwares')
+            ->set('restoreTarget', 'todos')
             ->set('confirmPassword', 'password')
             ->call('restoreBackup')
             ->assertHasNoErrors();
@@ -448,7 +448,7 @@ test('#2324: a restore refused because another restore is running shows a persia
         }, $expressions);
 
         expect(implode(' | ', $messages))->toContain('بازگردانی دیگری');
-        expect(DB::table('hardwares')->count())->toBe($before);
+        expect(DB::table('todos')->count())->toBe($before);
         expect($component->get('backupFile'))->not->toBeNull();
     } finally {
         if ($probe->transactionLevel() > 0) {

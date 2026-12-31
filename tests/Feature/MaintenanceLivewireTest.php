@@ -28,14 +28,14 @@ beforeEach(function () {
         'password' => Hash::make('password'),
     ]);
     $this->user->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
-    $this->user->givePermissionTo('manage_hardware');
+    $this->user->givePermissionTo('manage_maintenance');
 });
 
 test('guest is redirected from maintenance page', function () {
     $this->get('/maintenance')->assertRedirect('/login');
 });
 
-test('authenticated user without manage_hardware permission is denied', function () {
+test('authenticated user without manage_maintenance permission is denied', function () {
     $user = User::factory()->create([
         'n_code' => (string) fake()->unique()->numerify('##########'),
         'password' => Hash::make('password'),
@@ -254,8 +254,8 @@ test('frequency select renders non-empty option labels (issue #706)', function (
 
     $component = Livewire::test('maintenance.index')->call('startCreate');
 
-    // Same #706 root cause as the zabbix type select: 'value'/'label' keys
-    // need option-value/option-label, else the options render empty.
+    // 'value'/'label' keys need option-value/option-label, else the options
+    // render empty (#706).
     expect($component->html())
         ->toContain('روزانه')
         ->toContain('هفتگی')
@@ -267,7 +267,7 @@ test('frequency select renders non-empty option labels (issue #706)', function (
 | Unit scope (issue #835, Plan 46)
 |--------------------------------------------------------------------------
 |
-| The component gates only `manage_hardware` and applied no organisational
+| The component gates only `manage_maintenance` and applied no organisational
 | scope anywhere: the list returned the whole org, the unit picker offered
 | every unit, and all four mutators trusted a client-supplied id / unitId.
 | Two units + an org-wide (null unit_id) schedule per test below.
@@ -303,16 +303,15 @@ function renderedScheduleIds(): array
     return Livewire::test('maintenance.index')->instance()->schedules()->pluck('id')->all();
 }
 
-function adminWithHardware(): User
+function adminWithMaintenance(): User
 {
     $admin = User::factory()->create([
         'n_code' => (string) fake()->unique()->numerify('##########'),
         'password' => Hash::make('password'),
     ]);
     $admin->assignRole('admin');
-    // the seeded admin role carries manage_personnel/manage_zabbix, not
-    // manage_hardware, and the component authorizes that permission first
-    $admin->givePermissionTo('manage_hardware');
+    // the component authorizes manage_maintenance first
+    $admin->givePermissionTo('manage_maintenance');
 
     return $admin;
 }
@@ -358,7 +357,7 @@ test('empty scope holder sees nothing, not even org-wide schedules (issue #1310)
         'n_code' => (string) fake()->unique()->numerify('##########'),
         'password' => Hash::make('password'),
     ]);
-    $holder->givePermissionTo('manage_hardware');
+    $holder->givePermissionTo('manage_maintenance');
 
     $this->swap(AccessService::class, new class extends AccessService
     {
@@ -426,7 +425,7 @@ test('delete refuses an org-wide schedule for a scoped holder but allows admin (
     $this->assertDatabaseHas('maintenance_schedules', ['id' => $orgWide->id]);
 
     // Admin: allowed.
-    $this->actingAs(adminWithHardware());
+    $this->actingAs(adminWithMaintenance());
 
     Livewire::test('maintenance.index')->call('delete', $orgWide->id);
 
@@ -515,9 +514,9 @@ test('create accepts an accessible unit (issue #835)', function () {
 
 test('org-wide schedules are rejected for every holder including admin (issues #835, #955)', function () {
     // Issue #955, decision الف: an org-wide maintenance schedule is not a
-    // product requirement (tickets.unit_id is NOT NULL, so such a schedule
-    // can never produce a ticket). The form requires a unit for everyone —
-    // the #835 admin exception for writing null-unit rows is gone. Legacy
+    // product requirement (a generated todo needs a unit). The form requires
+    // a unit for everyone — the #835 admin exception for writing null-unit
+    // rows is gone. Legacy
     // null-unit rows remain listed (and command-guarded), they just cannot
     // be created or re-saved as null through this form.
     $this->actingAs($this->user);
@@ -532,7 +531,7 @@ test('org-wide schedules are rejected for every holder including admin (issues #
 
     $this->assertDatabaseMissing('maintenance_schedules', ['title' => 'ویژه کل سازمان']);
 
-    $this->actingAs(adminWithHardware());
+    $this->actingAs(adminWithMaintenance());
 
     Livewire::test('maintenance.index')
         ->set('title', 'ویژه کل سازمان')

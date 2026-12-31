@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 /**
  * #1243 — the Iranian national-code checksum, one implementation shared by the
- * patient registry and the case form (#1244).
+ * person registry and its forms.
  *
  * Data warning (spec §3.4 is stale): `0012345678` does NOT carry a valid
  * checksum — its first nine digits sum to 112, `112 % 11 = 2`, so the check

@@ -25,7 +25,7 @@ use Tests\TestCase;
  * The class opts out of `RefreshDatabase`'s wrapping transaction: a second
  * database session (or a child process) can only see committed rows, and the
  * race must run against real committed rows. Clean-up is explicit, mirroring
- * `HardwareRestoreConcurrencyTest` / `UserPrimaryUnitConcurrencyTest`.
+ * `UserPrimaryUnitConcurrencyTest`.
  */
 class ApiTokenRefreshConcurrencyTest extends TestCase
 {
@@ -42,18 +42,16 @@ class ApiTokenRefreshConcurrencyTest extends TestCase
      * creates are removed in `finally`.
      */
     private const PERMISSIONS = [
-        'organization',
-        'manage_hardware',
-        'view_assigned_tickets',
-        'view_all_tickets',
-        'create_ticket',
-        'manage_unit_tickets',
         'kargozini',
-        'manage_personnel',
+        'organization',
+        'op-cache',
         'calendar',
+        'manage_users',
+        'manage_roles',
+        'manage_maintenance',
         'view_hr_dashboard',
-        'map',
-        'bw',
+        'manage_personnel',
+        'manage_org_chart',
     ];
 
     /**

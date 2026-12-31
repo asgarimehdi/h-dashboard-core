@@ -21,7 +21,7 @@ use Tests\TestCase;
  * constructor, so reusing the instance saves nothing by itself. The real cost is
  * repetition — `dashboard.blade.php` resolves the access array in `mount()`
  * (:71) and again in every scope-key accessor the view evaluates
- * (`ticketChartData` :239, `ticketStatusData` :265, `recentActivities` :282),
+ * (its scope-key accessors and recent-activities read),
  * and each resolution pays `unit_hierarchy_version`, the `accessible_units:...`
  * remember, plus the same two keys again inside `Unit::descendantIds()` on a
  * miss.
@@ -36,7 +36,7 @@ use Tests\TestCase;
  * are pinned below: it must not leak between two users or across a context
  * switch, and it must never outlive a hierarchy write performed inside the same
  * request — `Unit::created/updated/deleted` bump `unit_hierarchy` from
- * `AppServiceProvider` (the same hook `HardwareGisCacheTest` relies on), and the
+ * `AppServiceProvider`, and the
  * version in the key is what makes the next call see the new tree without every
  * bump site having to remember the memo.
  */
@@ -135,7 +135,7 @@ class AccessServiceMemoizationTest extends TestCase
     {
         // #2339: the activity feed is manage_users-gated; grant it so this
         // render exercises every dashboard accessor, including the feed.
-        $result = $this->createUserWithUnit(['map', 'calendar', 'organization', 'manage_users']);
+        $result = $this->createUserWithUnit(['calendar', 'organization', 'manage_users']);
         $this->actingAs($result['user']);
 
         $this->recordCacheReads();
@@ -225,7 +225,7 @@ class AccessServiceMemoizationTest extends TestCase
     }
 
     /**
-     * The regression `HardwareGisCacheTest` caught: a hierarchy write inside one
+     * The regression this guards: a hierarchy write inside one
      * request bumps `unit_hierarchy` through the model hook in
      * `AppServiceProvider`, with no `clearCache()` call in sight. The memo must
      * not keep answering with the pre-write array afterwards.
@@ -243,7 +243,7 @@ class AccessServiceMemoizationTest extends TestCase
         $beforeWrite = $service->accessibleUnitIds($result['user']);
         $this->assertSame([$parent->id], $beforeWrite);
 
-        // Stored through Eloquent, exactly like `HardwareGisCacheTest` does:
+        // Stored through Eloquent:
         // the `Unit::created` hook bumps the version, nothing calls clearCache().
         $newChild = Unit::create(['name' => 'Child', 'parent_id' => $parent->id]);
 

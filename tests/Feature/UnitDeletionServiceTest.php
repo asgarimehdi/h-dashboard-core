@@ -2,10 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\DiseaseCase;
-use App\Models\Hardware;
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
@@ -21,9 +18,9 @@ use Tests\TestCase;
 /**
  * #949 steps 2–3 — the impact report that runs before any delete.
  *
- * `units` has eleven inbound foreign keys and the five `RESTRICT` ones were the
- * only ones the database guarded. The other six do what the database tells them
- * to, quietly: `persons.u_id`, `todos.unit_id` → NULL, `user_units` → CASCADE.
+ * The `RESTRICT` inbound foreign keys are the only ones the database guards
+ * by itself. The others do what the database tells them to, quietly:
+ * `persons.u_id`, `todos.unit_id` → NULL, `user_units` → CASCADE.
  * This service is the single place that knows what a delete would destroy, so
  * the Livewire list and the API controller cannot drift apart on it.
  *
@@ -98,21 +95,30 @@ class UnitDeletionServiceTest extends TestCase
         $this->assertSame(['persons' => 3], $impact->blockers());
     }
 
-    public function test_hardware_is_counted_through_its_owner(): void
+    public function test_children_and_populations_are_counted_for_this_unit_only(): void
     {
         $unit = Unit::factory()->create();
-        $person = Person::factory()->create(['u_id' => $unit->id]);
-        Hardware::factory()->count(2)->create(['n_code' => $person->n_code]);
+        Unit::factory()->count(2)->create(['parent_id' => $unit->id]);
+        UnitPopulation::create([
+            'unit_id' => $unit->id,
+            'year' => now()->year,
+            'population' => 100,
+        ]);
 
-        // Another unit's assets must not be attributed to this one.
+        // Another unit's children/population must not be attributed to this one.
         $otherUnit = Unit::factory()->create();
-        $otherPerson = Person::factory()->create(['u_id' => $otherUnit->id]);
-        Hardware::factory()->create(['n_code' => $otherPerson->n_code]);
+        Unit::factory()->create(['parent_id' => $otherUnit->id]);
+        UnitPopulation::create([
+            'unit_id' => $otherUnit->id,
+            'year' => now()->year,
+            'population' => 200,
+        ]);
 
         $impact = $this->impact($unit);
 
-        $this->assertSame(2, $impact->hardware);
-        $this->assertSame(1, $impact->persons);
+        $this->assertSame(2, $impact->children);
+        $this->assertSame(1, $impact->populations);
+        $this->assertSame(0, $impact->persons);
     }
 
     public function test_todos_block_the_delete_and_are_counted(): void
@@ -145,95 +151,44 @@ class UnitDeletionServiceTest extends TestCase
         $this->assertArrayHasKey('accounts', $impact->blockers());
     }
 
-    public function test_tickets_and_children_are_reported_even_though_the_database_restricts_them(): void
+    public function test_children_are_reported_even_though_the_database_restricts_them(): void
     {
         $unit = Unit::factory()->create();
-        Ticket::create([
-            'ticket_code' => 'T-1',
-            'subject' => 's',
-            'content' => 'c',
-            'status' => 'open',
-            'priority' => 'normal',
-            'unit_id' => $unit->id,
-        ]);
         Unit::factory()->create(['parent_id' => $unit->id]);
 
         $impact = $this->impact($unit);
 
-        $this->assertSame(1, $impact->tickets);
         $this->assertSame(1, $impact->children);
+        $this->assertSame(['children' => 1], $impact->blockers());
+        $this->assertFalse($impact->isClear());
     }
 
     /**
-     * The whole point of the report: one delete must not silently reach six
+     * The whole point of the report: one delete must not silently reach five
      * tables. Every non-zero table has to appear, with its own count.
      */
     public function test_every_reachable_table_appears_in_the_blockers(): void
     {
         $unit = Unit::factory()->create();
         Unit::factory()->create(['parent_id' => $unit->id]);
-        $person = Person::factory()->create(['u_id' => $unit->id]);
-        Hardware::factory()->create(['n_code' => $person->n_code]);
-        Todo::factory()->create(['unit_id' => $unit->id]);
-        Ticket::create([
-            'ticket_code' => 'T-2',
-            'subject' => 's',
-            'content' => 'c',
-            'status' => 'open',
-            'priority' => 'normal',
+        UnitPopulation::create([
             'unit_id' => $unit->id,
+            'year' => now()->year,
+            'population' => 100,
         ]);
+        $person = Person::factory()->create(['u_id' => $unit->id]);
+        Todo::factory()->create(['unit_id' => $unit->id]);
         $this->attachUserToUnit($person, $unit);
 
         $impact = $this->impact($unit);
 
         $this->assertSame([
             'children' => 1,
-            'tickets' => 1,
+            'populations' => 1,
             'persons' => 1,
-            'hardware' => 1,
             'todos' => 1,
             'accounts' => 1,
         ], $impact->blockers());
-    }
-
-    /**
-     * #1791: `disease_cases.unit_id` is a plain RESTRICT FK. Before the count
-     * existed, the delete reached the database and failed there, and the UI
-     * reported it as «هم‌زمان تغییری رخ داد» even though nothing changed
-     * concurrently.
-     */
-    public function test_disease_case_on_recording_unit_blocks_the_delete(): void
-    {
-        $unit = Unit::factory()->create();
-        DiseaseCase::factory()->create(['unit_id' => $unit->id]);
-
-        $impact = $this->impact($unit);
-
-        $this->assertSame(1, $impact->diseaseCases);
-        $this->assertSame(1, $impact->blockers()['disease_cases']);
-        $this->assertFalse($impact->isClear());
-    }
-
-    /**
-     * #1791: the main regression. A case whose patient belongs to this unit
-     * but was recorded elsewhere still RESTRICTs this unit's delete through
-     * `subject_unit_id`; counting only `unit_id` would miss it.
-     */
-    public function test_disease_case_on_subject_unit_only_blocks_the_delete(): void
-    {
-        $unit = Unit::factory()->create();
-        $otherUnit = Unit::factory()->create();
-        DiseaseCase::factory()->create([
-            'unit_id' => $otherUnit->id,
-            'subject_unit_id' => $unit->id,
-        ]);
-
-        $impact = $this->impact($unit);
-
-        $this->assertSame(1, $impact->diseaseCases);
-        $this->assertSame(1, $impact->blockers()['disease_cases']);
-        $this->assertFalse($impact->isClear());
     }
 
     /**
@@ -257,21 +212,4 @@ class UnitDeletionServiceTest extends TestCase
         $this->assertFalse($impact->isClear());
     }
 
-    /**
-     * #1791: one row can match both unit columns. The blocker is the number of
-     * rows that would block the delete, never the sum of two column counts.
-     */
-    public function test_disease_case_matching_both_columns_is_counted_once(): void
-    {
-        $unit = Unit::factory()->create();
-        DiseaseCase::factory()->create([
-            'unit_id' => $unit->id,
-            'subject_unit_id' => $unit->id,
-        ]);
-
-        $impact = $this->impact($unit);
-
-        $this->assertSame(1, $impact->diseaseCases);
-        $this->assertSame(1, $impact->blockers()['disease_cases']);
-    }
 }

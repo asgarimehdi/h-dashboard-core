@@ -42,20 +42,7 @@ class ApiLoginRevocationConcurrencyTest extends TestCase
      * Every permission `User::getApiTokenAbilities()` may walk. Only rows this
      * test creates are removed in `cleanUp()`.
      */
-    private const PERMISSIONS = [
-        'organization',
-        'manage_hardware',
-        'view_assigned_tickets',
-        'view_all_tickets',
-        'create_ticket',
-        'manage_unit_tickets',
-        'kargozini',
-        'manage_personnel',
-        'calendar',
-        'view_hr_dashboard',
-        'map',
-        'bw',
-    ];
+    private const PERMISSIONS = ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'];
 
     /**
      * A password reset committed while the login waits for the lock must make
@@ -125,7 +112,7 @@ class ApiLoginRevocationConcurrencyTest extends TestCase
      */
     public function test_downgrade_committed_before_the_lock_mints_the_new_abilities(): void
     {
-        $fixture = $this->createFixture(withHardwarePermission: true);
+        $fixture = $this->createFixture(withOrganizationPermission: true);
         $user = $fixture['user'];
 
         try {
@@ -139,8 +126,8 @@ class ApiLoginRevocationConcurrencyTest extends TestCase
             $this->assertSame(200, $status, $body);
             $json = json_decode($body, true);
 
-            // `notifications:*` is always minted; hardware came from the
-            // permission removed before the lock and must be gone.
+            // `notifications:*` is always minted; the organization abilities
+            // came from the permission removed before the lock and must be gone.
             $this->assertSame(['notifications:read', 'notifications:write'], $json['abilities']);
 
             $row = DB::table('personal_access_tokens')
@@ -358,7 +345,7 @@ PHP;
     /**
      * @return array{user: User, person: Person, unit: Unit, permissionIds: list<int>, emptyLookupTables: list<string>}
      */
-    private function createFixture(bool $withHardwarePermission = false): array
+    private function createFixture(bool $withOrganizationPermission = false): array
     {
         $emptyLookupTables = array_values(array_filter(
             ['tahsils', 'estekhdams', 'radifs', 'semats'],
@@ -382,8 +369,8 @@ PHP;
         $user = User::factory()->create(['n_code' => $person->n_code]);
         $user->units()->attach($unit->id, ['role' => 'staff', 'is_primary' => true]);
 
-        if ($withHardwarePermission) {
-            $user->givePermissionTo('manage_hardware');
+        if ($withOrganizationPermission) {
+            $user->givePermissionTo('organization');
         }
 
         return [

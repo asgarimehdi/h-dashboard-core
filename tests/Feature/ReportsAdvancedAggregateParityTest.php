@@ -6,7 +6,6 @@ use App\Models\Estekhdam;
 use App\Models\Person;
 use App\Models\Semat;
 use App\Models\Tahsil;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -24,10 +23,8 @@ use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * Issue #1282 — the advanced report used to run one `count()` plus four
- * cloned counts per ticket render. This file pins the numbers before the
- * conditional aggregate and the versioned cache replace them, and keeps
- * them pinned afterwards.
+ * Issue #1282 — the advanced report (todos/persons) pins its aggregate
+ * numbers and the versioned cache behaviour around them.
  *
  * The expected numbers are written by hand from the fixture matrix, never
  * derived from the component itself, so a refactor that changes a bucket
@@ -80,15 +77,6 @@ class ReportsAdvancedAggregateParityTest extends TestCase
         $this->actingAs($user);
         Session::put('current_unit_id', $this->root->id);
 
-        $this->makeTicket('T1', $this->root, 'urgent', 'created', now()->subDay(), now());
-        $this->makeTicket('T2', $this->child, 'normal', 'forwarded', now()->addDay(), now()->subDays(10));
-        $this->makeTicket('T3', $this->grandchild, 'low', 'completed', null, now()->subDays(40));
-        $this->makeTicket('T4', $this->root, 'urgent', 'accepted', now()->subDay(), now());
-        $this->makeTicket('T5', $this->foreign, 'urgent', 'created', now()->subDay(), now());
-        // `medium` is storable (the DB CHECK allows it, #954) but no bucket
-        // counts it; it must appear in `total` only.
-        $this->makeTicket('T6', $this->root, 'medium', 'created', null, now());
-
         Todo::factory()->create([
             'title' => 'Todo1',
             'unit_id' => $this->root->id,
@@ -116,31 +104,6 @@ class ReportsAdvancedAggregateParityTest extends TestCase
         Person::factory()->create(['u_id' => $this->foreign->id]);
 
         $this->component = Livewire::test('reports.advanced');
-    }
-
-    private function makeTicket(
-        string $code,
-        Unit $unit,
-        string $priority,
-        string $status,
-        ?Carbon $deadline,
-        Carbon $createdAt,
-    ): Ticket {
-        $ticket = Ticket::factory()->create([
-            'ticket_code' => $code,
-            'unit_id' => $unit->id,
-            'priority' => $priority,
-            'status' => $status,
-            'deadline' => $deadline,
-        ]);
-
-        // `created_at` is not fillable; back-date it without firing an event.
-        $ticket->forceFill([
-            'created_at' => $createdAt,
-            'updated_at' => $createdAt,
-        ])->saveQuietly();
-
-        return $ticket;
     }
 
     /**
@@ -210,76 +173,88 @@ class ReportsAdvancedAggregateParityTest extends TestCase
     // Characterization: numbers pinned by hand for every filter shape.
     // ------------------------------------------------------------------
 
-    public function test_tickets_matrix_matches_hand_counted_numbers(): void
+    public function test_todos_matrix_matches_hand_counted_numbers(): void
     {
-        $data = $this->reportDataWith('tickets');
+        $data = $this->reportDataWith('todos');
 
-        $this->assertSame(4, $data['total'], 'T1, T2, T4 and T6 fall inside the default 30-day range');
-        $this->assertSame(2, $data['details']['urgent'], 'T1 and T4');
-        $this->assertSame(1, $data['details']['normal'], 'T2');
-        $this->assertSame(0, $data['details']['low'], 'T3 is 40 days old and outside the range');
-        $this->assertSame(2, $data['details']['overdue'], 'T1 and T4: an accepted ticket past its deadline is still overdue (#1728); T6 has no deadline');
-
-        $this->assertSame(['child-unit ('.$this->child->id.')' => 1, 'root-unit ('.$this->root->id.')' => 3], $data['byUnit']);
+        $this->assertSame(2, $data['total'], 'Todo1 and Todo2; Todo3 is out of scope');
+        $this->assertSame([], $data['details'], 'todos have no detail buckets');
+        $this->assertSame(['child-unit ('.$this->child->id.')' => 1, 'root-unit ('.$this->root->id.')' => 1], $data['byUnit']);
 
         $byDay = collect($data['byDay'])->pluck('count', 'day')->toArray();
-        $this->assertSame(3, $byDay[$this->jalali(now())], 'T1, T4 and T6 were created today');
-        $this->assertSame(1, $byDay[$this->jalali(now()->subDays(10))], 'T2');
-        $this->assertSame(4, array_sum($byDay), 'byDay must agree with total on a ≤365-day range');
+        $this->assertSame(2, $byDay[$this->jalali(now()->subDays(2))], 'both todos start two days ago');
+        $this->assertSame(2, array_sum($byDay), 'byDay must agree with total on a ≤365-day range');
     }
 
-    public function test_tickets_unit_filter_uses_the_selected_subtree(): void
+    public function test_todos_unit_filter_uses_the_selected_subtree(): void
     {
         // The unit filter is hierarchical, so selecting root also selects its
-        // child subtree: T1, T2, T4 and T6.
-        $root = $this->reportDataWith('tickets', ['unitId' => $this->root->id]);
-        $this->assertSame(4, $root['total'], 'T1, T2, T4 and T6 belong to the root subtree');
-        $this->assertSame(2, $root['details']['urgent']);
-        $this->assertSame(2, $root['details']['overdue'], 'T1 and T4');
-        $this->assertSame(['child-unit ('.$this->child->id.')' => 1, 'root-unit ('.$this->root->id.')' => 3], $root['byUnit']);
+        // child subtree: Todo1 and Todo2.
+        $root = $this->reportDataWith('todos', ['unitId' => $this->root->id]);
+        $this->assertSame(2, $root['total'], 'Todo1 and Todo2 belong to the root subtree');
+        $this->assertSame(['child-unit ('.$this->child->id.')' => 1, 'root-unit ('.$this->root->id.')' => 1], $root['byUnit']);
 
-        $child = $this->reportDataWith('tickets', ['unitId' => $this->child->id]);
-        $this->assertSame(1, $child['total'], 'T2 belongs to the child subtree');
-        $this->assertSame(1, $child['details']['normal']);
-        $this->assertSame(0, $child['details']['urgent']);
+        $child = $this->reportDataWith('todos', ['unitId' => $this->child->id]);
+        $this->assertSame(1, $child['total'], 'Todo2 belongs to the child subtree');
 
-        $outside = $this->reportDataWith('tickets', ['unitId' => $this->foreign->id]);
+        $outside = $this->reportDataWith('todos', ['unitId' => $this->foreign->id]);
         $this->assertSame(0, $outside['total'], 'a unit outside the scope must leak nothing');
         $this->assertSame([], $outside['byUnit']);
         $this->assertSame(0, array_sum(array_column($outside['byDay'], 'count')));
     }
 
-    public function test_tickets_status_filter_matches_only_that_status(): void
+    public function test_todos_status_filter_matches_only_that_status(): void
     {
-        $accepted = $this->reportDataWith('tickets', ['statusFilter' => 'accepted']);
+        $completed = $this->reportDataWith('todos', ['statusFilter' => 'completed']);
+        $this->assertSame(1, $completed['total'], 'Todo2 only');
 
-        $this->assertSame(1, $accepted['total'], 'T4 only');
-        $this->assertSame(1, $accepted['details']['urgent']);
-        $this->assertSame(1, $accepted['details']['overdue'], 'T4 is accepted and past its deadline, so it is overdue (#1728)');
+        $overdue = $this->reportDataWith('todos', ['statusFilter' => 'overdue']);
+        $this->assertSame(1, $overdue['total'], 'Todo1 only: pending past its end date');
+
+        $pending = $this->reportDataWith('todos', ['statusFilter' => 'pending']);
+        $this->assertSame(0, $pending['total'], 'Todo1 is overdue, not pending; Todo2 is completed');
     }
 
-    public function test_a_wider_range_includes_the_older_ticket(): void
+    public function test_a_wider_range_includes_the_older_todo(): void
     {
-        $data = $this->reportDataWith('tickets', [
+        Todo::factory()->create([
+            'title' => 'OldTodo',
+            'unit_id' => $this->grandchild->id,
+            'is_completed' => true,
+            'start_at' => now()->subDays(40),
+            'end_at' => now()->subDays(39),
+        ]);
+
+        $default = $this->reportDataWith('todos');
+        $this->assertSame(2, $default['total'], 'the 40-day-old todo is outside the default 30-day range');
+
+        $data = $this->reportDataWith('todos', [
             'dateFrom' => $this->jalali(now()->subDays(60)),
             'dateTo' => $this->jalali(now()),
         ]);
 
-        $this->assertSame(5, $data['total'], 'T1..T4 and T6');
-        $this->assertSame(1, $data['details']['low'], 'T3 at 40 days');
-        $this->assertSame(2, $data['details']['overdue'], 'T1 and T4');
-        $this->assertSame(5, array_sum(array_column($data['byDay'], 'count')));
+        $this->assertSame(3, $data['total'], 'Todo1, Todo2 and OldTodo');
+        $this->assertSame(3, array_sum(array_column($data['byDay'], 'count')));
     }
 
-    public function test_a_single_day_range_contains_only_todays_rows(): void
+    public function test_a_single_day_range_contains_only_overlapping_rows(): void
     {
-        $today = $this->jalali(now());
-        $data = $this->reportDataWith('tickets', ['dateFrom' => $today, 'dateTo' => $today]);
+        Todo::factory()->create([
+            'title' => 'TodayTodo',
+            'unit_id' => $this->root->id,
+            'is_completed' => false,
+            'start_at' => now(),
+            'end_at' => null,
+        ]);
 
-        $this->assertSame(3, $data['total'], 'T1, T4 and T6 were created today');
-        $this->assertSame(2, $data['details']['urgent']);
-        $this->assertSame(2, $data['details']['overdue'], 'T1 and T4');
-        $this->assertSame(3, array_sum(array_column($data['byDay'], 'count')));
+        $today = $this->jalali(now());
+        $data = $this->reportDataWith('todos', ['dateFrom' => $today, 'dateTo' => $today]);
+
+        // Overlap semantics (#1942): TodayTodo starts today and Todo2 is
+        // open-ended (no end date), so both overlap today; Todo1 ended
+        // yesterday and does not.
+        $this->assertSame(2, $data['total'], 'TodayTodo and open-ended Todo2');
+        $this->assertSame(1, array_sum(array_column($data['byDay'], 'count')), 'byDay counts start dates inside the range');
     }
 
     public function test_todos_matrix_and_filters_match_hand_counted_numbers(): void
@@ -325,14 +300,12 @@ class ReportsAdvancedAggregateParityTest extends TestCase
         $dupA = Unit::factory()->create(['name' => 'همنام', 'parent_id' => $this->root->id]);
         $dupB = Unit::factory()->create(['name' => 'همنام', 'parent_id' => $this->child->id]);
 
-        $this->makeTicket('DUP-A', $dupA, 'normal', 'created', null, now());
-        $this->makeTicket('DUP-B', $dupB, 'normal', 'created', null, now());
         Todo::factory()->create(['unit_id' => $dupA->id, 'is_completed' => false, 'start_at' => now(), 'end_at' => null]);
         Todo::factory()->create(['unit_id' => $dupB->id, 'is_completed' => false, 'start_at' => now(), 'end_at' => null]);
         Person::factory()->create(['u_id' => $dupA->id]);
         Person::factory()->create(['u_id' => $dupB->id]);
 
-        foreach (['tickets', 'todos', 'persons'] as $type) {
+        foreach (['todos', 'persons'] as $type) {
             $data = $this->reportDataWith($type);
             $this->assertSame(1, $data['byUnit']['همنام ('.$dupA->id.')'] ?? null, $type);
             $this->assertSame(1, $data['byUnit']['همنام ('.$dupB->id.')'] ?? null, $type);
@@ -345,7 +318,7 @@ class ReportsAdvancedAggregateParityTest extends TestCase
         // Step-1 measurement on the pre-change checkout: 7 report queries
         // (total, byDay, byUnit, eager units, three details lookups). Force
         // a cold entry without resetting the `unit_hierarchy` version, as
-        // the tickets budget test does.
+        // the todos budget test does.
         app(CacheInvalidationServiceInterface::class)->increment('report_persons');
 
         $measured = [];
@@ -477,78 +450,54 @@ class ReportsAdvancedAggregateParityTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // One conditional aggregate instead of five counts.
+    // Aggregate shape: no cloned per-bucket counts.
     // ------------------------------------------------------------------
 
-    public function test_ticket_report_runs_one_conditional_aggregate_and_no_cloned_counts(): void
+    public function test_todo_report_runs_no_cloned_counts(): void
     {
         // The mount render warms the default key; force the miss so the SQL is
         // observable.
-        app(CacheInvalidationServiceInterface::class)->increment('report_tickets');
+        app(CacheInvalidationServiceInterface::class)->increment('report_todos');
 
-        $sql = $this->captureSql(fn () => $this->reportDataWith('tickets'));
-        $ticketSql = $this->tableSql($sql, 'tickets');
+        $sql = $this->captureSql(fn () => $this->reportDataWith('todos'));
+        $todoSql = $this->tableSql($sql, 'todos');
 
-        $aggregates = array_values(array_filter(
-            $ticketSql,
-            fn (string $statement): bool => preg_match('/count\(\*\)\s+filter\s*\(\s*where/i', $statement) === 1,
-        ));
-
-        $this->assertCount(1, $aggregates, 'total + four buckets must be a single aggregate');
-
-        foreach (['total', 'urgent', 'normal', 'low', 'overdue'] as $alias) {
-            $this->assertStringContainsString('AS '.$alias, $aggregates[0]);
-        }
-
+        // byDay series + byUnit group-by + total count: three reads, and no
+        // per-bucket cloned count() queries.
+        $this->assertLessThanOrEqual(3, count($todoSql), 'daily series + byUnit + total');
         $this->assertSame([], array_values(array_filter(
-            $ticketSql,
-            fn (string $statement): bool => preg_match('/count\(\*\)\s+as\s+"?aggregate"?/i', $statement) === 1,
-        )), 'the cloned count() queries are gone');
-
-        $this->assertLessThanOrEqual(3, count($ticketSql), 'aggregate + daily series + byUnit');
+            $todoSql,
+            fn (string $statement): bool => preg_match('/count\(\*\)\s+filter\s*\(\s*where/i', $statement) === 1,
+        )), 'todos have no conditional-aggregate buckets');
     }
 
-    public function test_ticket_report_query_budget_is_calibrated_to_the_single_aggregate(): void
+    public function test_todo_report_query_budget_is_calibrated_to_the_aggregate_shape(): void
     {
         // Force a cold report entry without resetting the `unit_hierarchy`
         // version: that would invalidate AccessService's request memo and add
         // a recursive-CTE query to the measurement.
-        app(CacheInvalidationServiceInterface::class)->increment('report_tickets');
+        app(CacheInvalidationServiceInterface::class)->increment('report_todos');
 
         $measured = [];
         DB::listen(function ($query) use (&$measured): void {
             $measured[] = $query->sql;
         });
 
-        $data = $this->reportDataWith('tickets');
+        $data = $this->reportDataWith('todos');
 
         $reportSql = array_merge(
-            $this->tableSql($measured, 'tickets'),
+            $this->tableSql($measured, 'todos'),
             $this->tableSql($measured, 'units'),
         );
 
-        // Calibrated on the pre-change checkout: 8 report queries (total, byDay,
-        // byUnit, eager units, four cloned counts). After the aggregate it is 4.
-        $this->assertSame(4, count($reportSql), 'ticket report ran '.count($reportSql)." queries:\n".implode("\n---\n", $reportSql));
-        $this->assertSame(4, $data['total']);
+        // byDay series + byUnit group-by + eager unit labels + total count.
+        $this->assertSame(4, count($reportSql), 'todo report ran '.count($reportSql)." queries:\n".implode("\n---\n", $reportSql));
+        $this->assertSame(2, $data['total']);
     }
 
     // ------------------------------------------------------------------
     // Cache: hit, key completeness, invalidation.
     // ------------------------------------------------------------------
-
-    public function test_repeated_ticket_report_reads_hit_the_cache_and_run_no_report_queries(): void
-    {
-        $this->reportDataWith('tickets');
-
-        $sql = $this->captureSql(fn () => $this->reportDataWith('tickets'));
-        $reportSql = array_merge(
-            $this->tableSql($sql, 'tickets'),
-            $this->tableSql($sql, 'units'),
-        );
-
-        $this->assertSame([], $reportSql, 'a cache hit must not run a report query');
-    }
 
     public function test_repeated_todo_report_reads_hit_the_cache_and_run_no_report_queries(): void
     {
@@ -566,53 +515,26 @@ class ReportsAdvancedAggregateParityTest extends TestCase
     public function test_equal_length_ranges_units_and_statuses_build_distinct_cache_keys(): void
     {
         // Two 11-day windows with the same day count but different totals.
-        $recent = $this->reportDataWith('tickets', [
+        $recent = $this->reportDataWith('todos', [
             'dateFrom' => $this->jalali(now()->subDays(10)),
             'dateTo' => $this->jalali(now()),
         ]);
-        $older = $this->reportDataWith('tickets', [
+        $older = $this->reportDataWith('todos', [
             'dateFrom' => $this->jalali(now()->subDays(30)),
             'dateTo' => $this->jalali(now()->subDays(20)),
         ]);
-        $this->assertSame(4, $recent['total']);
+        $this->assertSame(2, $recent['total']);
         $this->assertSame(0, $older['total'], 'same day count, different range — must not reuse the entry');
 
-        $root = $this->reportDataWith('tickets', ['unitId' => $this->root->id]);
-        $child = $this->reportDataWith('tickets', ['unitId' => $this->child->id]);
-        $this->assertSame(4, $root['total'], 'the root subtree includes the child');
+        $root = $this->reportDataWith('todos', ['unitId' => $this->root->id]);
+        $child = $this->reportDataWith('todos', ['unitId' => $this->child->id]);
+        $this->assertSame(2, $root['total'], 'the root subtree includes the child');
         $this->assertSame(1, $child['total'], 'same range, different unit');
 
-        $created = $this->reportDataWith('tickets', ['statusFilter' => 'created']);
-        $accepted = $this->reportDataWith('tickets', ['statusFilter' => 'accepted']);
-        $this->assertSame(2, $created['total'], 'T1 and T6');
-        $this->assertSame(1, $accepted['total'], 'T4 — same range, different status');
-    }
-
-    public function test_ticket_writes_invalidate_the_cached_report(): void
-    {
-        $this->assertSame(4, $this->reportDataWith('tickets')['total']);
-
-        $this->assertCacheInvalidated('report_tickets', fn () => Ticket::factory()->create([
-            'unit_id' => $this->root->id,
-            'priority' => 'low',
-            'status' => 'created',
-        ]));
-        $afterCreate = $this->reportDataWith('tickets');
-        $this->assertSame(5, $afterCreate['total'], 'a created ticket is visible on the next read');
-        $this->assertSame(1, $afterCreate['details']['low']);
-
-        $ticket = Ticket::query()->where('ticket_code', 'T2')->firstOrFail();
-        $ticket->update(['priority' => 'urgent']);
-
-        $afterUpdate = $this->reportDataWith('tickets');
-        $this->assertSame(3, $afterUpdate['details']['urgent'], 'normal → urgent moves the bucket');
-        $this->assertSame(0, $afterUpdate['details']['normal']);
-
-        $ticket->delete();
-
-        $afterDelete = $this->reportDataWith('tickets');
-        $this->assertSame(4, $afterDelete['total'], 'a deleted ticket leaves the total');
-        $this->assertSame(2, $afterDelete['details']['urgent']);
+        $completed = $this->reportDataWith('todos', ['statusFilter' => 'completed']);
+        $overdue = $this->reportDataWith('todos', ['statusFilter' => 'overdue']);
+        $this->assertSame(1, $completed['total'], 'Todo2');
+        $this->assertSame(1, $overdue['total'], 'Todo1 — same range, different status');
     }
 
     public function test_todo_writes_invalidate_the_cached_report(): void
@@ -636,13 +558,13 @@ class ReportsAdvancedAggregateParityTest extends TestCase
 
     public function test_renaming_a_unit_refreshes_the_cached_unit_labels(): void
     {
-        $before = $this->reportDataWith('tickets');
+        $before = $this->reportDataWith('todos');
         $this->assertArrayHasKey('root-unit ('.$this->root->id.')', $before['byUnit']);
 
         $this->root->update(['name' => 'root-unit-renamed']);
 
-        $after = $this->reportDataWith('tickets');
+        $after = $this->reportDataWith('todos');
         $this->assertArrayNotHasKey('root-unit ('.$this->root->id.')', $after['byUnit'], 'the old label must not survive');
-        $this->assertSame(3, $after['byUnit']['root-unit-renamed ('.$this->root->id.')']);
+        $this->assertSame(1, $after['byUnit']['root-unit-renamed ('.$this->root->id.')']);
     }
 }

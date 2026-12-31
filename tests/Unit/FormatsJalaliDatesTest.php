@@ -8,8 +8,8 @@ use Tests\TestCase;
 /**
  * Issue #1704 — the shared date parser's input contract.
  *
- * `parseGregorianOrJalaliDate()` is the one parser behind `HardwareImport`
- * (#890) and it never had direct coverage: the importer tests only reach it
+ * `parseGregorianOrJalaliDate()` is the shared date parser behind the
+ * importers and it never had direct coverage: the importer tests only reach it
  * through a CSV. The hole #1704 found is an *input* the ASCII `\d` regex never
  * matched — a date typed on a Persian keyboard — so the cases below pin the
  * accepted shapes (Persian/Arabic-Indic digits, mixed scripts, ISO), the

@@ -214,13 +214,13 @@ PHP;
     {
         exec(
             'php '.escapeshellarg(base_path('scripts/livewire-test-guard.php'))
-            .' --files=resources/views/livewire/tickets/⚡inbox.blade.php,resources/views/livewire/hardware/table.blade.php 2>&1',
+            .' --files=resources/views/livewire/todo/todo.blade.php,resources/views/livewire/units/tree-item.blade.php 2>&1',
             $output,
             $exit
         );
 
         $this->assertSame(0, $exit, "a covered component and a partial must pass:\n".implode("\n", $output));
-        $this->assertStringContainsString('tickets.inbox', implode("\n", $output));
-        $this->assertStringNotContainsString('hardware.table', implode("\n", $output), 'a partial view must not be treated as a changed component');
+        $this->assertStringContainsString('todo.todo', implode("\n", $output));
+        $this->assertStringNotContainsString('units.tree-item', implode("\n", $output), 'a partial view must not be treated as a changed component');
     }
 }

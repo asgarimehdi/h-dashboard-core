@@ -23,7 +23,7 @@ use Tests\TestCase;
  *  - the row is keyed `(unit_id, now()->year)` — the year is Gregorian
  *    (decision ج), never the Persian year shown in the label;
  *  - clearing the value deletes only the current year, older years stay;
- *  - a write bumps the `disease_maps` namespace, because the map aggregates
+ *  - a write bumps the `gis` namespace, because the GIS layer aggregates
  *    `unit_populations` and `UnitPopulation` itself has no model events.
  */
 uses(TestCase::class, RefreshDatabase::class);
@@ -188,14 +188,14 @@ test('clearing the population deletes only the current-year row', function () {
     ]);
 });
 
-test('saving a population bumps the disease_maps namespace', function () {
+test('saving a population bumps the gis namespace', function () {
     ['user' => $user, 'unit' => $parent] = populationActor();
     $this->actingAs($user);
 
     $base = baseUnitUnder($parent);
     $cache = app(CacheInvalidationServiceInterface::class);
 
-    $before = $cache->getVersion('disease_maps');
+    $before = $cache->getVersion('gis');
 
     Livewire::test('units.index')
         ->call('editUnit', $base->id)
@@ -203,10 +203,10 @@ test('saving a population bumps the disease_maps namespace', function () {
         ->call('saveUnit')
         ->assertHasNoErrors();
 
-    expect($cache->getVersion('disease_maps'))->toBeGreaterThan($before);
+    expect($cache->getVersion('gis'))->toBeGreaterThan($before);
 });
 
-test('an unchanged population does not bump the disease_maps namespace', function () {
+test('an unchanged population does not bump the gis namespace', function () {
     ['user' => $user, 'unit' => $parent] = populationActor();
     $this->actingAs($user);
 
@@ -214,7 +214,7 @@ test('an unchanged population does not bump the disease_maps namespace', functio
     UnitPopulation::create(['unit_id' => $base->id, 'year' => now()->year, 'population' => 500]);
 
     $cache = app(CacheInvalidationServiceInterface::class);
-    $before = $cache->getVersion('disease_maps');
+    $before = $cache->getVersion('gis');
 
     Livewire::test('units.index')
         ->call('editUnit', $base->id)
@@ -222,7 +222,7 @@ test('an unchanged population does not bump the disease_maps namespace', functio
         ->call('saveUnit')
         ->assertHasNoErrors();
 
-    expect($cache->getVersion('disease_maps'))->toBe($before);
+    expect($cache->getVersion('gis'))->toBe($before);
 });
 
 test('saveUnit still requires organization when a population is submitted', function () {
@@ -374,8 +374,7 @@ test('a population write failure rolls back an existing unit update', function (
  * The failure is induced on `eloquent.updating` — where a real persistence
  * error surfaces. A genuine PG error cannot be used: it aborts the
  * RefreshDatabase transaction, the population INSERT then fails with 25P02,
- * and the hole under test becomes invisible (same constraint as the comment
- * on `test_delete_unit_with_tickets_is_refused`).
+ * and the hole under test becomes invisible (same constraint as the unit-deletion refusal tests).
  */
 test('a failed update of a base unit writes no population row', function () {
     ['user' => $user, 'unit' => $parent] = populationActor();

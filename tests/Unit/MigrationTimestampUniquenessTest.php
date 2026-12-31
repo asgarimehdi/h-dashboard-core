@@ -19,10 +19,9 @@ uses(TestCase::class);
 |
 | So two files sharing one timestamp prefix are ordered only by the rest of the
 | name, and a launcher that re-stamps one of them silently makes the other look
-| pending forever. `2026_10_20_000001` was carried by both
-| `add_file_path_index_to_attachments` and `add_folded_trgm_indexes_to_tickets_search`;
-| the folded one is the idempotent migration (CREATE INDEX IF NOT EXISTS), so it
-| is the one that moved to `000002` (#1505).
+| pending forever — a collision this tree once carried at `2026_10_20_000001`,
+| resolved by moving the idempotent migration (CREATE INDEX IF NOT EXISTS) to
+| `000002` (#1505).
 |
 | The invariant is 17 characters — `YYYY_MM_DD_NNNNNN` — per the daily-counter
 | convention in AGENTS.md. This test is the only thing pinning it: nothing else

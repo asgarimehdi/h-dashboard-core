@@ -10,7 +10,6 @@ import { test, expect, login, waitForLivewire, TEST_USER, runId } from '../share
  * Every test creates its own uniquely-named fixture via
  * tests/e2e/context-fixture.php:
  *   - two sibling units A/B + an unrelated unit C, each with a child unit
- *     and one hardware row
  *   - one user (either a member of A+B or a memberless account whose HR
  *     person row still points at A)
  *
@@ -31,7 +30,6 @@ interface ContextFixture {
   userId: number;
   units: Record<'a' | 'b' | 'c', UnitRef>;
   children: Record<'a' | 'b' | 'c', UnitRef>;
-  hardware: Record<'a' | 'b' | 'c', string>;
 }
 
 const FIXTURE_SCRIPT = `${process.cwd()}/tests/e2e/context-fixture.php`;
@@ -113,13 +111,6 @@ async function searchUnits(page: Page, term: string) {
   return update;
 }
 
-async function searchHardware(page: Page, term: string) {
-  const input = page.locator('input[placeholder^="جستجو در تمام فیلدها"]').first();
-  const update = waitForLivewire(page);
-  await input.fill(term);
-  return update;
-}
-
 async function selectContextComponentId(page: Page): Promise<string> {
   return page.evaluate(() => {
     const form = Array.from(document.querySelectorAll('form')).find(
@@ -171,30 +162,21 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
     expect(unitsBody).not.toContain(fixture.units.b.name);
     expect(unitsBody).not.toContain(fixture.units.c.name);
 
-    // Hardware list is scoped to A's subtree too.
-    const hardwareResponse = await page.goto('/hardware');
-    expect(hardwareResponse?.status()).toBe(200);
-    const hardwareUpdate = await searchHardware(page, fixture.token);
-    expect(hardwareUpdate.status()).toBe(200);
-    const hardwareBody = await hardwareUpdate.text();
-    expect(hardwareBody).toContain(fixture.hardware.a);
-    expect(hardwareBody).not.toContain(fixture.hardware.b);
-    expect(hardwareBody).not.toContain(fixture.hardware.c);
-    await expect(page.locator('body')).toContainText(fixture.hardware.a);
-    await expect(page.locator('body')).not.toContainText(fixture.hardware.b);
-    await expect(page.locator('body')).not.toContainText(fixture.hardware.c);
+    await expect(page.locator('body')).toContainText(fixture.children.a.name);
+    await expect(page.locator('body')).not.toContainText(fixture.children.b.name);
+    await expect(page.locator('body')).not.toContainText(fixture.children.c.name);
 
     // Switching to sibling B swaps the server scope; A/C data disappear.
     await page.goto('/select-context');
     await selectUnitInPicker(page, fixture.units.b);
-    const switchedResponse = await page.goto('/hardware');
+    const switchedResponse = await page.goto('/units');
     expect(switchedResponse?.status()).toBe(200);
-    const switchedUpdate = await searchHardware(page, fixture.token);
+    const switchedUpdate = await searchUnits(page, fixture.token);
     expect(switchedUpdate.status()).toBe(200);
     const switchedBody = await switchedUpdate.text();
-    expect(switchedBody).toContain(fixture.hardware.b);
-    expect(switchedBody).not.toContain(fixture.hardware.a);
-    expect(switchedBody).not.toContain(fixture.hardware.c);
+    expect(switchedBody).toContain(fixture.children.b.name);
+    expect(switchedBody).not.toContain(fixture.children.a.name);
+    expect(switchedBody).not.toContain(fixture.children.c.name);
     await expect(page.locator('body')).toContainText(fixture.units.b.name);
     await expect(page.locator('body')).not.toContainText(fixture.units.a.name);
   });
@@ -234,7 +216,7 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
     await expect(page.locator('body')).not.toContainText(fixture.units.c.name);
 
     // Server still holds no context: every unit-scoped page redirects back.
-    for (const path of ['/dashboard', '/hardware', '/units']) {
+    for (const path of ['/dashboard', '/todo', '/units']) {
       const response = await page.request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBe(302);
       expect(response.headers()['location'] ?? '', path).toContain('/select-context');
@@ -257,16 +239,6 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
     expect(unitsBody).not.toContain(fixture.children.c.name);
     expect(unitsBody).not.toContain(fixture.units.b.name);
     expect(unitsBody).not.toContain(fixture.units.c.name);
-
-    // /hardware search only ever sees A's hardware.
-    const hardwareResponse = await page.goto('/hardware');
-    expect(hardwareResponse?.status()).toBe(200);
-    const hardwareUpdate = await searchHardware(page, fixture.token);
-    expect(hardwareUpdate.status()).toBe(200);
-    const hardwareBody = await hardwareUpdate.text();
-    expect(hardwareBody).toContain(fixture.hardware.a);
-    expect(hardwareBody).not.toContain(fixture.hardware.b);
-    expect(hardwareBody).not.toContain(fixture.hardware.c);
 
     // Directly requesting a foreign unit's map page returns no unit payload.
     for (const foreign of [fixture.children.b, fixture.children.c]) {
@@ -298,7 +270,7 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
 
     // The person HR unit A must not resurrect a context: gated pages redirect
     // every time, with no redirect loop into a selected context.
-    for (const path of ['/dashboard', '/hardware', '/units']) {
+    for (const path of ['/dashboard', '/todo', '/units']) {
       const response = await page.request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBe(302);
       expect(response.headers()['location'] ?? '', path).toContain('/select-context');
@@ -315,30 +287,30 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
     await loginAndOpenPicker(page, fixture);
     await selectUnitInPicker(page, fixture.units.a);
 
-    const hardwareResponse = await page.goto('/hardware');
-    expect(hardwareResponse?.status()).toBe(200);
-    const beforeUpdate = await searchHardware(page, fixture.token);
+    const unitsResponse = await page.goto('/units');
+    expect(unitsResponse?.status()).toBe(200);
+    const beforeUpdate = await searchUnits(page, fixture.token);
     expect(beforeUpdate.status()).toBe(200);
     const beforeBody = await beforeUpdate.text();
-    expect(beforeBody).toContain(fixture.hardware.a);
-    expect(beforeBody).not.toContain(fixture.hardware.b);
+    expect(beforeBody).toContain(fixture.children.a.name);
+    expect(beforeBody).not.toContain(fixture.children.b.name);
 
     // Revoke A while the browser tab is still open (no page reload).
     expect(revokeMembership(fixture, fixture.units.a.id)).toBe(1);
 
     // Existing Livewire session: the next action must drop A's revoked scope
     // and fall back to the live membership B without needing a page reload.
-    const searchInput = page.locator('input[placeholder^="جستجو در تمام فیلدها"]').first();
+    const searchInput = page.locator('input[placeholder^="جستجو"]').first();
     const afterUpdatePromise = waitForLivewire(page);
     await searchInput.fill(fixture.token.slice(0, -1));
     const afterUpdate = await afterUpdatePromise;
     expect(afterUpdate.status()).toBe(200);
     const afterBody = await afterUpdate.text();
-    expect(afterBody).not.toContain(fixture.hardware.a);
-    expect(afterBody).toContain(fixture.hardware.b);
-    expect(afterBody).not.toContain(fixture.hardware.c);
-    await expect(page.locator('body')).not.toContainText(fixture.hardware.a);
-    await expect(page.locator('body')).toContainText(fixture.hardware.b);
+    expect(afterBody).not.toContain(fixture.children.a.name);
+    expect(afterBody).toContain(fixture.children.b.name);
+    expect(afterBody).not.toContain(fixture.children.c.name);
+    await expect(page.locator('body')).not.toContainText(fixture.children.a.name);
+    await expect(page.locator('body')).toContainText(fixture.children.b.name);
 
     // Next full request: revoked A cannot be resurrected from the old session;
     // B is the only remaining membership and becomes the context.

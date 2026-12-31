@@ -2,10 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Imports\HardwareImport;
 use App\Imports\UnitsImport;
-use App\Models\Hardware;
-use App\Models\HardwareAudit;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\UnitType;
@@ -23,7 +20,7 @@ use Tests\TestCase;
  * #2331 (audit #2266 F7): the optimistic-lock confirm took a
  * `LOCK TABLE ... IN SHARE ROW EXCLUSIVE MODE` early and held it for the whole
  * sheet transaction, while the row locks the flush needs were taken later.
- * Single-row writers (`HardwareWriteService::create()/update()` and
+ * Single-row writers (a unit create/update and
  * `UnitDeletionService::delete()`) take the opposite order: row lock first,
  * then DML that needs `ROW EXCLUSIVE`, which conflicts with the import table
  * lock. PostgreSQL then detects the cycle (40P01) and aborts the whole sheet or
@@ -48,12 +45,6 @@ class ImportWriteLockOrderConcurrencyTest extends TestCase
     /** @var array<int, string> */
     protected $connectionsToTransact = [];
 
-    private const HARDWARE_IMPORT_PC = 'PC-2331-IMPORT';
-
-    private const HARDWARE_WRITER_PC = 'PC-2331-WRITER';
-
-    private const HARDWARE_MATCH_PC = 'PC-2331-MATCH';
-
     private const CHILD_SCRIPT = <<<'PHP'
 $base = $argv[1];
 $config = json_decode((string) file_get_contents($argv[2]), true, 512, JSON_THROW_ON_ERROR);
@@ -65,88 +56,48 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $mode = (string) $config['mode'];
 $pid = (string) Illuminate\Support\Facades\DB::selectOne('select pg_backend_pid() as pid')->pid;
 
-if ($mode === 'hardware-confirm' || $mode === 'units-confirm') {
+if ($mode === 'units-confirm') {
     $ready = (string) $config['ready'];
     $release = (string) $config['release'];
     $scope = array_map('intval', $config['scope']);
     $actions = $config['actions'];
 
-    if ($mode === 'hardware-confirm') {
-        $import = new class($ready, $release) extends App\Imports\HardwareImport
+    $import = new class($ready, $release) extends App\Imports\UnitsImport
+    {
+        private bool $parked = false;
+
+        public function __construct(private string $readyFile, private string $releaseFile)
         {
-            private bool $parked = false;
+            parent::__construct();
+        }
 
-            public function __construct(private string $readyFile, private string $releaseFile)
-            {
-                parent::__construct();
-            }
-
-            protected function refreshExistingRecords(array $dataByRow): void
-            {
-                parent::refreshExistingRecords($dataByRow);
-
-                if ($this->parked) {
-                    return;
-                }
-
-                $this->parked = true;
-                file_put_contents($this->readyFile, (string) Illuminate\Support\Facades\DB::selectOne('select pg_backend_pid() as pid')->pid);
-
-                $deadline = microtime(true) + 30;
-                while (! is_file($this->releaseFile) && microtime(true) < $deadline) {
-                    usleep(10_000);
-                }
-
-                if (! is_file($this->releaseFile)) {
-                    fwrite(STDERR, 'release timeout');
-                    exit(3);
-                }
-            }
-        };
-
-        $import->setCompareKey('both');
-        $import->setAccessibleUnitIds($scope);
-        $import->setSelectedActions($actions);
-        $import->setAuditContext(null, 'import', null, null);
-        $import->setRunContext((string) $config['token'], null, 'hardware', (string) $config['sheet'], $config['snapshot']);
-    } else {
-        $import = new class($ready, $release) extends App\Imports\UnitsImport
+        protected function refreshExistingRecords(array $dataByRow): void
         {
-            private bool $parked = false;
+            parent::refreshExistingRecords($dataByRow);
 
-            public function __construct(private string $readyFile, private string $releaseFile)
-            {
-                parent::__construct();
+            if ($this->parked) {
+                return;
             }
 
-            protected function refreshExistingRecords(array $dataByRow): void
-            {
-                parent::refreshExistingRecords($dataByRow);
+            $this->parked = true;
+            file_put_contents($this->readyFile, (string) Illuminate\Support\Facades\DB::selectOne('select pg_backend_pid() as pid')->pid);
 
-                if ($this->parked) {
-                    return;
-                }
-
-                $this->parked = true;
-                file_put_contents($this->readyFile, (string) Illuminate\Support\Facades\DB::selectOne('select pg_backend_pid() as pid')->pid);
-
-                $deadline = microtime(true) + 30;
-                while (! is_file($this->releaseFile) && microtime(true) < $deadline) {
-                    usleep(10_000);
-                }
-
-                if (! is_file($this->releaseFile)) {
-                    fwrite(STDERR, 'release timeout');
-                    exit(3);
-                }
+            $deadline = microtime(true) + 30;
+            while (! is_file($this->releaseFile) && microtime(true) < $deadline) {
+                usleep(10_000);
             }
-        };
 
-        $import->setAccessibleUnitIds($scope);
-        $import->setCanCreateRoot(false);
-        $import->setSelectedActions($actions);
-        $import->setRunContext((string) $config['token'], null, 'units', (string) $config['sheet'], $config['snapshot']);
-    }
+            if (! is_file($this->releaseFile)) {
+                fwrite(STDERR, 'release timeout');
+                exit(3);
+            }
+        }
+    };
+
+    $import->setAccessibleUnitIds($scope);
+    $import->setCanCreateRoot(false);
+    $import->setSelectedActions($actions);
+    $import->setRunContext((string) $config['token'], null, 'units', (string) $config['sheet'], $config['snapshot']);
 
     try {
         Maatwebsite\Excel\Facades\Excel::import($import, (string) $config['sheet']);
@@ -159,25 +110,29 @@ if ($mode === 'hardware-confirm' || $mode === 'units-confirm') {
     exit(0);
 }
 
-if ($mode === 'hardware-writer') {
+if ($mode === 'unit-writer') {
     file_put_contents((string) $config['pid'], $pid);
 
-    $service = $app->make(App\Services\HardwareWriteService::class);
-    $scope = array_map('intval', $config['scope']);
-
     if ($config['action'] === 'create') {
-        $hardware = $service->create([
-            'n_code' => (string) $config['n_code'],
-            'pc_name' => (string) $config['pc_name'],
-            'type' => 'pc',
-            'os' => 'Windows 10',
-            'cpu' => 'Concurrent Writer CPU',
-            'mac' => '44:55:66:77:88:99',
-        ], $scope);
-        echo 'CREATED:'.$hardware->id;
+        $unit = App\Models\Unit::create([
+            'name' => (string) $config['name'],
+            'parent_id' => (int) $config['parent_id'],
+            'unit_type_id' => (int) $config['unit_type_id'],
+            'is_active' => true,
+        ]);
+        echo 'CREATED:'.$unit->id;
     } else {
-        $hardware = App\Models\Hardware::findOrFail((int) $config['hardware_id']);
-        $updated = $service->update($hardware, ['cpu' => 'Concurrent Update CPU'], $scope);
+        // Single-row writer lock order: row lock first, then the DML that
+        // needs ROW EXCLUSIVE on `units`.
+        $updated = Illuminate\Support\Facades\DB::transaction(function () use ($config) {
+            $unit = App\Models\Unit::query()
+                ->whereKey((int) $config['unit_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+            $unit->update(['description' => 'Concurrent Update']);
+
+            return $unit;
+        });
         echo 'UPDATED:'.$updated->id;
     }
 
@@ -203,24 +158,44 @@ PHP;
 
     private string $dir = '';
 
-    public function test_hardware_import_confirm_and_concurrent_create_for_sheet_person_do_not_deadlock(): void
+
+    private function unitsSheet(array $rows): string
+    {
+        $sheet = implode("\t", [
+            'full_path', 'name', 'unit_type', 'province', 'county', 'parent_name',
+            'depth', 'status', 'description', 'lat', 'lng',
+        ])."\n";
+        foreach ($rows as $row) {
+            $sheet .= implode("\t", $row)."\n";
+        }
+
+        return $sheet;
+    }
+
+    public function test_units_import_confirm_and_concurrent_unit_create_do_not_deadlock(): void
     {
         $emptyLookupTables = $this->emptyLookupTables();
         $this->makeDir();
 
-        $fixture = $this->createHardwareFixture();
-        $token = 'race-2331-'.Str::random(20);
-        $sheet = $this->dir.'/hardware-create.csv';
-        file_put_contents($sheet, "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n"
-            ."{$fixture['person']->n_code}\t".self::HARDWARE_IMPORT_PC."\tpc\tWindows 11\tImport CPU\t16384\tSSD 512GB\t11:22:33:44:55:66\n");
+        $fixture = $this->createUnitsFixture();
+        $suffix = Str::random(8);
+        $importName = 'فرزند ایمپورت '.$suffix;
+        $writerName = 'فرزند نویسنده '.$suffix;
+        $token = 'race-2331-units-create-'.Str::random(20);
+        $sheet = $this->dir.'/units-create.csv';
+        file_put_contents($sheet, $this->unitsSheet([[
+            $fixture['root']->name.' > '.$importName, $importName,
+            $fixture['child_type']->name, '', '', $fixture['root']->name,
+            '1', 'فعال', 'توضیح ایمپورت', '', '',
+        ]]));
 
         $confirm = null;
         $writer = null;
 
         try {
-            $preview = new HardwareImport;
-            $preview->setCompareKey('both');
-            $preview->setAccessibleUnitIds([$fixture['unit']->id]);
+            $preview = new UnitsImport;
+            $preview->setAccessibleUnitIds([$fixture['root']->id]);
+            $preview->setCanCreateRoot(false);
             Excel::import($preview, $sheet);
 
             $previewResults = $preview->getImportResults(true);
@@ -228,28 +203,29 @@ PHP;
             $this->assertSame([], $previewResults['optimistic_snapshots']['rows']);
 
             $confirm = $this->startChild([
-                'mode' => 'hardware-confirm',
+                'mode' => 'units-confirm',
                 'ready' => $this->dir.'/ready',
                 'release' => $this->dir.'/release',
                 'sheet' => $sheet,
                 'snapshot' => $previewResults['optimistic_snapshots'],
-                'scope' => [$fixture['unit']->id],
+                'scope' => [$fixture['root']->id],
                 'actions' => ['row_2' => 'create'],
                 'token' => $token,
             ], 'confirm');
 
             $this->awaitFile($this->dir.'/ready');
 
-            // The concurrent single-row create writes for the same sheet
-            // person while the import holds its sheet transaction open.
+            // The concurrent single-row create inserts into the same table
+            // while the import holds its sheet transaction (and the matching
+            // table lock) open.
             $writer = $this->startChild([
-                'mode' => 'hardware-writer',
+                'mode' => 'unit-writer',
                 'action' => 'create',
                 'pid' => $this->dir.'/writer.pid',
                 'done' => $this->dir.'/writer.done',
-                'n_code' => $fixture['person']->n_code,
-                'pc_name' => self::HARDWARE_WRITER_PC,
-                'scope' => [$fixture['unit']->id],
+                'name' => $writerName,
+                'parent_id' => $fixture['root']->id,
+                'unit_type_id' => $fixture['child_type']->id,
             ], 'writer');
 
             $writerPid = (int) $this->awaitFile($this->dir.'/writer.pid');
@@ -268,54 +244,51 @@ PHP;
             $this->assertStringContainsString('COMMITTED', $confirmResult->output());
             $this->assertStringContainsString('CREATED', $writerResult->output());
 
-            $this->assertSame(1, Hardware::where('pc_name', self::HARDWARE_IMPORT_PC)->count());
-            $this->assertSame(1, Hardware::where('pc_name', self::HARDWARE_WRITER_PC)->count());
+            $this->assertSame(1, Unit::where('name', $importName)->count());
+            $this->assertSame(1, Unit::where('name', $writerName)->count());
             $this->assertSame(1, DB::table('import_runs')->where('token', $token)->count());
         } finally {
             $confirm?->stop(1);
             $writer?->stop(1);
-            $this->cleanUpHardware($fixture, $token, $emptyLookupTables);
+            Unit::whereIn('name', [$importName, $writerName])->delete();
+            $this->cleanUpUnits($fixture, $token, null, null, $emptyLookupTables);
         }
     }
 
-    public function test_hardware_import_confirm_and_concurrent_update_of_sheet_hardware_do_not_deadlock(): void
+    public function test_units_import_confirm_and_concurrent_update_of_sheet_unit_do_not_deadlock(): void
     {
         $emptyLookupTables = $this->emptyLookupTables();
         $this->makeDir();
 
-        $fixture = $this->createHardwareFixture();
-        $hardware = Hardware::create([
-            'n_code' => $fixture['person']->n_code,
-            'pc_name' => self::HARDWARE_MATCH_PC,
-            'type' => 'pc',
-            'os' => 'Windows 10',
-            'cpu' => 'Original CPU',
-        ]);
-        $token = 'race-2331-'.Str::random(20);
-        $sheet = $this->dir.'/hardware-update.csv';
-        file_put_contents($sheet, "n_code\tpc_name\ttype\tos\tcpu\tram\thdd\tmac\n"
-            ."{$fixture['person']->n_code}\t".self::HARDWARE_MATCH_PC."\tpc\tWindows 10\tImport Updated CPU\t\t\t\n");
+        $fixture = $this->createUnitsFixture();
+        $token = 'race-2331-units-update-'.Str::random(20);
+        $sheet = $this->dir.'/units-update-row.csv';
+        file_put_contents($sheet, $this->unitsSheet([[
+            $fixture['root']->name.' > '.$fixture['child']->name, $fixture['child']->name,
+            $fixture['child_type']->name, '', '', $fixture['root']->name,
+            '1', 'فعال', 'توضیح ایمپورت', '', '',
+        ]]));
 
         $confirm = null;
         $writer = null;
 
         try {
-            $preview = new HardwareImport;
-            $preview->setCompareKey('both');
-            $preview->setAccessibleUnitIds([$fixture['unit']->id]);
+            $preview = new UnitsImport;
+            $preview->setAccessibleUnitIds([$fixture['root']->id, $fixture['child']->id]);
+            $preview->setCanCreateRoot(false);
             Excel::import($preview, $sheet);
 
             $previewResults = $preview->getImportResults(true);
             $this->assertSame('update', $previewResults['preview'][0]['status']);
-            $this->assertSame($hardware->id, $previewResults['optimistic_snapshots']['rows'][2]);
+            $this->assertSame($fixture['child']->id, $previewResults['optimistic_snapshots']['rows'][2]);
 
             $confirm = $this->startChild([
-                'mode' => 'hardware-confirm',
+                'mode' => 'units-confirm',
                 'ready' => $this->dir.'/ready',
                 'release' => $this->dir.'/release',
                 'sheet' => $sheet,
                 'snapshot' => $previewResults['optimistic_snapshots'],
-                'scope' => [$fixture['unit']->id],
+                'scope' => [$fixture['root']->id, $fixture['child']->id],
                 'actions' => ['row_2' => 'update'],
                 'token' => $token,
             ], 'confirm');
@@ -323,12 +296,11 @@ PHP;
             $this->awaitFile($this->dir.'/ready');
 
             $writer = $this->startChild([
-                'mode' => 'hardware-writer',
+                'mode' => 'unit-writer',
                 'action' => 'update',
                 'pid' => $this->dir.'/writer.pid',
                 'done' => $this->dir.'/writer.done',
-                'hardware_id' => $hardware->id,
-                'scope' => [$fixture['unit']->id],
+                'unit_id' => $fixture['child']->id,
             ], 'writer');
 
             $writerPid = (int) $this->awaitFile($this->dir.'/writer.pid');
@@ -347,14 +319,14 @@ PHP;
             $this->assertStringContainsString('COMMITTED', $confirmResult->output());
             $this->assertStringContainsString('UPDATED', $writerResult->output());
 
-            $fresh = $hardware->fresh();
-            $this->assertSame(self::HARDWARE_MATCH_PC, $fresh->pc_name);
-            $this->assertSame('Concurrent Update CPU', $fresh->cpu);
+            $fresh = $fixture['child']->fresh();
+            $this->assertSame($fixture['child']->name, $fresh->name);
+            $this->assertSame('Concurrent Update', $fresh->description);
             $this->assertSame(1, DB::table('import_runs')->where('token', $token)->count());
         } finally {
             $confirm?->stop(1);
             $writer?->stop(1);
-            $this->cleanUpHardware($fixture, $token, $emptyLookupTables);
+            $this->cleanUpUnits($fixture, $token, null, null, $emptyLookupTables);
         }
     }
 
@@ -368,12 +340,12 @@ PHP;
         $sheet = $this->dir.'/units-update.csv';
         $header = implode("\t", [
             'full_path', 'name', 'unit_type', 'province', 'county', 'parent_name',
-            'depth', 'status', 'can_receive_tickets', 'description', 'lat', 'lng',
+            'depth', 'status', 'description', 'lat', 'lng',
         ]);
         file_put_contents(
             $sheet,
             $header."\n"
-            ."{$fixture['root']->name} > {$fixture['child']->name}\t{$fixture['child']->name}\t{$fixture['child_type']->name}\t\t\t{$fixture['root']->name}\t1\tفعال\t0\tتوضیح جدید\t\t\n"
+            ."{$fixture['root']->name} > {$fixture['child']->name}\t{$fixture['child']->name}\t{$fixture['child_type']->name}\t\t\t{$fixture['root']->name}\t1\tفعال\tتوضیح جدید\t\t\n"
         );
 
         $confirm = null;
@@ -461,17 +433,6 @@ PHP;
     }
 
     /**
-     * @return array{unit: Unit, person: Person}
-     */
-    private function createHardwareFixture(): array
-    {
-        $unit = Unit::factory()->create();
-        $person = Person::factory()->create(['u_id' => $unit->id]);
-
-        return ['unit' => $unit, 'person' => $person];
-    }
-
-    /**
      * @return array{root: Unit, child: Unit, root_type: UnitType, child_type: UnitType}
      */
     private function createUnitsFixture(): array
@@ -493,7 +454,6 @@ PHP;
             'parent_id' => null,
             'region_id' => null,
             'is_active' => true,
-            'can_receive_tickets' => false,
         ]);
 
         $child = Unit::factory()->create([
@@ -502,7 +462,6 @@ PHP;
             'parent_id' => $root->id,
             'region_id' => null,
             'is_active' => true,
-            'can_receive_tickets' => false,
             'description' => 'توضیح اولیه',
         ]);
 
@@ -596,37 +555,6 @@ PHP;
             'QUEUE_CONNECTION' => 'sync',
             'SESSION_DRIVER' => 'array',
         ];
-    }
-
-    /**
-     * @param  array{unit: Unit, person: Person}  $fixture
-     * @param  list<string>  $emptyLookupTables
-     */
-    private function cleanUpHardware(array $fixture, string $token, array $emptyLookupTables): void
-    {
-        $hardwareIds = Hardware::query()
-            ->where('pc_name', 'like', 'PC-2331-%')
-            ->pluck('id')
-            ->all();
-
-        if ($hardwareIds !== []) {
-            HardwareAudit::whereIn('hardware_id', $hardwareIds)->delete();
-            Hardware::whereIn('id', $hardwareIds)->delete();
-        }
-
-        DB::table('import_runs')->where('token', $token)->delete();
-        $fixture['person']->delete();
-
-        if (! Person::where('u_id', $fixture['unit']->id)->exists()) {
-            $fixture['unit']->delete();
-        }
-
-        foreach ($emptyLookupTables as $table) {
-            DB::table($table)->delete();
-        }
-
-        cache()->flush();
-        $this->removeDir();
     }
 
     /**

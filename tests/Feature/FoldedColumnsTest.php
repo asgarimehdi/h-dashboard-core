@@ -4,10 +4,9 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Api\PersonsExportController;
 use App\Http\Requests\UnitScopedRequest;
-use App\Models\Hardware;
+use App\Models\Semat;
 use App\Models\Person;
 use App\Models\Unit;
-use App\Support\HardwareFilters;
 use App\Traits\PersianNormalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -61,10 +60,6 @@ class FoldedColumnsTest extends TestCase
             'persons.full_name_rev_folded' => ['persons', 'full_name_rev_folded', "(l_name || ' ' || f_name)"],
             'units.name_folded' => ['units', 'name_folded', 'name'],
             'semats.name_folded' => ['semats', 'name_folded', 'name'],
-            'patients.first_name_folded' => ['patients', 'first_name_folded', 'first_name'],
-            'patients.last_name_folded' => ['patients', 'last_name_folded', 'last_name'],
-            'patients.full_name_folded' => ['patients', 'full_name_folded', "(first_name || ' ' || last_name)"],
-            'patients.full_name_rev_folded' => ['patients', 'full_name_rev_folded', "(last_name || ' ' || first_name)"],
         ];
     }
 
@@ -141,22 +136,6 @@ class FoldedColumnsTest extends TestCase
         ]);
     }
 
-    /**
-     * A patient row inserted WITHOUT the model/service, so no Eloquent hook
-     * could be responsible for the folded values (#1971).
-     */
-    private function insertRawPatient(string $kodMelli, string $firstName, string $lastName): void
-    {
-        DB::table('patients')->insert([
-            'kod_melli' => $kodMelli,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'gender' => 'male',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     // ==================== 1. Catalog parity / drift guard ====================
 
     /**
@@ -165,8 +144,7 @@ class FoldedColumnsTest extends TestCase
      * for a `regexp_replace` token) is what makes this a lockstep guard:
      * change `charMap()`/`digitMap()` without recreating the column and this
      * fails, catching a silently-stale folded value before it reaches
-     * production — the same guard `TicketsTodosTrgmIndexTest` applies to the
-     * ticket expression indexes.
+     * production.
      *
      * PostgreSQL prints the stored expression with `::text` casts and wraps
      * column references in parentheses, so both sides drop casts and parens —
@@ -306,92 +284,13 @@ class FoldedColumnsTest extends TestCase
         );
     }
 
-    /**
-     * Issue #1971 — the patient registry and the disease-case list folded the
-     * patient name columns at query time; `patients` was created after #1482
-     * and never got folded columns. Same behavioural gate: identical id sets
-     * for every tricky spelling, including a reversed term that only the
-     * `full_name_rev_folded` arm can serve.
-     */
-    public function test_the_patient_folded_columns_return_the_same_rows_as_the_old_predicate(): void
-    {
-        if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Generated columns rely on PostgreSQL IMMUTABLE expressions.');
-        }
-
-        $fixtures = [
-            ['علي', "رضائي\u{200C}پور"],   // Arabic Yeh + ZWNJ
-            ['رضائی', 'پور'],
-            ['أحمد', 'حسین  آباد'],         // Arabic Alef with Hamza + double space
-            ['۱۲۳', 'تست'],                 // Persian digits
-            ['علی', 'رضایی'],
-            ['محمد', 'رضا'],
-        ];
-
-        foreach ($fixtures as $index => [$fName, $lName]) {
-            $this->insertRawPatient((string) (3000000000 + $index), $fName, $lName);
-        }
-
-        $normalizer = $this->normalizer();
-
-        $terms = [
-            'علي',            // Arabic Yeh typed, Persian Yeh stored
-            'علی',
-            'رضائي پور',      // ZWNJ broken into a space
-            'رضائی پور',
-            'أحمد',
-            'احمد',
-            '۱۲۳',
-            '123',
-            'حسین آباد',      // stored with a double space
-            'رضایی',
-            'پور علي',        // reversed: only full_name_rev_folded can match
-        ];
-
-        foreach ($terms as $term) {
-            $folded = $normalizer->foldedTerm($term);
-
-            $old = DB::table('patients')
-                ->whereRaw($normalizer->foldSeparatorsSql('first_name').' LIKE ?', ["%{$folded}%"])
-                ->orWhereRaw($normalizer->foldSeparatorsSql('last_name').' LIKE ?', ["%{$folded}%"])
-                ->orWhereRaw($normalizer->foldSeparatorsSql("CONCAT(first_name, ' ', last_name)").' LIKE ?', ["%{$folded}%"])
-                ->orWhereRaw($normalizer->foldSeparatorsSql("CONCAT(last_name, ' ', first_name)").' LIKE ?', ["%{$folded}%"])
-                ->orderBy('id')
-                ->pluck('id')
-                ->all();
-
-            $new = DB::table('patients')
-                ->where('first_name_folded', 'LIKE', "%{$folded}%")
-                ->orWhere('last_name_folded', 'LIKE', "%{$folded}%")
-                ->orWhere('full_name_folded', 'LIKE', "%{$folded}%")
-                ->orWhere('full_name_rev_folded', 'LIKE', "%{$folded}%")
-                ->orderBy('id')
-                ->pluck('id')
-                ->all();
-
-            $this->assertSame($old, $new, "term '{$term}' must match exactly the same patient rows as the old fold");
-        }
-
-        // The fixture must actually exercise the parser, not match nothing.
-        $this->assertGreaterThanOrEqual(
-            2,
-            DB::table('patients')->where('full_name_folded', 'LIKE', '%رضائی%')->count(),
-            'the patient parity matrix must match the Arabic-Yeh/ZWNJ fixture',
-        );
-
-        $this->assertNotEmpty(
-            DB::table('patients')->where('full_name_rev_folded', 'LIKE', '%پور علی%')->pluck('id')->all(),
-            'the reversed arm must be pinned by at least one fixture',
-        );
-    }
-
     // ==================== 4. Plan pins ====================
     /**
-     * `applyPerson` is an `EXISTS` semi-join on `persons`, so the folded
-     * columns are what let the subplan build a BitmapOr instead of folding
-     * every person row on every keystroke (issue #1482).
+     * The person-name predicate (the OR every person search site builds) must
+     * be a bitmap OR over the folded trigram indexes plus the n_code trigram
+     * index, not a per-row fold (issue #1482).
      */
-    public function test_apply_person_search_uses_the_folded_person_indexes(): void
+    public function test_person_search_uses_the_folded_person_indexes(): void
     {
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('pg_trgm GIN indexes are PostgreSQL-only.');
@@ -399,10 +298,15 @@ class FoldedColumnsTest extends TestCase
 
         $unit = Unit::factory()->create();
         $person = Person::factory()->create(['u_id' => $unit->id]);
-        Hardware::factory()->create(['n_code' => $person->n_code]);
 
-        $query = Hardware::query();
-        HardwareFilters::applyPerson($query, $person->l_name);
+        $folded = $this->normalizer()->foldedTerm($person->l_name);
+
+        $query = DB::table('persons')
+            ->where('f_name_folded', 'LIKE', "%{$folded}%")
+            ->orWhere('l_name_folded', 'LIKE', "%{$folded}%")
+            ->orWhere('full_name_folded', 'LIKE', "%{$folded}%")
+            ->orWhere('full_name_rev_folded', 'LIKE', "%{$folded}%")
+            ->orWhere('n_code', 'LIKE', "%{$folded}%");
 
         $plan = implode("\n", $this->planForOr($query->toSql(), $query->getBindings()));
 
@@ -412,76 +316,11 @@ class FoldedColumnsTest extends TestCase
             'persons_f_name_folded_trgm',
             'persons_l_name_folded_trgm',
             'persons_full_name_folded_trgm',
+            'persons_full_name_rev_folded_trgm',
             'idx_persons_n_code_trgm',
         ] as $index) {
-            $this->assertStringContainsString($index, $plan, "applyPerson should use {$index}\n{$plan}");
+            $this->assertStringContainsString($index, $plan, "the person search should use {$index}\n{$plan}");
         }
-    }
-
-    /**
-     * Issue #1971 — the patient-name predicate must be a bitmap OR over the
-     * four folded patient trigram indexes, not a per-row fold.
-     */
-    public function test_the_patient_search_uses_the_folded_patient_indexes(): void
-    {
-        if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('pg_trgm GIN indexes are PostgreSQL-only.');
-        }
-
-        $this->insertRawPatient('3000000000', 'علی', 'رضایی');
-        $this->insertRawPatient('3000000001', 'مریم', 'رضایی‌پور');
-
-        $folded = $this->normalizer()->foldedTerm('رضایی');
-
-        $query = DB::table('patients')
-            ->where('first_name_folded', 'LIKE', "%{$folded}%")
-            ->orWhere('last_name_folded', 'LIKE', "%{$folded}%")
-            ->orWhere('full_name_folded', 'LIKE', "%{$folded}%")
-            ->orWhere('full_name_rev_folded', 'LIKE', "%{$folded}%");
-
-        $plan = implode("\n", $this->planForOr($query->toSql(), $query->getBindings()));
-
-        $this->assertStringContainsString('BitmapOr', $plan, "the folded patient OR must be indexable as a whole\n{$plan}");
-
-        foreach ([
-            'patients_first_name_folded_trgm',
-            'patients_last_name_folded_trgm',
-            'patients_full_name_folded_trgm',
-            'patients_full_name_rev_folded_trgm',
-        ] as $index) {
-            $this->assertStringContainsString($index, $plan, "the patient search should use {$index}\n{$plan}");
-        }
-    }
-
-    /**
-     * `HardwareFilters::applySearch` used to carry the owner name as an
-     * `EXISTS` semi-join, which kept the hardware relation on a sequential
-     * scan even when the person subplan was indexed. Patch B pre-resolves the
-     * matching `n_code`s into an `IN` arm, so every arm is indexable on
-     * `hardwares` and the planner builds one BitmapOr.
-     */
-    public function test_the_hardware_search_pre_resolves_the_person_arm(): void
-    {
-        if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('pg_trgm GIN indexes are PostgreSQL-only.');
-        }
-
-        $person = Person::factory()->create(['f_name' => 'مهدی', 'l_name' => 'جعفری']);
-        Hardware::factory()->create(['n_code' => $person->n_code, 'pc_name' => 'PC-1']);
-
-        $query = Hardware::query();
-        HardwareFilters::applySearch($query, 'جعفری');
-
-        $this->assertStringNotContainsString(
-            'exists',
-            strtolower($query->toSql()),
-            'the person arm must be an IN list, not an EXISTS semi-join'
-        );
-
-        $plan = implode("\n", $this->planFor($query->toSql(), $query->getBindings()));
-
-        $this->assertStringContainsString('BitmapOr', $plan, "the hardware OR must be indexable as a whole\n{$plan}");
-        $this->assertStringContainsString('hardwares_n_code_index', $plan, "the pre-resolved arm should use the n_code index\n{$plan}");
     }
 
     /**
@@ -569,13 +408,11 @@ class FoldedColumnsTest extends TestCase
             $this->markTestSkipped('Generated columns rely on PostgreSQL IMMUTABLE expressions.');
         }
 
-        $unitQuery = Hardware::query();
-        HardwareFilters::applyUnit($unitQuery, 'مرکز');
+        $unitQuery = Unit::query()->where('name_folded', 'LIKE', '%مرکز%');
         $this->assertStringContainsString('name_folded', $unitQuery->toSql());
         $this->assertStringNotContainsString('regexp_replace', $unitQuery->toSql());
 
-        $sematQuery = Hardware::query();
-        HardwareFilters::applySemat($sematQuery, 'کارشناس');
+        $sematQuery = Semat::query()->where('name_folded', 'LIKE', '%کارشناس%');
         $this->assertStringContainsString('name_folded', $sematQuery->toSql());
         $this->assertStringNotContainsString('regexp_replace', $sematQuery->toSql());
     }
@@ -583,8 +420,8 @@ class FoldedColumnsTest extends TestCase
     /**
      * The migration's round trip: `down()` drops the six folded indexes and the
      * six generated columns, and leaves the BARE-column trigram family
-     * untouched — `PersonController`, `HrStatsController` and the hardware
-     * autocomplete still search those columns directly (#1482).
+     * untouched — `PersonController` and `HrStatsController` still search
+     * those columns directly (#1482).
      */
     public function test_migrating_back_removes_the_folded_columns_and_indexes_only(): void
     {
@@ -631,55 +468,6 @@ class FoldedColumnsTest extends TestCase
         }
 
         $this->assertTrue($this->columnExists('persons', 'full_name_folded'));
-    }
-
-    /**
-     * Issue #1971 — `down()` drops only the four patient folded indexes and
-     * columns; the `kod_melli` registry-key unique index must survive.
-     */
-    public function test_migrating_back_removes_the_patient_folded_columns_and_indexes_only(): void
-    {
-        if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Generated columns rely on PostgreSQL IMMUTABLE expressions.');
-        }
-
-        $foldedIndexes = [
-            'patients_first_name_folded_trgm',
-            'patients_last_name_folded_trgm',
-            'patients_full_name_folded_trgm',
-            'patients_full_name_rev_folded_trgm',
-        ];
-
-        $foldedColumns = [
-            'first_name_folded',
-            'last_name_folded',
-            'full_name_folded',
-            'full_name_rev_folded',
-        ];
-
-        $this->artisan('migrate:rollback', [
-            '--path' => 'database/migrations/2026_11_28_000001_add_folded_columns_to_patients.php',
-        ])->assertSuccessful();
-
-        foreach ($foldedIndexes as $index) {
-            $this->assertNotContains($index, $this->indexesOf(), "{$index} must be dropped by down()");
-        }
-
-        foreach ($foldedColumns as $column) {
-            $this->assertFalse($this->columnExists('patients', $column), "down() must drop patients.{$column}");
-        }
-
-        $this->assertContains('patients_kod_melli_unique', $this->indexesOf(), 'down() must leave the registry key index alone');
-
-        $this->artisan('migrate')->assertSuccessful();
-
-        foreach ($foldedIndexes as $index) {
-            $this->assertContains($index, $this->indexesOf(), "a fresh migrate must recreate {$index}");
-        }
-
-        foreach ($foldedColumns as $column) {
-            $this->assertTrue($this->columnExists('patients', $column), "a fresh migrate must recreate patients.{$column}");
-        }
     }
 
     /**

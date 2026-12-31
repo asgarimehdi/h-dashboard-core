@@ -61,10 +61,10 @@ class ApiMeTest extends TestCase
 
         $response->assertOk();
 
-        // `user` holds only `create_ticket`; notifications are unconditional
-        // (#1002) and `tickets:write` is minted from `create_ticket` (#1867).
+        // `user` holds only `calendar`; notifications are unconditional
+        // (#1002) and the todos abilities are minted from `calendar`.
         $this->assertEqualsCanonicalizing(
-            ['notifications:read', 'notifications:write', 'tickets:write'],
+            ['notifications:read', 'notifications:write', 'todos:read', 'todos:write'],
             $response->json('abilities')
         );
 
@@ -93,8 +93,7 @@ class ApiMeTest extends TestCase
             'notifications:write',
             'units:read',
             'units:write',
-            'tickets:read',
-            'tickets:write',
+            'gis:read',
             'persons:read',
             'persons:write',
             'reports:read',
@@ -114,16 +113,11 @@ class ApiMeTest extends TestCase
             'notifications:write',
             'units:read',
             'units:write',
-            'hardware:read',
-            'hardware:write',
-            'tickets:read',
-            'tickets:write',
             'persons:read',
             'persons:write',
             'todos:read',
             'todos:write',
             'hr:read',
-            'traffic:read',
             'gis:read',
             'reports:read',
         ], $response->json('abilities'));
@@ -223,7 +217,7 @@ class ApiMeTest extends TestCase
         $response->assertOk();
         $this->assertNotEmpty($response->json('token'));
         $this->assertEqualsCanonicalizing(
-            ['notifications:read', 'notifications:write', 'tickets:write'],
+            ['notifications:read', 'notifications:write', 'todos:read', 'todos:write'],
             $response->json('abilities')
         );
     }

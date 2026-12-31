@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Hardware;
+use App\Models\MaintenanceSchedule;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Issue #1727 — `perPage` is public Livewire state and reaches `paginate()`
- * unclamped in 17 components.
+ * unclamped in the paginated components.
  *
  * Why a clamp and not a 422: the web has no validation channel for a property
  * write. `paginate(0)` does NOT divide by zero on this Laravel version — it
@@ -33,8 +33,8 @@ final class LivewirePerPageClampTest extends TestCase
     /** The trait lives in one file only — no per-component copies. */
     private const TRAIT_PATH = 'app/Traits/ClampsPageSize.php';
 
-    /** 17 components clamp today (16 fixed + `disease/index`, which already did). */
-    private const EXPECTED_CLAMPED_VIEWS = 17;
+    /** 13 preserved components clamp today. */
+    private const EXPECTED_CLAMPED_VIEWS = 13;
 
     protected function setUp(): void
     {
@@ -60,17 +60,22 @@ final class LivewirePerPageClampTest extends TestCase
     }
 
     #[DataProvider('perPageCases')]
-    public function test_hardware_index_clamps_per_page(int $set, int $expected): void
+    public function test_maintenance_index_clamps_per_page(int $set, int $expected): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_hardware']);
-        Hardware::factory()->create(['n_code' => $user->n_code]);
+        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_maintenance']);
+        MaintenanceSchedule::create([
+            'unit_id' => $unit->id,
+            'title' => 'زمان‌بندی clamp',
+            'frequency' => 'monthly',
+            'recurrence_interval' => 1,
+        ]);
 
         Livewire::actingAs($user)
-            ->test('hardware.index')
+            ->test('maintenance.index')
             ->set('perPage', $set)
             ->assertOk()
             ->assertSet('perPage', $expected)
-            ->assertViewHas('hardwares', fn ($rows) => $rows->perPage() === $expected
+            ->assertViewHas('schedules', fn ($rows) => $rows->perPage() === $expected
                 && $rows->count() <= $expected);
     }
 
@@ -89,26 +94,33 @@ final class LivewirePerPageClampTest extends TestCase
     }
 
     #[DataProvider('perPageCases')]
-    public function test_disease_index_clamps_per_page(int $set, int $expected): void
+    public function test_persons_index_clamps_per_page(int $set, int $expected): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_diseases']);
+        ['user' => $user] = $this->createUserWithUnit(['kargozini']);
 
         Livewire::actingAs($user)
-            ->test('disease.index')
+            ->test('kargozini.person')
             ->set('perPage', $set)
             ->assertOk()
             ->assertSet('perPage', $expected)
-            ->assertViewHas('cases', fn ($rows) => $rows->perPage() === $expected
+            ->assertViewHas('persons', fn ($rows) => $rows->perPage() === $expected
                 && $rows->count() <= $expected);
     }
 
     public function test_changing_per_page_starts_a_new_result_set(): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_hardware']);
-        Hardware::factory()->count(3)->create(['n_code' => $user->n_code]);
+        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_maintenance']);
+        foreach (range(1, 3) as $index) {
+            MaintenanceSchedule::create([
+                'unit_id' => $unit->id,
+                'title' => 'زمان‌بندی '.$index,
+                'frequency' => 'monthly',
+                'recurrence_interval' => 1,
+            ]);
+        }
 
         Livewire::actingAs($user)
-            ->test('hardware.index')
+            ->test('maintenance.index')
             ->set('perPage', 1)
             ->call('setPage', 2)
             ->assertSet('paginators.page', 2)

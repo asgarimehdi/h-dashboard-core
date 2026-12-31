@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\PruneStaleCache;
-use App\Models\ZabbixDevice;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -181,11 +180,6 @@ final class CacheVersionKeyGuardTest extends TestCase
                 }
             }
         }
-
-        // `ZabbixDevice::CACHE_NAMESPACE` holds a const, not a literal, so no
-        // regex can see it. Assert the value directly instead.
-        expect(in_array(ZabbixDevice::CACHE_NAMESPACE, $registry, true))
-            ->toBeTrue('CACHE_NAMESPACE مدل ZabbixDevice در رجیستری نیست.');
 
         expect($offenders)->toBe([], implode("\n", array_merge(
             ['namespace مصرف‌شده در کد داخل PruneStaleCache::NAMESPACES نیست — کلیدهایش هرگز باطل نمی‌شوند:'],

@@ -14,7 +14,6 @@ class ImportWizardDeduplicationTest extends TestCase
 {
     /** @var list<string> */
     private const ADAPTERS = [
-        'resources/views/livewire/hardware/import-hardware/import-hardware.blade.php',
         'resources/views/livewire/kargozini/import-persons/import-persons.blade.php',
         'resources/views/livewire/units/import-units/import-units.blade.php',
     ];
@@ -70,10 +69,9 @@ class ImportWizardDeduplicationTest extends TestCase
             $total += substr_count((string) file_get_contents(base_path($adapter)), "\n");
         }
 
-        // #2055: the third adapter raised the budget from 150 to 240 (three
-        // thin ~75-line files). The pin is on the TOTAL on purpose: a single
-        // adapter growing means the shared flow is being copied back in.
-        $this->assertLessThan(240, $total, 'the adapters grew — shared logic is being copied back into them');
+        // Two thin ~75-line adapters. The pin is on the TOTAL on purpose: a
+        // single adapter growing means the shared flow is being copied back in.
+        $this->assertLessThan(160, $total, 'the adapters grew — shared logic is being copied back into them');
     }
 
     public function test_shared_flow_owns_the_wizard_methods(): void

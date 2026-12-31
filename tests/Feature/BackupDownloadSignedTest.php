@@ -122,7 +122,7 @@ test('an expired signature is refused', function () {
 test('a signature for another table does not unlock this one', function () {
     // The table parameter is part of the signed payload.
     $url = $this->signedBackupUrl('backup.table', ['table' => 'users']);
-    $swapped = str_replace('/tools/backup/table/users', '/tools/backup/table/hardwares', $url);
+    $swapped = str_replace('/tools/backup/table/users', '/tools/backup/table/todos', $url);
 
     $this->actingAs($this->admin)
         ->get($swapped)

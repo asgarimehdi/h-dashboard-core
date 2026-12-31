@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Person;
 use App\Models\Semat;
-use App\Models\Ticket;
 use Database\Seeders\PermissionSeeder;
 use DOMDocument;
 use DOMElement;
@@ -128,14 +126,14 @@ class AccessibilityInfrastructureTest extends TestCase
         $this->assertErrorBlockIsAnAlert($html);
     }
 
-    public function test_ticket_creation_validation_errors_are_announced(): void
+    public function test_maintenance_creation_validation_errors_are_announced(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['create_ticket']);
+        ['user' => $user] = $this->createUserWithUnit(['manage_maintenance']);
         $this->actingAs($user);
 
-        $html = Livewire::test('tickets.create')
-            ->call('saveTicket')
-            ->assertHasErrors(['subject'])
+        $html = Livewire::test('maintenance.index')
+            ->call('createSchedule')
+            ->assertHasErrors(['title'])
             ->html();
 
         $this->assertErrorBlockIsAnAlert($html);
@@ -315,7 +313,7 @@ class AccessibilityInfrastructureTest extends TestCase
     public function test_only_one_sidebar_link_claims_the_current_page(): void
     {
         ['user' => $user] = $this->createUserWithUnit([
-            'map', 'bw', 'manage_zabbix', 'manage_users', 'manage_hardware',
+            'op-cache', 'manage_maintenance', 'manage_users',
             'manage_personnel', 'view_hr_dashboard', 'manage_org_chart',
             'kargozini', 'organization', 'calendar', 'manage_roles',
         ]);
@@ -440,41 +438,19 @@ class AccessibilityInfrastructureTest extends TestCase
         return $headers->item($index);
     }
 
-    public function test_every_hardware_page_checkbox_has_an_accessible_name(): void
+    public function test_every_settings_page_checkbox_has_an_accessible_name(): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_hardware']);
+        ['user' => $user] = $this->createUserWithUnit([]);
         $this->actingAs($user);
-        $this->seedLookupTables();
 
-        // سخت‌افزار باید در اسکوپ همان کاربر باشد وگرنه جدول خالی رندر می‌شود
-        // و چک‌باکسِ انتخاب ردیف اصلاً تولید نمی‌شود.
-        $person = Person::factory()->create(['u_id' => $unit->id]);
-        $this->createHardware(['n_code' => $person->n_code, 'pc_name' => 'PC-NAMED-1']);
-
-        $html = Livewire::test('hardware.index')->html();
+        $html = Livewire::test('settings.index')->html();
 
         $this->assertEveryCheckboxHasAnAccessibleName($html);
     }
 
-    public function test_every_ticket_inbox_checkbox_has_an_accessible_name(): void
+    public function test_every_login_page_checkbox_has_an_accessible_name(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['view_assigned_tickets']);
-        $this->actingAs($user);
-        $this->seedLookupTables();
-
-        // صندوق به‌طور پیش‌فرض روی وضعیت‌های «در انتظار» است، پس تیکت باید
-        // `created` باشد و به کاربر نسبت داده شود تا اصلاً رندر شود.
-        Ticket::create([
-            'ticket_code' => 'T-NAMED-1',
-            'subject' => 'تیکت آزمایشی برای نام‌گذاری',
-            'content' => 'متن تیکت آزمایشی برای تست نام دسترس‌پذیر.',
-            'status' => 'created',
-            'priority' => 'normal',
-            'unit_id' => $user->person->u_id,
-            'user_id' => $user->id,
-        ]);
-
-        $html = Livewire::test('tickets.inbox')->html();
+        $html = Livewire::test('auth.login')->html();
 
         $this->assertEveryCheckboxHasAnAccessibleName($html);
     }

@@ -30,7 +30,7 @@ function makeRestoreTokenUser(int $id, string $nCode): array
     $user = User::factory()->create(['id' => $id, 'n_code' => $nCode]);
     $user->assignRole('admin');
 
-    $token = $user->createToken('flutter-app', ['tickets:read']);
+    $token = $user->createToken('flutter-app', ['todos:read']);
 
     return ['user' => $user, 'plainText' => $token->plainTextToken];
 }
@@ -74,7 +74,7 @@ test('a pre-restore token stops authenticating while a freshly minted one works'
 
     // A token minted AFTER the restore is unaffected — the wipe is scoped to
     // the pre-restore ids, not to the whole table.
-    $plainText = User::find(941)->createToken('after-restore', ['tickets:read'])->plainTextToken;
+    $plainText = User::find(941)->createToken('after-restore', ['todos:read'])->plainTextToken;
 
     $this->withHeader('Authorization', "Bearer {$plainText}")
         ->getJson('/api/user')

@@ -14,22 +14,21 @@ uses(TestCase::class, RefreshDatabase::class);
  * against a hand-written list — the graph is built from information_schema so
  * later alter-migrations cannot drift away from it.
  */
-test('registry holds exactly the 37 backed up tables', function () {
+test('registry holds exactly the 24 backed up tables', function () {
     $tables = app(TableRegistry::class)->tables();
 
-    expect($tables)->toHaveCount(37);
+    expect($tables)->toHaveCount(24);
     expect($tables)->toContain(
-        'users', 'persons', 'units', 'tickets',
+        'users', 'persons', 'units', 'todos', 'notifications', 'maintenance_schedules',
         // Spatie authorization contract (#2270)
         'permissions', 'roles', 'model_has_permissions', 'model_has_roles', 'role_has_permissions',
     );
 });
 
-test('registry excludes the table that only exists in the issue body', function () {
-    // The issue's list says 33 tables and names `hardware_histories`; no
-    // migration creates it (the migrate-to-audits migration DROPS it), so it
-    // must never be in the registry.
-    expect(app(TableRegistry::class)->tables())->not->toContain('hardware_histories');
+test('registry excludes tables outside the preserved core', function () {
+    // Only the preserved business tables are backed up; anything else —
+    // including tables that no longer exist — must never be in the registry.
+    expect(app(TableRegistry::class)->tables())->not->toContain('import_runs');
 });
 
 test('registry excludes system and postgis tables', function () {
@@ -97,15 +96,15 @@ test('foreign key graph only relates registered tables', function () {
 test('topological order puts parents before children', function () {
     $order = app(TableRegistry::class)->topologicalOrder();
 
-    expect($order)->toHaveCount(37);
+    expect($order)->toHaveCount(24);
 
     $position = fn (string $table) => array_search($table, $order, true);
 
     expect($position('boundaries'))->toBeLessThan($position('units'));
     expect($position('units'))->toBeLessThan($position('persons'));
     expect($position('persons'))->toBeLessThan($position('users'));
-    expect($position('tickets'))->toBeLessThan($position('attachments'));
-    expect($position('ticket_comments'))->toBeLessThan($position('ticket_comment_reactions'));
+    expect($position('users'))->toBeLessThan($position('notifications'));
+    expect($position('units'))->toBeLessThan($position('todos'));
     expect($position('permissions'))->toBeLessThan($position('model_has_permissions'));
     expect($position('roles'))->toBeLessThan($position('model_has_roles'));
     expect($position('permissions'))->toBeLessThan($position('role_has_permissions'));

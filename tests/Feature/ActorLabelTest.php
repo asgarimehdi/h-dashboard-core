@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Ticket;
+use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\ActorLabel;
@@ -33,18 +33,18 @@ class ActorLabelTest extends TestCase
         $this->assertSame(ActorLabel::SYSTEM, ActorLabel::for(null));
     }
 
-    public function test_a_soft_deleted_user_is_labelled_inactive_on_the_model_and_via_the_ticket_relation(): void
+    public function test_a_soft_deleted_user_is_labelled_inactive_on_the_model_and_via_the_todo_relation(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createActorWithName('صادق', 'بیگلر');
-        $ticket = Ticket::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
+        $todo = Todo::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
 
         $user->delete();
 
         $this->assertSame(ActorLabel::INACTIVE_USER, ActorLabel::for($user));
 
-        $loaded = Ticket::query()
+        $loaded = Todo::query()
             ->with(['user' => fn ($query) => ActorLabel::eagerLoadActor($query)])
-            ->findOrFail($ticket->id);
+            ->findOrFail($todo->id);
 
         $this->assertNotNull($loaded->user);
         $this->assertSame(ActorLabel::INACTIVE_USER, ActorLabel::for($loaded->user));
@@ -53,11 +53,11 @@ class ActorLabelTest extends TestCase
     public function test_an_active_user_with_a_person_renders_the_trimmed_full_name_from_the_eager_load(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createActorWithName('صادق', 'بیگلر');
-        $ticket = Ticket::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
+        $todo = Todo::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
 
-        $loaded = Ticket::query()
+        $loaded = Todo::query()
             ->with(['user' => fn ($query) => ActorLabel::eagerLoadActor($query)])
-            ->findOrFail($ticket->id);
+            ->findOrFail($todo->id);
 
         $this->assertNotNull($loaded->user);
         $this->assertNotNull(
@@ -125,13 +125,13 @@ class ActorLabelTest extends TestCase
     public function test_the_eager_load_keeps_a_soft_deleted_user_resolvable(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createActorWithName('صادق', 'بیگلر');
-        $ticket = Ticket::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
+        $todo = Todo::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
 
         $user->delete();
 
-        $loaded = Ticket::query()
+        $loaded = Todo::query()
             ->with(['user' => fn ($query) => ActorLabel::eagerLoadActor($query)])
-            ->findOrFail($ticket->id);
+            ->findOrFail($todo->id);
 
         $this->assertNotNull($loaded->user);
         $this->assertTrue($loaded->user->trashed());
@@ -141,11 +141,11 @@ class ActorLabelTest extends TestCase
     public function test_a_plain_eager_load_drops_the_soft_deleted_user(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createActorWithName('صادق', 'بیگلر');
-        $ticket = Ticket::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
+        $todo = Todo::factory()->create(['user_id' => $user->id, 'unit_id' => $unit->id]);
 
         $user->delete();
 
-        $loaded = Ticket::query()->with('user')->findOrFail($ticket->id);
+        $loaded = Todo::query()->with('user')->findOrFail($todo->id);
 
         $this->assertNull(
             $loaded->user,

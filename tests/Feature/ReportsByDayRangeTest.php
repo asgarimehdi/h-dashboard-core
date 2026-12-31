@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\ReportController;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -38,32 +37,6 @@ class ReportsByDayRangeTest extends TestCase
         Session::flush();
     }
 
-    /**
-     * `created_at` is not fillable on Ticket, so it is set explicitly after the
-     * insert — passing it to create() would be silently dropped and every ticket
-     * would land on today, making the window assertions pass for the wrong
-     * reason.
-     */
-    protected function createTicket(User $user, string $code, \DateTimeInterface $createdAt): Ticket
-    {
-        $ticket = Ticket::create([
-            'ticket_code' => $code,
-            'user_id' => $user->id,
-            'unit_id' => $user->units()->first()->id,
-            'subject' => 'گزارش',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'created',
-        ]);
-
-        $ticket->forceFill([
-            'created_at' => $createdAt,
-            'updated_at' => $createdAt,
-        ])->saveQuietly();
-
-        return $ticket->refresh();
-    }
-
     protected function createTodo(User $user, string $title, \DateTimeInterface $startAt): Todo
     {
         return Todo::create([
@@ -80,49 +53,49 @@ class ReportsByDayRangeTest extends TestCase
         return Jalalian::fromCarbon(now()->subDays($daysAgo)->startOfDay())->format('Y/m/d');
     }
 
-    public function test_tickets_by_day_defaults_to_thirty_days(): void
+    public function test_todos_by_day_defaults_to_thirty_days(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->createTicket($user, 'OLD-1', now()->subDays(45));
-        $this->createTicket($user, 'NEW-1', now()->subDays(2));
+        $this->createTodo($user, 'OLD-1', now()->subDays(45));
+        $this->createTodo($user, 'NEW-1', now()->subDays(2));
 
-        $response = $this->apiGet('/api/reports/tickets', $token);
+        $response = $this->apiGet('/api/reports/todos', $token);
 
         $response->assertStatus(200);
         $days = array_column($response->json('by_day'), 'day');
 
-        $this->assertContains($this->jalaliDay(2), $days, 'today-ish ticket is inside the default window');
-        $this->assertNotContains($this->jalaliDay(45), $days, 'a 45-day-old ticket is outside the default 30-day window');
+        $this->assertContains($this->jalaliDay(2), $days, 'today-ish todo is inside the default window');
+        $this->assertNotContains($this->jalaliDay(45), $days, 'a 45-day-old todo is outside the default 30-day window');
     }
 
-    public function test_tickets_by_day_honours_a_custom_days_parameter(): void
+    public function test_todos_by_day_honours_a_custom_days_parameter(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->createTicket($user, 'OLD-1', now()->subDays(45));
-        $this->createTicket($user, 'NEW-1', now()->subDays(2));
+        $this->createTodo($user, 'OLD-1', now()->subDays(45));
+        $this->createTodo($user, 'NEW-1', now()->subDays(2));
 
-        $response = $this->apiGet('/api/reports/tickets?days=60', $token);
+        $response = $this->apiGet('/api/reports/todos?days=60', $token);
 
         $response->assertStatus(200);
         $days = array_column($response->json('by_day'), 'day');
 
-        $this->assertContains($this->jalaliDay(45), $days, 'a 45-day-old ticket is inside a 60-day window');
+        $this->assertContains($this->jalaliDay(45), $days, 'a 45-day-old todo is inside a 60-day window');
         $this->assertContains($this->jalaliDay(2), $days);
     }
 
-    public function test_tickets_by_day_contains_every_day_in_the_window_with_a_zero_count(): void
+    public function test_todos_by_day_contains_every_day_in_the_window_with_a_zero_count(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->createTicket($user, 'T-1', now()->subDays(1));
-        $this->createTicket($user, 'T-2', now());
+        $this->createTodo($user, 'T-1', now()->subDays(1));
+        $this->createTodo($user, 'T-2', now());
 
-        $response = $this->apiGet('/api/reports/tickets?days=5', $token);
+        $response = $this->apiGet('/api/reports/todos?days=5', $token);
 
         $response->assertStatus(200);
         $byDay = $response->json('by_day');
@@ -146,14 +119,14 @@ class ReportsByDayRangeTest extends TestCase
         );
     }
 
-    public function test_tickets_by_day_window_is_inclusive_of_today(): void
+    public function test_todos_by_day_window_is_inclusive_of_today(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->createTicket($user, 'T-1', now());
+        $this->createTodo($user, 'T-1', now());
 
-        $response = $this->apiGet('/api/reports/tickets?days=1', $token);
+        $response = $this->apiGet('/api/reports/todos?days=1', $token);
 
         $response->assertStatus(200);
         $byDay = $response->json('by_day');
@@ -162,7 +135,7 @@ class ReportsByDayRangeTest extends TestCase
         $this->assertSame(1, (int) $byDay[0]['count']);
     }
 
-    public function test_todos_by_day_honours_the_same_window_as_tickets(): void
+    public function test_todos_by_day_honours_the_default_window(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
@@ -176,7 +149,7 @@ class ReportsByDayRangeTest extends TestCase
         $days = array_column($response->json('by_day'), 'day');
 
         $this->assertContains($this->jalaliDay(1), $days);
-        $this->assertNotContains($this->jalaliDay(40), $days, 'todos obey the same default window as tickets');
+        $this->assertNotContains($this->jalaliDay(40), $days, 'todos obey the default window');
     }
 
     public function test_todos_by_day_fills_empty_days(): void
@@ -204,8 +177,8 @@ class ReportsByDayRangeTest extends TestCase
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->apiGet('/api/reports/tickets?days=0', $token)->assertStatus(422);
-        $this->apiGet('/api/reports/tickets?days=-5', $token)->assertStatus(422);
+        $this->apiGet('/api/reports/todos?days=0', $token)->assertStatus(422);
+        $this->apiGet('/api/reports/todos?days=-5', $token)->assertStatus(422);
     }
 
     public function test_by_day_rejects_a_window_above_the_cap(): void
@@ -213,7 +186,7 @@ class ReportsByDayRangeTest extends TestCase
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->apiGet('/api/reports/tickets?days=5000', $token)->assertStatus(422);
+        $this->apiGet('/api/reports/todos?days=5000', $token)->assertStatus(422);
     }
 
     public function test_by_day_clamps_a_nonsense_value_instead_of_erroring(): void
@@ -221,9 +194,9 @@ class ReportsByDayRangeTest extends TestCase
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
         $token = $this->createApiToken($user);
 
-        $this->createTicket($user, 'T-1', now());
+        $this->createTodo($user, 'T-1', now());
 
-        $response = $this->apiGet('/api/reports/tickets?days=abc', $token);
+        $response = $this->apiGet('/api/reports/todos?days=abc', $token);
 
         $response->assertStatus(200);
         $this->assertCount(30, $response->json('by_day'), 'a non-numeric value falls back to the 30-day default');

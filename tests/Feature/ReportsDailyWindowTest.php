@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Ticket;
 use App\Models\Todo;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,10 +14,11 @@ use Tests\TestCase;
 /**
  * Issue #736 — the UI side of the one-window rule.
  *
- * The dashboard ticket trend clipped with `ORDER BY day ASC` + `LIMIT 30`, which
- * returns the *oldest* 30 days, so recent days were missing from the chart
- * entirely. The report pages grouped the whole history, so the same chart
- * looked different depending on where it was rendered.
+ * A daily trend clipped with `ORDER BY day ASC` + `LIMIT 30` returns the
+ * *oldest* 30 days, so recent days are missing from the chart entirely; and
+ * report pages that group the whole history render a different chart than
+ * the same data clipped to the picked window. The advanced todos report is
+ * the surviving daily-series surface these pins run against.
  */
 class ReportsDailyWindowTest extends TestCase
 {
@@ -33,29 +33,36 @@ class ReportsDailyWindowTest extends TestCase
     }
 
     /**
-     * `created_at` is not fillable on Ticket, so it is set after the insert.
+     * A todo pinned to one day: `end_at` equals `start_at` so the advanced
+     * report's overlap filter cannot leak it into a later range.
      */
-    protected function createTicketAt($user, string $code, \DateTimeInterface $createdAt): Ticket
+    protected function createTodoAt($user, string $title, \DateTimeInterface $day): Todo
     {
-        $ticket = Ticket::create([
-            'ticket_code' => $code,
-            'user_id' => $user->id,
+        return Todo::create([
+            'title' => $title,
             'unit_id' => $user->units()->first()->id,
-            'subject' => 'روند',
-            'content' => 'متن',
-            'priority' => 'normal',
-            'status' => 'created',
+            'is_completed' => false,
+            'start_at' => $day,
+            'end_at' => $day,
         ]);
-
-        $ticket->forceFill([
-            'created_at' => $createdAt,
-            'updated_at' => $createdAt,
-        ])->saveQuietly();
-
-        return $ticket->refresh();
     }
 
-    public function test_dashboard_ticket_chart_shows_the_most_recent_days_not_the_oldest(): void
+    /**
+     * The advanced todos by-day series over an explicit range.
+     *
+     * @return list<array{day: string, count: int}>
+     */
+    protected function advancedByDay(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        $component = Livewire::test('reports.advanced')
+            ->set('reportType', 'todos')
+            ->set('dateFrom', Jalalian::fromCarbon($from)->format('Y/m/d'))
+            ->set('dateTo', Jalalian::fromCarbon($to)->format('Y/m/d'));
+
+        return $component->instance()->chartPayload()['byDay'];
+    }
+
+    public function test_advanced_todos_chart_shows_the_most_recent_days_not_the_oldest(): void
     {
         ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
@@ -63,62 +70,68 @@ class ReportsDailyWindowTest extends TestCase
         // 40 distinct days: more than the 30-day window, so a LIMIT applied
         // before the ORDER BY would keep the wrong end of the range.
         for ($i = 0; $i < 40; $i++) {
-            $this->createTicketAt($user, 'TREND-'.$i, now()->subDays(39 - $i)->startOfDay()->addHours(9));
+            $this->createTodoAt($user, 'TREND-'.$i, now()->subDays(39 - $i)->startOfDay()->addHours(9));
         }
 
-        $data = Livewire::test('dashboard')->instance()->getTicketChartDataProperty();
+        $byDay = $this->advancedByDay(now()->subDays(29), now());
 
-        $this->assertCount(30, $data['categories'], 'the chart is clipped to the 30-day window');
-        $this->assertSame(30, array_sum($data['series']), 'only 30 of the 40 days are shown');
+        $this->assertCount(30, $byDay, 'the chart is clipped to the 30-day window');
+        $this->assertSame(30, array_sum(array_column($byDay, 'count')), 'only 30 of the 40 days are shown');
 
         // The window must END today. With `ORDER BY day ASC` + `LIMIT 30` the
-        // first category is 10 days ago and the last is 39 days ago — the
+        // first label is 10 days ago and the last is 39 days ago — the
         // opposite, which is exactly the bug this asserts against.
-        $today = Jalalian::fromCarbon(now())->format('m/d');
-        $windowStart = Jalalian::fromCarbon(now()->subDays(29))->format('m/d');
-
-        $this->assertSame($today, end($data['categories']), 'the newest day in the chart is today');
-        $this->assertSame($windowStart, reset($data['categories']), 'the oldest day in the chart is 29 days ago');
+        $this->assertSame(
+            Jalalian::fromCarbon(now())->format('Y/m/d'),
+            end($byDay)['day'],
+            'the newest day in the chart is today'
+        );
+        $this->assertSame(
+            Jalalian::fromCarbon(now()->subDays(29))->format('Y/m/d'),
+            $byDay[0]['day'],
+            'the oldest day in the chart is 29 days ago'
+        );
     }
 
-    public function test_dashboard_ticket_chart_keeps_ascending_display_order(): void
+    public function test_advanced_todos_chart_keeps_ascending_display_order(): void
     {
         ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        $this->createTicketAt($user, 'OLD', now()->subDays(5)->startOfDay());
-        $this->createTicketAt($user, 'NEW', now()->startOfDay());
+        $this->createTodoAt($user, 'OLD', now()->subDays(5)->startOfDay());
+        $this->createTodoAt($user, 'NEW', now()->startOfDay());
 
         Cache::flush();
-        $data = Livewire::test('dashboard')->instance()->getTicketChartDataProperty();
+        $byDay = $this->advancedByDay(now()->subDays(29), now());
 
         // Exactly the 30 labels of the window, oldest first — the whole
         // sequence, so a reversed order or a different window both fail here.
         $expected = [];
         for ($i = 29; $i >= 0; $i--) {
-            $expected[] = Jalalian::fromCarbon(now()->subDays($i))->format('m/d');
+            $expected[] = Jalalian::fromCarbon(now()->subDays($i))->format('Y/m/d');
         }
 
-        $this->assertSame($expected, $data['categories'], 'oldest first, so the line reads left to right');
-        $this->assertSame(1, $data['series'][24], 'the 5-days-ago ticket sits in its own slot');
-        $this->assertSame(1, $data['series'][29], 'today holds the newest ticket');
-        $this->assertSame(2, array_sum($data['series']));
+        $this->assertSame($expected, array_column($byDay, 'day'), 'oldest first, so the line reads left to right');
+        $this->assertSame(1, $byDay[24]['count'], 'the 5-days-ago todo sits in its own slot');
+        $this->assertSame(1, $byDay[29]['count'], 'today holds the newest todo');
+        $this->assertSame(2, array_sum(array_column($byDay, 'count')));
     }
 
-    public function test_dashboard_ticket_chart_includes_days_without_tickets_as_zero(): void
+    public function test_advanced_todos_chart_includes_days_without_todos_as_zero(): void
     {
         ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        $this->createTicketAt($user, 'ONE', now()->startOfDay());
+        $this->createTodoAt($user, 'ONE', now()->startOfDay());
 
         Cache::flush();
-        $data = Livewire::test('dashboard')->instance()->getTicketChartDataProperty();
+        $byDay = $this->advancedByDay(now()->subDays(29), now());
+        $counts = array_column($byDay, 'count');
 
-        $this->assertCount(30, $data['categories'], 'every day in the window has a slot');
-        $this->assertSame(1, array_sum($data['series']), 'only the one real ticket is counted');
-        $this->assertContains(0, $data['series'], 'a day with no tickets is a zero, not a gap');
-        $this->assertSame(29, count(array_keys($data['series'], 0, true)), 'the other 29 days are zero');
+        $this->assertCount(30, $byDay, 'every day in the window has a slot');
+        $this->assertSame(1, array_sum($counts), 'only the one real todo is counted');
+        $this->assertContains(0, $counts, 'a day with no todos is a zero, not a gap');
+        $this->assertSame(29, count(array_keys($counts, 0, true)), 'the other 29 days are zero');
     }
 
     public function test_reports_todos_by_day_fills_empty_days_over_the_chosen_range(): void
@@ -202,11 +215,11 @@ class ReportsDailyWindowTest extends TestCase
         ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
-        // One ticket *outside* the picked range. The old test put its only ticket
+        // One todo *outside* the picked range. The old test put its only todo
         // at `now()` and asserted four zeros for a `now()-4d..now()-1d` window,
         // which passed only because the buggy axis (`now()-3d..now()`) excluded
         // `now()` — the assertion certified the bug instead of catching it.
-        $this->createTicketAt($user, 'ADV-1', now()->startOfDay());
+        $this->createTodoAt($user, 'ADV-1', now()->startOfDay());
 
         $from = now()->subDays(4);
         $to = now()->subDays(1);
@@ -228,22 +241,22 @@ class ReportsDailyWindowTest extends TestCase
             end($days),
             'the last axis label is the picked to-day',
         );
-        $this->assertSame([0, 0, 0, 0], array_column($byDay, 'count'), 'the range really is empty of tickets');
+        $this->assertSame([0, 0, 0, 0], array_column($byDay, 'count'), 'the range really is empty of todos');
     }
 
     /**
-     * Issue #866 — the same page, a range whose ticket is genuinely inside it.
-     * With the axis rebuilt to end at today, a ticket in a past window fell off
+     * Issue #866 — the same page, a range whose todo is genuinely inside it.
+     * With the axis rebuilt to end at today, a todo in a past window fell off
      * the axis and the «مجموع» card and the daily chart disagreed silently.
      */
-    public function test_reports_advanced_by_day_counts_a_ticket_inside_a_past_range(): void
+    public function test_reports_advanced_by_day_counts_a_todo_inside_a_past_range(): void
     {
         ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
         $inRange = now()->subDays(37)->startOfDay();
-        $this->createTicketAt($user, 'ADV-IN', $inRange);
-        $this->createTicketAt($user, 'ADV-OUT', now()->startOfDay());
+        $this->createTodoAt($user, 'ADV-IN', $inRange);
+        $this->createTodoAt($user, 'ADV-OUT', now()->startOfDay());
 
         $from = now()->subDays(40);
         $to = now()->subDays(35);
@@ -268,7 +281,7 @@ class ReportsDailyWindowTest extends TestCase
         $this->assertSame(
             1,
             array_sum(array_column($byDay, 'count')),
-            'the ticket inside the picked range is on the chart',
+            'the todo inside the picked range is on the chart',
         );
         $this->assertSame(
             $payload['total'],

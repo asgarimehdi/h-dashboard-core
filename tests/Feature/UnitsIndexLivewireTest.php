@@ -2,10 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\DiseaseCase;
-use App\Models\Hardware;
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
@@ -425,7 +422,7 @@ class UnitsIndexLivewireTest extends TestCase
      * The failure is induced on `eloquent.creating` — the point where a real
      * persistence error surfaces — because a genuine PG error would abort the
      * RefreshDatabase transaction (same constraint documented on
-     * `test_delete_unit_with_tickets_is_refused`).
+     * `test_delete_unit_with_populations_is_refused`).
      */
     public function test_create_unit_keeps_modal_and_form_when_the_save_throws(): void
     {
@@ -522,119 +519,10 @@ class UnitsIndexLivewireTest extends TestCase
         $this->assertDatabaseMissing('units', ['name' => 'نام جدید']);
     }
 
-    // ==================== #1679: can_receive_tickets write authority ====================
 
-    public function test_edit_unit_preserves_can_receive_tickets_without_manage_permission(): void
-    {
-        // #1679: `organization` alone may open the edit modal but must not
-        // write the ticket flag. The stored value has to survive the update.
-        ['user' => $user, 'unit' => $parent] = $this->createUserWithUnit(['organization']);
-        $parent->update(['unit_type_id' => 2]);
-        $this->actingAs($user);
 
-        $target = Unit::create([
-            'name' => 'واحد قبل', 'unit_type_id' => 3,
-            'region_id' => 2, 'parent_id' => $parent->id,
-            'can_receive_tickets' => true,
-        ]);
 
-        Livewire::test('units.index')
-            ->call('editUnit', $target->id)
-            ->set('name', 'unit_updated_name')
-            ->call('saveUnit');
 
-        $this->assertDatabaseHas('units', [
-            'id' => $target->id,
-            'name' => 'unit_updated_name',
-            'can_receive_tickets' => true,
-        ]);
-    }
-
-    public function test_create_unit_never_grants_can_receive_tickets_without_manage_permission(): void
-    {
-        ['user' => $user, 'unit' => $parent] = $this->createUserWithUnit(['organization']);
-        $parent->update(['unit_type_id' => 2]);
-        $this->actingAs($user);
-
-        Livewire::test('units.index')
-            ->call('openModalForCreate')
-            ->set('name', 'unit_created_name')
-            ->set('unit_type_id', 3)
-            ->set('parent_id', $parent->id)
-            ->set('can_receive_tickets', true)
-            ->call('saveUnit');
-
-        $this->assertDatabaseHas('units', [
-            'name' => 'unit_created_name',
-            'can_receive_tickets' => false,
-        ]);
-    }
-
-    public function test_edit_unit_can_clear_can_receive_tickets_with_manage_permission(): void
-    {
-        ['user' => $user, 'unit' => $parent] = $this->createUserWithUnit(['organization', 'manage_unit_tickets']);
-        $parent->update(['unit_type_id' => 2]);
-        $this->actingAs($user);
-
-        $target = Unit::create([
-            'name' => 'واحد قبل', 'unit_type_id' => 3,
-            'region_id' => 2, 'parent_id' => $parent->id,
-            'can_receive_tickets' => true,
-        ]);
-
-        Livewire::test('units.index')
-            ->call('editUnit', $target->id)
-            ->set('can_receive_tickets', false)
-            ->call('saveUnit');
-
-        $this->assertDatabaseHas('units', [
-            'id' => $target->id,
-            'can_receive_tickets' => false,
-        ]);
-    }
-
-    public function test_edit_unit_can_keep_can_receive_tickets_with_manage_permission(): void
-    {
-        ['user' => $user, 'unit' => $parent] = $this->createUserWithUnit(['organization', 'manage_unit_tickets']);
-        $parent->update(['unit_type_id' => 2]);
-        $this->actingAs($user);
-
-        $target = Unit::create([
-            'name' => 'واحد قبل', 'unit_type_id' => 3,
-            'region_id' => 2, 'parent_id' => $parent->id,
-            'can_receive_tickets' => true,
-        ]);
-
-        Livewire::test('units.index')
-            ->call('editUnit', $target->id)
-            ->set('name', 'unit_updated_name')
-            ->call('saveUnit');
-
-        $this->assertDatabaseHas('units', [
-            'id' => $target->id,
-            'can_receive_tickets' => true,
-        ]);
-    }
-
-    public function test_ticket_capability_toggle_in_form_is_privileged_only(): void
-    {
-        // #1679: presentation only — the guard stays in saveUnit(). Assert on
-        // the wire:model binding, never on the «پذیرش تیکت» text (the table
-        // header carries the same label).
-        ['user' => $user] = $this->createUserWithUnit(['organization']);
-        $this->actingAs($user);
-
-        Livewire::test('units.index')
-            ->call('openModalForCreate')
-            ->assertDontSeeHtml('wire:model="can_receive_tickets"');
-
-        ['user' => $privileged] = $this->createUserWithUnit(['organization', 'manage_unit_tickets']);
-        $this->actingAs($privileged);
-
-        Livewire::test('units.index')
-            ->call('openModalForCreate')
-            ->assertSeeHtml('wire:model="can_receive_tickets"');
-    }
 
     // ==================== Validation errors ====================
 
@@ -829,25 +717,6 @@ class UnitsIndexLivewireTest extends TestCase
         $this->assertSame($unrelated->id, $a->fresh()->parent_id);
     }
 
-    // ==================== #817: toggle refused out of scope ====================
-
-    public function test_toggle_ticket_capability_denied_out_of_scope(): void
-    {
-        $result = $this->createUserWithUnit(['organization']);
-        $user = $result['user'];
-        $unit = $result['unit'];
-        $user->givePermissionTo('manage_unit_tickets');
-        $this->actingAs($user);
-
-        $outsider = Unit::create([
-            'name' => 'واحد خارجی', 'unit_type_id' => 5,
-            'region_id' => 2, 'can_receive_tickets' => false,
-        ]);
-
-        Livewire::test('units.index')->call('toggleTicketCapability', $outsider->id);
-
-        $this->assertDatabaseHas('units', ['id' => $outsider->id, 'can_receive_tickets' => false]);
-    }
 
     // ==================== #817: delete with children refused ====================
 
@@ -1206,29 +1075,6 @@ class UnitsIndexLivewireTest extends TestCase
         $this->assertDatabaseMissing('units', ['name' => 'واحد استان نامعتبر']);
     }
 
-    // ==================== Toggle ticket capability ====================
-
-    public function test_toggle_ticket_capability(): void
-    {
-        $result = $this->createUserWithUnit(['organization']);
-        $user = $result['user'];
-        $unit = $result['unit'];
-        $user->givePermissionTo('manage_unit_tickets');
-        $this->actingAs($user);
-
-        // #817: in-scope child of the caller's unit (the old version toggled
-        // a rootless unit outside the subtree and pinned the hole).
-        $target = Unit::create([
-            'name' => 'واحد تیکت', 'unit_type_id' => 5,
-            'region_id' => 2, 'parent_id' => $unit->id, 'can_receive_tickets' => false,
-        ]);
-
-        Livewire::test('units.index')->call('toggleTicketCapability', $target->id);
-        $this->assertDatabaseHas('units', ['id' => $target->id, 'can_receive_tickets' => true]);
-
-        Livewire::test('units.index')->call('toggleTicketCapability', $target->id);
-        $this->assertDatabaseHas('units', ['id' => $target->id, 'can_receive_tickets' => false]);
-    }
 
     // ==================== #949 step 1: deactivation is the primary path ====================
 
@@ -1238,13 +1084,13 @@ class UnitsIndexLivewireTest extends TestCase
      * staff row. `persons.u_id` stays set, so `applyOrgScope()` keeps matching
      * and the assets behind those people stay reachable.
      */
-    public function test_deactivating_unit_keeps_its_person_and_hardware(): void
+    public function test_deactivating_unit_keeps_its_person_and_todo(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
         $this->actingAs($user);
 
         $person = Person::factory()->create(['u_id' => $unit->id]);
-        $hardware = $this->createHardware(['n_code' => $person->n_code]);
+        $todo = Todo::factory()->create(['unit_id' => $unit->id]);
 
         Livewire::test('units.index')->call('setInactive', $unit->id, false);
 
@@ -1253,7 +1099,7 @@ class UnitsIndexLivewireTest extends TestCase
         // The whole point: retiring a unit is not a delete. Nothing is nulled,
         // nothing cascades, the assets are still attached to their owner.
         $this->assertDatabaseHas('persons', ['n_code' => $person->n_code, 'u_id' => $unit->id]);
-        $this->assertDatabaseHas('hardwares', ['id' => $hardware->id, 'n_code' => $person->n_code]);
+        $this->assertDatabaseHas('todos', ['id' => $todo->id, 'unit_id' => $unit->id]);
     }
 
     /**
@@ -1269,20 +1115,17 @@ class UnitsIndexLivewireTest extends TestCase
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
         $this->actingAs($user);
 
-        $hardware = $this->createHardware(['n_code' => $user->person->n_code]);
-
         Livewire::test('units.index')->call('setInactive', $unit->id, false);
 
         $accessible = app(AccessService::class)->accessibleUnitIds();
         $this->assertContains($unit->id, $accessible);
 
-        // And the org scope still resolves the unit's hardware — the query
-        // shape `hardware/index.blade.php::applyOrgScope()` uses.
-        $visible = Hardware::query()
-            ->whereHas('person', fn ($q) => $q->whereIn('u_id', $accessible))
-            ->pluck('id')
+        // And the org scope still resolves the unit's personnel.
+        $visible = Person::query()
+            ->whereIn('u_id', $accessible)
+            ->pluck('n_code')
             ->all();
-        $this->assertContains($hardware->id, $visible);
+        $this->assertContains($user->person->n_code, $visible);
     }
 
     public function test_activating_a_retired_unit_restores_it(): void
@@ -1316,7 +1159,7 @@ class UnitsIndexLivewireTest extends TestCase
      * as intentional by
      * `UnitModelTest::test_descendant_ids_still_terminates_on_an_inactive_node_in_a_cycle`
      * ("the inactive unit is EXCLUDED from the result, not included"), and
-     * `TicketTargetUnit`, the users picker and the ticket pickers all agree
+     * The users picker and the unit pickers all agree
      * with it. Whether retiring a unit should also hide it from its ancestors
      * is an open product question on #949. Until it is answered, the behaviour
      * is pinned rather than left to be discovered.
@@ -1388,13 +1231,13 @@ class UnitsIndexLivewireTest extends TestCase
             'region_id' => 2, 'parent_id' => $unit->id,
         ]);
         $person = Person::factory()->create(['u_id' => $target->id]);
-        $hardware = $this->createHardware(['n_code' => $person->n_code]);
+        $todo = Todo::factory()->create(['unit_id' => $target->id]);
 
         Livewire::test('units.index')->call('deleteUnit', $target->id);
 
         $this->assertDatabaseHas('units', ['id' => $target->id]);
         $this->assertDatabaseHas('persons', ['n_code' => $person->n_code, 'u_id' => $target->id]);
-        $this->assertDatabaseHas('hardwares', ['id' => $hardware->id]);
+        $this->assertDatabaseHas('todos', ['id' => $todo->id, 'unit_id' => $target->id]);
     }
 
     /**
@@ -1467,60 +1310,35 @@ class UnitsIndexLivewireTest extends TestCase
     }
 
     /**
-     * `tickets_unit_fk` is RESTRICT, so this used to reach the `catch` with a
-     * live `QueryException` — inside a Livewire request that leaves the
-     * transaction aborted. Counting it first means the guard reports it like
-     * any other blocker and the connection stays usable.
+     * `unit_populations` is a plain RESTRICT FK (#1791). Counting it first
+     * means the guard reports it like any other blocker and the connection
+     * stays usable, instead of reaching the database and blaming a
+     * concurrent change. The refusal must name the blocking rows.
      */
-    public function test_delete_unit_with_tickets_is_refused(): void
+    public function test_delete_unit_with_populations_is_refused(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
         $this->actingAs($user);
 
         $target = Unit::create([
-            'name' => 'واحد دارای تیکت', 'unit_type_id' => 5,
+            'name' => 'واحد دارای ردیف جمعیت', 'unit_type_id' => 5,
             'region_id' => 2, 'parent_id' => $unit->id,
         ]);
-        Ticket::create([
-            'ticket_code' => 'T-949', 'subject' => 's', 'content' => 'c',
-            'status' => 'open', 'priority' => 'normal', 'unit_id' => $target->id,
-        ]);
-
-        $component = Livewire::test('units.index')->call('deleteUnit', $target->id);
-
-        $this->toastContaining($component, 'تیکت');
-        $this->assertDatabaseHas('units', ['id' => $target->id]);
-        // The connection is still usable — a refused delete must not abort it.
-        $this->assertDatabaseHas('tickets', ['ticket_code' => 'T-949']);
-    }
-
-    /**
-     * #1791: `disease_cases` and `unit_populations` are plain RESTRICT FKs.
-     * Before they were counted, the delete reached the database and the catch
-     * blamed a concurrent change. The refusal must name both tables.
-     */
-    public function test_delete_unit_refusal_names_disease_cases_and_populations(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
-        $this->actingAs($user);
-
-        $target = Unit::create([
-            'name' => 'واحد دارای پرونده بیماری', 'unit_type_id' => 5,
-            'region_id' => 2, 'parent_id' => $unit->id,
-        ]);
-        DiseaseCase::factory()->create(['unit_id' => $target->id]);
         UnitPopulation::create([
             'unit_id' => $target->id,
             'year' => now()->year,
             'population' => 100,
         ]);
+        Person::factory()->create(['u_id' => $target->id]);
 
         $component = Livewire::test('units.index')->call('deleteUnit', $target->id);
 
-        $title = $this->toastContaining($component, 'پرونده بیماری');
+        $title = $this->toastContaining($component, 'ردیف جمعیت');
         $this->assertStringContainsString('1', $title);
-        $this->assertStringContainsString('ردیف جمعیت', $title);
+        $this->assertStringContainsString('پرسنل', $title);
         $this->assertDatabaseHas('units', ['id' => $target->id]);
+        // The connection is still usable — a refused delete must not abort it.
+        $this->assertDatabaseHas('unit_populations', ['unit_id' => $target->id]);
     }
 
     // ==================== #1040: parentUnits is computed, the snapshot stays light ====================
@@ -2107,7 +1925,6 @@ class UnitsIndexLivewireTest extends TestCase
     /**
      * #1658: `saveUnit()` had no `description` rule at all, so the Livewire
      * path wrote the `text` column unbounded. The cap is 20000 characters
-     * (mirrors ticket content, #1652).
      */
     public function test_save_unit_rejects_description_above_max_length(): void
     {
