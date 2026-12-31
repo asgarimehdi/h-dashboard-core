@@ -2,11 +2,8 @@
 
 use App\Http\Controllers\Api\DiseaseMapController;
 use App\Http\Controllers\Api\GisController;
-use App\Http\Controllers\Api\HardwareAuditController;
-use App\Http\Controllers\Api\HardwareController;
 use App\Http\Controllers\Api\HrAnalyticsController;
 use App\Http\Controllers\Api\HrStatsController;
-use App\Http\Controllers\Api\MultiLatestValueController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrgChartController;
 use App\Http\Controllers\Api\PersonController;
@@ -14,7 +11,6 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TicketCommentController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\TodoController;
-use App\Http\Controllers\Api\TrafficController;
 use App\Http\Controllers\Api\UnitController;
 use App\Http\Controllers\TicketAttachmentController;
 use App\Models\PersonalAccessToken as FamilyToken;
@@ -437,49 +433,6 @@ Route::middleware(['auth:sanctum', 'throttle:api-user'])->group(function () {
         });
     });
 
-    // Zabbix / Traffic API routes — ability:traffic:read (Issue #690)
-    Route::middleware(['ability:traffic:read', 'role_or_permission:map|bw'])->group(function () {
-        Route::get('/zabbix/traffic', [TrafficController::class, 'index']);
-        Route::get('/zabbix/multi-latest', [MultiLatestValueController::class, 'index']);
-    });
-
-    // Hardware API routes — ability:hardware:read (Issue #690)
-    //
-    // #2174: every `{hardware}`/`{audit}` segment is constrained to at most 18
-    // digits. Without it, a non-numeric path segment (e.g. `GET /api/hardware/export`)
-    // reaches implicit binding, PostgreSQL rejects the bigint comparison with
-    // SQLSTATE 22P02, and the response is a 500 instead of a clean 404. `{1,18}`
-    // (not `whereNumber`) also rejects 19+ digit ids, which would otherwise
-    // overflow bigint (22003) and still 500.
-    Route::prefix('hardware')->middleware(['ability:hardware:read', 'role_or_permission:manage_hardware'])->group(function () {
-        Route::get('/', [HardwareController::class, 'index']);
-        Route::get('/stats', [HardwareController::class, 'stats']);
-        Route::get('/{hardware}', [HardwareController::class, 'show'])->where('hardware', '[0-9]{1,18}');
-
-        Route::middleware(['abilities:hardware:write', 'role_or_permission:manage_hardware'])->group(function () {
-            Route::post('/', [HardwareController::class, 'store']);
-            Route::match(['put', 'patch'], '/{hardware}', [HardwareController::class, 'update'])->where('hardware', '[0-9]{1,18}');
-            Route::delete('/{hardware}', [HardwareController::class, 'destroy'])->where('hardware', '[0-9]{1,18}');
-            Route::post('/bulk-mark', [HardwareController::class, 'bulkMark']);
-            Route::post('/bulk-delete', [HardwareController::class, 'bulkDelete']);
-        });
-
-        // Hardware Audit Trail
-        Route::get('/{hardware}/audits', [HardwareAuditController::class, 'index'])->where('hardware', '[0-9]{1,18}');
-        Route::get('/{hardware}/audits/export', [HardwareAuditController::class, 'export'])->where('hardware', '[0-9]{1,18}');
-        Route::get('/{hardware}/audits/{audit}', [HardwareAuditController::class, 'show'])
-            ->where('hardware', '[0-9]{1,18}')
-            ->where('audit', '[0-9]{1,18}');
-
-        Route::middleware(['abilities:hardware:write', 'role_or_permission:manage_hardware'])->group(function () {
-            Route::post('/{hardware}/audits/{audit}/rollback', [HardwareAuditController::class, 'rollback'])
-                ->where('hardware', '[0-9]{1,18}')
-                ->where('audit', '[0-9]{1,18}');
-            Route::post('/audits/{audit}/restore-record', [HardwareAuditController::class, 'restoreRecord'])
-                ->where('audit', '[0-9]{1,18}');
-        });
-    });
-
     // Ticket API writes — abilities:tickets:write, no read ability required
     // (issue #895). Every `permission:*` gate is unchanged from before.
     //
@@ -692,31 +645,22 @@ Route::middleware(['auth:sanctum', 'throttle:api-user'])->group(function () {
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     });
 
-    // GIS / Map API routes — ability:gis:read (Issue #690)
+    // GIS / Map API routes — ability:gis:read (Issue #690), gated on the
+    // `map` permission (the same permission that mints `gis:read`).
     //
-    // Issue #895: `role_or_permission:map` → `role_or_permission:map|bw`.
-    // `getApiTokenAbilities()` grants `gis:read` on `map|bw`, so a `bw`-only
-    // holder was handed an ability this group would never accept — the grant
-    // and the gate had been edited in different places. This matches the
-    // traffic group above (`routes/api.php` `map|bw`) and the `AGENTS.md`
-    // web-route precedent for `/it/networks` + `/it/wireless`.
-    //
-    // #1743: this group is no longer a uniform gate — the two DATA endpoints
-    // also require the permission that already guards the same data elsewhere.
-    // #2469: `/stats` keeps its route gate for the map unit count, but its
-    // `hardware` and `open_tickets` fields are gated inside the controller by
-    // the same data permissions (null when the caller lacks them) — it is not
-    // a harmless aggregate for `map|bw`-only callers.
-    Route::prefix('gis')->middleware(['ability:gis:read', 'role_or_permission:map|bw'])->group(function () {
+    // #1743: this group is no longer a uniform gate — the tickets DATA
+    // endpoint also requires the permission that already guards the same
+    // data elsewhere. #2469: `/stats` keeps its route gate for the map unit
+    // count, but its `open_tickets` field is gated inside the controller by
+    // the ticket permissions (null when the caller lacks them) — it is not
+    // a harmless aggregate for `map`-only callers.
+    Route::prefix('gis')->middleware(['ability:gis:read', 'role_or_permission:map'])->group(function () {
         Route::get('/units', [GisController::class, 'units'])->name('api.gis.units');
 
-        // #1743: the two DATA endpoints carry the same permission the app
-        // already enforces for the identical data everywhere else
-        // (`/api/hardware` and `/api/tickets`). Nested middleware is AND, so
-        // `gis:read` + `map|bw` still apply on top.
-        Route::get('/hardware', [GisController::class, 'hardware'])
-            ->middleware('role_or_permission:manage_hardware')
-            ->name('api.gis.hardware');
+        // #1743: the tickets DATA endpoint carries the same permission the
+        // app already enforces for the identical data everywhere else
+        // (`/api/tickets`). Nested middleware is AND, so `gis:read` + `map`
+        // still apply on top.
         Route::get('/tickets', [GisController::class, 'tickets'])
             ->middleware('role_or_permission:view_assigned_tickets|view_all_tickets')
             ->name('api.gis.tickets');
@@ -724,7 +668,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-user'])->group(function () {
         Route::get('/clusters', [GisController::class, 'clusters'])->name('api.gis.clusters');
 
         // Disease layer (issue #1245) — same gate as the rest of the group:
-        // `gis:read` + `map|bw`. Read-only aggregates, no `manage_diseases`.
+        // `gis:read` + `map`. Read-only aggregates, no `manage_diseases`.
         Route::get('/diseases', [DiseaseMapController::class, 'diseases'])->name('api.gis.diseases');
         Route::get('/disease-stats', [DiseaseMapController::class, 'stats'])->name('api.gis.disease-stats');
         Route::get('/disease-map', [DiseaseMapController::class, 'map'])->name('api.gis.disease-map');

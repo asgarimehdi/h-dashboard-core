@@ -4,8 +4,8 @@
     when `apiFetch()` sees a 401/403, and the latch stops every later request:
     retrying a cookie-authenticated call on an untrusted host cannot succeed.
 
-    Call sites: the GIS dashboard, /it/networks and /it/wireless. Include it
-    once per page — never per layer, chart or gauge. Pass `message` to name the
+    Call site: the GIS dashboard. Include it once per page — never per
+    layer or chart. Pass `message` to name the
     page's data; the default is the shared wording.
 --}}
 @props(['message' => null])

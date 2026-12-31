@@ -140,8 +140,7 @@ trait ImportWizardFlow
      *
      * `permission` gates both the preview and the confirm; `columns` is the
      * ordered list of preview table columns after `#`/action and before
-     * `changes`; `showCompareKey` decides whether the compare-key radios
-     * render; `hintView`/`cellsView` are partials rendered verbatim. The help
+     * `changes`; `hintView`/`cellsView` are partials rendered verbatim. The help
      * button/modal stay literal in each adapter (the static help guards scan
      * Blade source) and are yielded into the shell.
      *
@@ -149,7 +148,6 @@ trait ImportWizardFlow
      *   title: string,
      *   hintView: string,
      *   cellsView: string,
-     *   showCompareKey: bool,
      *   compareKey: string,
      *   permission: string,
      *   importedEvent: string,
@@ -821,9 +819,8 @@ trait ImportWizardFlow
     }
 
     /**
-     * A row is actionable only when it carries an identity key. The superset
-     * covers both entities: hardware rows carry `id`/`pc_name`, person rows
-     * carry `n_code`.
+     * A row is actionable only when it carries an identity key: person rows
+     * carry `n_code`, unit rows carry `full_path`.
      *
      * @param  array<string, mixed>  $row
      */
@@ -831,7 +828,7 @@ trait ImportWizardFlow
     {
         // #2055: units identify by `full_path` (names are not unique), so a
         // units row is actionable exactly when the importer emitted a path.
-        return isset($row['id']) || isset($row['pc_name']) || isset($row['n_code']) || isset($row['full_path']);
+        return isset($row['id']) || isset($row['n_code']) || isset($row['full_path']);
     }
 
     /**

@@ -63,7 +63,7 @@ trait FormatsJalaliDates
      * #1704: `null` is ALSO what a blank cell returns, so the parser alone
      * cannot tell "no date" from "unparseable". A caller that must not lose a
      * stored value has to classify the raw cell first with `isBlankDateCell()`:
-     * `HardwareImport` rejects an update row whose `clean_at` is non-empty but
+     * An importer rejects an update row whose date cell is non-empty but
      * unparseable, and stores NULL only for a genuinely blank cell.
      *
      * Jalali dashed has to be disambiguated from ISO by year range: the Jalali

@@ -21,8 +21,7 @@ use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
 
 /**
  * Issue #2055 — the units half of the sheet-import family, built on the
- * shared {@see AbstractImportPipeline} exactly like HardwareImport and
- * PersonImport.
+ * shared {@see AbstractImportPipeline} exactly like PersonImport.
  *
  * ## Sheet contract
  *
@@ -54,8 +53,8 @@ use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
  * `depth`/`parent_name` disagree with `full_path`, and it rejects a row whose
  * parent path exists neither in the database nor earlier/later in the sheet.
  *
- * New units in the same sheet get reserved ids (`nextval('units_id_seq')`, the
- * HardwareImport pattern) before the bulk INSERT, so a child can point at a
+ * New units in the same sheet get reserved ids (`nextval('units_id_seq')`)
+ * before the bulk INSERT, so a child can point at a
  * parent that is only queued, and inserts are ordered parents-first.
  *
  * Writes bypass Eloquent events, so {@see afterFlush()} bumps the five unit
@@ -1275,9 +1274,8 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
 
     /**
      * #2175: the shared tri-state parser, with the units importer's own token
-     * table. `-` has always meant "not stated" here (unlike hardware `mark`,
-     * where the exporter writes `-` as an explicit false), so the sentinel
-     * policy stays per column/import.
+     * table. `-` has always meant "not stated" here, so the sentinel policy
+     * stays per column/import.
      */
     private function booleanParser(): BooleanTokenParser
     {

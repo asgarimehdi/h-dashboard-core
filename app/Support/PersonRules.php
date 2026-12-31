@@ -56,10 +56,9 @@ class PersonRules
      * Rules for the Livewire `savePerson()` method.
      *
      * Takes no accessible-unit ids: the person web path's `n_code` rule is a
-     * global `unique` (not the scope-aware `exists` `HardwareRules::webRules()`
-     * uses) and the unit scope is enforced by explicit checks after validation
-     * (#805). Passing ids here would invite that behaviour to be swapped
-     * silently — and `savePerson()` does not hold them at validation time.
+     * global `unique` and the unit scope is enforced by explicit checks after
+     * validation (#805). Passing ids here would invite that behaviour to
+     * be swapped silently — and `savePerson()` does not hold them at validation time.
      *
      * @param  int|null  $editingId  the record under edit, null on create
      * @return array<string, string|array<int, mixed>>

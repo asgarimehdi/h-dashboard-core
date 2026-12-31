@@ -243,8 +243,7 @@ return new class extends Component
      * with no unit is refused too (fail-closed by `IN` semantics, not by
      * NOT NULL).
      *
-     * Pattern reference: `hardware/index.blade.php` (HardwareImport-bound
-     * form) applies the same exists+scope shape on persons.
+     * The exists+scope shape is the same one the person import applies.
      */
     private function personNCodeExistsRule(): \Illuminate\Validation\Rules\Exists
     {

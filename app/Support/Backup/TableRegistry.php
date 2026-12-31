@@ -11,13 +11,10 @@ use RuntimeException;
  * Two facts live here:
  *
  * 1. WHICH tables are in scope — every business table plus the Spatie
- *    role/permission tables (37 total). System tables (`cache`, `sessions`,
+ *    role/permission tables (33 total). System tables (`cache`, `sessions`,
  *    `jobs`, …), API tokens (`personal_access_tokens`) and the PostGIS ledger
- *    are NOT in it. The issue #1375 body's list of 33 tables is wrong:
- *    `hardware_histories` is dropped by the migrate-to-audits migration and
- *    does not exist on a database migrated to the current tip. Issue #2270
- *    adds the five Spatie tables after the audit found that a restore lost
- *    every role/permission grant.
+ *    are NOT in it. Issue #2270 adds the five Spatie tables after the audit
+ *    found that a restore lost every role/permission grant.
  *
  * 2. HOW they depend on each other — the FK graph is read from
  *    `information_schema` at RUNTIME, never parsed out of the migrations:
@@ -29,7 +26,7 @@ use RuntimeException;
 class TableRegistry
 {
     /**
-     * The 37 backed-up tables, in a stable declaration order.
+     * The 33 backed-up tables, in a stable declaration order.
      *
      * The Spatie tables are part of the business backup since #2270: roles,
      * permissions and their pivots are the source of truth for authorization
@@ -48,8 +45,6 @@ class TableRegistry
         'disease_field_defs',
         'diseases',
         'estekhdams',
-        'hardware_audits',
-        'hardwares',
         'maintenance_schedules',
         'model_has_permissions',
         'model_has_roles',
@@ -74,8 +69,6 @@ class TableRegistry
         'units',
         'user_units',
         'users',
-        'zabbix_devices',
-        'zabbix_sync_logs',
     ];
 
     /**

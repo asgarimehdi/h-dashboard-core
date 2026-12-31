@@ -16,7 +16,6 @@ return new class extends Component
             'title' => 'ورود اطلاعات پرسنل از فایل اکسل',
             'hintView' => 'livewire.partials.import-wizard-hint-persons',
             'cellsView' => 'livewire.partials.import-wizard-cells-persons',
-            'showCompareKey' => false,
             'compareKey' => 'n_code',
             'permission' => 'manage_personnel',
             'importedEvent' => 'persons-imported',

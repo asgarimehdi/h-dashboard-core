@@ -31,10 +31,6 @@ return new class extends Migration
      * against it so a change to `charMap()`/`digitMap()` without rebuilding the
      * columns fails loudly instead of silently returning stale rows.
      *
-     * Hardware text columns are deliberately absent: `applySearch`/`applyText`
-     * compare the BARE columns (`pc_name`, `comments`, ...), which are already
-     * trigram-indexed and are normalized by the model's `saving` hook; a folded
-     * copy there would only double the storage.
      *
      * `ADD COLUMN ... STORED` rewrites the table under an ACCESS EXCLUSIVE lock
      * (~2.4 s per column for 120k persons in the measured spike; units and
@@ -94,8 +90,7 @@ return new class extends Migration
 
         // Indexes first, then the columns they are built on. The BARE-column
         // trigram indexes are left alone on purpose: PersonController,
-        // HrStatsController and the hardware autocomplete still search those
-        // columns directly.
+        // HrStatsController still searches those columns directly.
         foreach (self::COLUMNS as $table => $columns) {
             foreach ($columns as [$column]) {
                 DB::statement("DROP INDEX IF EXISTS {$table}_{$column}_trgm");

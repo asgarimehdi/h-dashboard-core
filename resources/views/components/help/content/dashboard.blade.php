@@ -63,7 +63,7 @@
         </h4>
         <ul class="space-y-1 text-xs text-base-content/70">
             <li>• از منوی کناری برای دسترسی سریع به بخش‌های مختلف استفاده کنید</li>
-            <li>• کلیدهای میانبر: <kbd class="kbd kbd-sm">Alt</kbd>+<kbd class="kbd kbd-sm">D</kbd> برای داشبورد، <kbd class="kbd kbd-sm">Alt</kbd>+<kbd class="kbd kbd-sm">H</kbd> برای سخت‌افزار</li>
+            <li>• کلیدهای میانبر: <kbd class="kbd kbd-sm">Alt</kbd>+<kbd class="kbd kbd-sm">D</kbd> برای داشبورد</li>
             <li>• نوار پیشرفت در بالا نشان‌دهنده بارگذاری داده‌های زنده است</li>
         </ul>
     </div>

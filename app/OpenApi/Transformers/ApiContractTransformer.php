@@ -2,7 +2,6 @@
 
 namespace App\OpenApi\Transformers;
 
-use App\Support\HardwareAuditChange;
 use Dedoc\Scramble\Contracts\DocumentTransformer;
 use Dedoc\Scramble\OpenApiContext;
 use Dedoc\Scramble\Support\Generator\Combined\AnyOf;
@@ -37,10 +36,9 @@ use Illuminate\Routing\Route;
  * current 401/403/422 bodies.
  *
  * - `ErrorResponse` / `ValidationError` schemas and the `Unauthorized`,
- *   `Forbidden`, `NotFound`, `ServiceUnavailable`, `ValidationError` response
+ *   `Forbidden`, `NotFound`, `ValidationError` response
  *   components.
- * - 401/403/404/422 wired onto every operation that can produce them, and 503
- *   onto the two Zabbix availability endpoints.
+ * - 401/403/404/422 wired onto every operation that can produce them.
  * - Binary download responses for the two file endpoints Scramble cannot see
  *   through (`Excel::download`, streamed attachments).
  * - A relative `/api` server so the committed file is host-independent.
@@ -48,24 +46,13 @@ use Illuminate\Routing\Route;
 final class ApiContractTransformer implements DocumentTransformer
 {
     /**
-     * The two endpoints backed by Zabbix: their item-id query parameter names,
-     * and the set that can answer a failed upstream with the 503 envelope.
-     *
-     * @var array<string, list<string>>
-     */
-    private const ZABBIX_ENDPOINTS = [
-        'zabbix/traffic' => ['out_item_id', 'in_item_id'],
-        'zabbix/multi-latest' => ['item_ids', 'item_ids[]'],
-    ];
-
-    /**
      * The query parameters each GIS endpoint actually applies.
      *
      * Every GIS action type-hints the same `GisRequest`, so Scramble emits the
      * union of that request's validation rules on all of them. The controller
      * only reads a subset per action: `units`/`stats` filter by `bbox` only,
-     * `hardware` adds `type`/`shutdown`/`mark`, `tickets` adds
-     * `priority`/`status`, and `clusters` uses `zoom`+`bbox`. The shared request
+     * `tickets` adds `priority`/`status`, and `clusters` uses `zoom`+`bbox`.
+     * The shared request
      * keeps validating the union at runtime (unchanged); the documented
      * contract lists exactly the parameters that change the response.
      *
@@ -73,7 +60,6 @@ final class ApiContractTransformer implements DocumentTransformer
      */
     private const GIS_QUERY_PARAMETERS = [
         'gis/units' => ['bbox'],
-        'gis/hardware' => ['bbox', 'type', 'shutdown', 'mark'],
         'gis/tickets' => ['bbox', 'priority', 'status'],
         'gis/stats' => ['bbox'],
         'gis/clusters' => ['bbox', 'zoom'],
@@ -84,18 +70,11 @@ final class ApiContractTransformer implements DocumentTransformer
      * controller validates them in a second `validate()` call or a private
      * helper (`months()`, `days()`), not in the action's first validation
      * block. The defaults and caps below are copied from the controllers
-     * (`HardwareController::index`, `HardwareAuditController::index`,
-     * `HrStatsController::personnel`, `HrAnalyticsController`, `ReportController`).
+     * (`HrStatsController::personnel`, `HrAnalyticsController`, `ReportController`).
      *
      * @var array<string, list<array{name: string, description: string, default: int, minimum: int, maximum: int}>>
      */
     private const DOCUMENTED_QUERY_PARAMETERS = [
-        'hardware' => [
-            ['name' => 'per_page', 'description' => 'Number of results per page (1-100). Defaults to 10.', 'default' => 10, 'minimum' => 1, 'maximum' => 100],
-        ],
-        'hardware/{hardware}/audits' => [
-            ['name' => 'per_page', 'description' => 'Number of results per page (1-50). Defaults to 20.', 'default' => 20, 'minimum' => 1, 'maximum' => 50],
-        ],
         'hr/personnel' => [
             ['name' => 'per_page', 'description' => 'Number of results per page (1-100). Defaults to 20.', 'default' => 20, 'minimum' => 1, 'maximum' => 100],
         ],
@@ -120,8 +99,6 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var array<string, int>
      */
     private const PAGINATED_PATHS = [
-        'hardware' => 100,
-        'hardware/{hardware}/audits' => 50,
         'hr/personnel' => 100,
         'persons' => 100,
         'tickets' => 100,
@@ -132,17 +109,6 @@ final class ApiContractTransformer implements DocumentTransformer
     ];
 
     /**
-     * The allowlists from `HardwareController::index()` and
-     * `PersonController::index()`.
-     *
-     * @var list<string>
-     */
-    private const HARDWARE_SORT_COLUMNS = [
-        'id', 'n_code', 'pc_name', 'type', 'os', 'created_at', 'shutdown',
-        'mark', 'ip_valid', 'ip_local', 'mac', 'cpu', 'ram', 'hdd',
-    ];
-
-    /**
      * @var list<string>
      */
     private const PERSON_SORT_COLUMNS = [
@@ -150,32 +116,17 @@ final class ApiContractTransformer implements DocumentTransformer
     ];
 
     /**
-     * The values `HardwareAuditController::getActionLabel()` and
-     * `getSourceLabel()` know, in the order the controller labels them.
-     *
-     * @var list<string>
-     */
-    private const AUDIT_ACTIONS = [
-        'created', 'updated', 'deleted', 'bulk_mark', 'bulk_delete', 'force_deleted', 'rollback',
-    ];
-
-    /**
-     * @var list<string>
-     */
-    private const AUDIT_SOURCES = ['web', 'api', 'import', 'bulk'];
-
-    /**
      * @var list<string>
      */
     private const GIS_BBOX_PATHS = [
-        'gis/units', 'gis/hardware', 'gis/tickets', 'gis/stats', 'gis/clusters', 'gis/disease-map',
+        'gis/units', 'gis/tickets', 'gis/stats', 'gis/clusters', 'gis/disease-map',
     ];
 
     /**
      * @var list<string>
      */
     private const NUMERIC_PATH_PARAMETERS = [
-        'unit', 'hardware', 'audit', 'ticket', 'comment', 'todo', 'attachment', 'unitId',
+        'unit', 'ticket', 'comment', 'todo', 'attachment', 'unitId',
     ];
 
     /**
@@ -184,27 +135,12 @@ final class ApiContractTransformer implements DocumentTransformer
     private const N_CODE_PATH_PARAMETERS = ['person', 'n_code'];
 
     /**
-     * @var list<string>
-     */
-    private const HARDWARE_NULLABLE_FIELDS = [
-        'type', 'os', 'ip_valid', 'ip_local', 'mac', 'net_type', 'switch',
-        'port', 'vlan', 'motherboard', 'cpu', 'ram', 'hdd', 'comments',
-    ];
-
-    /**
-     * @var list<string>
-     */
-    private const GIS_HARDWARE_NULLABLE_FIELDS = ['type', 'os', 'cpu', 'ram', 'hdd'];
-
-    /**
      * Request-body date fields validated with Laravel's `date` rule; Scramble
      * does not infer the `date` format from it and defaults to `date-time`.
      *
      * @var array<string, array<string, list<string>>>
      */
     private const REQUEST_DATE_FIELDS = [
-        'post hardware' => ['application/json' => ['clean_at']],
-        'put hardware/{hardware}' => ['application/json' => ['clean_at']],
         'post tickets' => ['multipart/form-data' => ['deadline']],
         'put tickets/{ticket}' => ['application/json' => ['deadline']],
         'post todos' => ['application/json' => ['start_at', 'end_at']],
@@ -241,10 +177,6 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var list<string>
      */
     private const DOMAIN_422_OPERATIONS = [
-        'post hardware',
-        'put hardware/{hardware}',
-        'post hardware/{hardware}/audits/{audit}/rollback',
-        'post hardware/audits/{audit}/restore-record',
         'post tickets/{ticket}/attachments',
         'put tickets/{ticket}',
         'delete tickets/{ticket}',
@@ -276,18 +208,6 @@ final class ApiContractTransformer implements DocumentTransformer
     private const CREATED_OPERATIONS = [
         'post tickets',
         'post tickets/{ticket}/attachments',
-    ];
-
-    /**
-     * Bulk operations whose second validation block (`ids.*` with
-     * `StrictInteger|exists`, and `mark` required on bulk-mark) is invisible
-     * to Scramble: it documents `ids` as `string[]` and omits `mark`.
-     *
-     * @var list<string>
-     */
-    private const BULK_OPERATIONS = [
-        'hardware/bulk-mark',
-        'hardware/bulk-delete',
     ];
 
     public function handle(OpenApi $document, OpenApiContext $context): void
@@ -376,7 +296,7 @@ final class ApiContractTransformer implements DocumentTransformer
         $domainRef = $components->getSchemaReference('DomainError');
 
         $components->responses['DomainError'] = Response::make(422)
-            ->setDescription('Domain state conflict — the request was valid but the resource state refused it (closed ticket, stale audit, missing relation, …). The body is `{message}` only: there is no `errors` map.')
+            ->setDescription('Domain state conflict — the request was valid but the resource state refused it (closed ticket, missing relation, …). The body is `{message}` only: there is no `errors` map.')
             ->setContent('application/json', $domainRef);
 
         $components->responses['UnprocessableContent'] = Response::make(422)
@@ -384,10 +304,6 @@ final class ApiContractTransformer implements DocumentTransformer
             ->setContent('application/json', Schema::fromType(
                 (new AnyOf)->setItems([$validationRef, $domainRef])
             ));
-
-        $components->responses['ServiceUnavailable'] = Response::make(503)
-            ->setDescription('Service unavailable — the upstream Zabbix server or its cache did not answer, or returned an unexpected reply. Retry later.')
-            ->setContent('application/json', $errorRef);
 
         $this->registerProjectedSchemas($components);
     }
@@ -579,7 +495,6 @@ final class ApiContractTransformer implements DocumentTransformer
         $this->promoteCreatedResponse($operation, $path);
         $this->restrictGisQueryParameters($operation, $path);
         $this->documentQueryParameters($operation, $path);
-        $this->pinBulkOperationBodies($operation, $path);
 
         /** @var array<string, Response|Reference> $responses */
         $responses = [];
@@ -624,15 +539,6 @@ final class ApiContractTransformer implements DocumentTransformer
             $responses['422'] = new Reference('responses', 'ValidationError', $components);
         }
 
-        // Both Zabbix-backed endpoints map any upstream failure to a 503 with
-        // the `message` envelope. The response is built in the controller's
-        // catch block, which Scramble cannot infer; only these two operations
-        // can produce it.
-        if ($operation->method === 'get'
-            && isset(self::ZABBIX_ENDPOINTS[ltrim($path, '/')])) {
-            $responses['503'] = new Reference('responses', 'ServiceUnavailable', $components);
-        }
-
         // `GET /notifications/unread-count` answers a matching `If-None-Match`
         // with a bodyless 304 (Symfony's `isNotModified`); Scramble cannot infer
         // it from the controller. It belongs to this endpoint only — the
@@ -647,7 +553,6 @@ final class ApiContractTransformer implements DocumentTransformer
         $key = ltrim($path, '/');
 
         $this->documentBinaryDownloads($operation, $path);
-        $this->pinZabbixItemIdSchemas($operation, $path);
         $this->pinLoginAbilitiesSchema($operation, $path);
         $this->repointProjectedSchemas($operation, $path, $components);
         $this->pinPaginationParameters($operation, $key);
@@ -675,41 +580,6 @@ final class ApiContractTransformer implements DocumentTransformer
                 $response->setCode(201);
             }
         }
-    }
-
-    /**
-     * Replace the inferred bulk request bodies with the schema the second
-     * validation block actually enforces (`ids: integer[]`, `mark: boolean`
-     * required on bulk-mark).
-     */
-    private function pinBulkOperationBodies(Operation $operation, string $path): void
-    {
-        $key = ltrim($path, '/');
-
-        if ($operation->method !== 'post'
-            || ! in_array($key, self::BULK_OPERATIONS, true)
-            || ! $operation->requestBodyObject instanceof RequestBodyObject) {
-            return;
-        }
-
-        $ids = new ArrayType;
-        $ids->setItems(new IntegerType);
-        $ids->setMin(1);
-        $ids->setMax(500);
-        $ids->setDescription('Hardware record ids (1-500 distinct ids).');
-
-        $object = (new ObjectType)->addProperty('ids', $ids);
-        $required = ['ids'];
-
-        if ($key === 'hardware/bulk-mark') {
-            $object->addProperty('mark', new BooleanType);
-            $required[] = 'mark';
-        }
-
-        $object->setRequired($required);
-
-        $operation->requestBodyObject->content = [];
-        $operation->requestBodyObject->setContent('application/json', Schema::fromType($object));
     }
 
     /**
@@ -1024,23 +894,6 @@ final class ApiContractTransformer implements DocumentTransformer
             }
         }
 
-        if ($key === 'zabbix/traffic') {
-            foreach ($this->queryParameters($operation, 'duration') as $parameter) {
-                $this->setIntegerBoundsAndDefault($parameter, 60, 86400, 3600);
-
-                // #2471: the runtime allowlist is the seven widget presets
-                // union active devices' `initial_duration` values (DB-driven);
-                // Rule::in would otherwise reflect a DB-dependent enum into
-                // the committed contract (empty in CI, seeded locally). Pin
-                // the DB-independent shape and describe the set in prose.
-                $schema = $parameter->schema;
-                if ($schema instanceof Schema) {
-                    $schema->type->enum([]);
-                }
-                $parameter->description = 'Traffic window in seconds. Allowed values are the widget presets (1800, 3600, 7200, 14400, 21600, 43200, 86400) plus any active device\'s configured `initial_duration` within 60-86400. Defaults to 3600.';
-            }
-        }
-
         if ($key === 'notifications') {
             foreach ($this->queryParameters($operation, 'cursor') as $parameter) {
                 $schema = $parameter->schema;
@@ -1059,26 +912,9 @@ final class ApiContractTransformer implements DocumentTransformer
             }
         }
 
-        if ($key === 'hardware') {
-            $this->setStringEnumAndDefault($operation, 'sort_by', self::HARDWARE_SORT_COLUMNS, 'id');
-            $this->setStringEnumAndDefault($operation, 'sort_dir', ['asc', 'desc'], 'desc');
-        }
-
         if ($key === 'persons') {
             $this->setStringEnumAndDefault($operation, 'sort_by', self::PERSON_SORT_COLUMNS, 'n_code');
             $this->setStringEnumAndDefault($operation, 'sort_dir', ['asc', 'desc'], 'asc');
-        }
-
-        if (in_array($key, ['hardware/{hardware}/audits', 'hardware/{hardware}/audits/export'], true)) {
-            foreach (['date_from', 'date_to'] as $name) {
-                foreach ($this->queryParameters($operation, $name) as $parameter) {
-                    $this->setTypeFormat($parameter, 'date');
-                }
-            }
-
-            $this->setStringEnumIfPresent($operation, 'action', self::AUDIT_ACTIONS);
-            $this->setStringEnumIfPresent($operation, 'source', self::AUDIT_SOURCES);
-            $this->setStringEnumIfPresent($operation, 'field', HardwareAuditChange::AUDITED_FIELDS);
         }
 
         if (in_array($key, self::GIS_BBOX_PATHS, true)) {
@@ -1183,93 +1019,6 @@ final class ApiContractTransformer implements DocumentTransformer
      */
     private function pinResponseShapes(Operation $operation, string $key): void
     {
-        if ($key === 'hardware' && $operation->method === 'get') {
-            $response = $this->inlineResponse($operation, 200);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $data = $outer?->properties['data'] ?? null;
-
-            if ($data instanceof ArrayType && $data->items instanceof ObjectType) {
-                $this->pinHardwareObject($data->items);
-            }
-        }
-
-        if ($key === 'hardware' && $operation->method === 'post') {
-            $response = $this->inlineResponse($operation, 201);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $data = $outer?->properties['data'] ?? null;
-
-            if ($data instanceof ObjectType) {
-                $this->pinHardwareObject($data);
-            }
-        }
-
-        if ($key === 'hardware/{hardware}' && in_array($operation->method, ['get', 'put'], true)) {
-            $response = $this->inlineResponse($operation, 200);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $data = $outer?->properties['data'] ?? null;
-
-            if ($data instanceof ObjectType) {
-                $this->pinHardwareObject($data);
-            }
-        }
-
-        if ($key === 'gis/hardware' && $operation->method === 'get') {
-            $response = $this->inlineResponse($operation, 200);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $features = $outer?->properties['features'] ?? null;
-
-            if ($features instanceof ArrayType && $features->items instanceof ObjectType) {
-                $properties = $this->propertyObject($features->items, 'properties');
-
-                if ($properties !== null) {
-                    foreach (self::GIS_HARDWARE_NULLABLE_FIELDS as $field) {
-                        $this->makeNullableString($properties, $field);
-                    }
-
-                    $unit = $this->propertyObject($properties, 'unit');
-
-                    if ($unit !== null) {
-                        $unit->addProperty('id', new IntegerType);
-                    }
-                }
-            }
-        }
-
-        if ($key === 'hardware/{hardware}/audits' && $operation->method === 'get') {
-            $response = $this->inlineResponse($operation, 200);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $data = $outer?->properties['data'] ?? null;
-
-            if ($data instanceof ArrayType && $data->items instanceof ObjectType) {
-                // The list never includes `diff_summary`; only `show()` does.
-                unset($data->items->properties['diff_summary']);
-                $data->items->required = array_values(array_diff($data->items->required, ['diff_summary']));
-            }
-        }
-
-        if ($key === 'hardware/{hardware}/audits/{audit}' && $operation->method === 'get') {
-            $response = $this->inlineResponse($operation, 200);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $data = $outer?->properties['data'] ?? null;
-
-            if ($data instanceof ObjectType) {
-                // Present only when the audit has changes.
-                $data->required = array_values(array_diff($data->required, ['diff_summary']));
-            }
-        }
-
-        if ($key === 'hardware/{hardware}/audits/{audit}/rollback' && $operation->method === 'post') {
-            $response = $this->inlineResponse($operation, 200);
-            $outer = $response ? $this->jsonObjectType($response) : null;
-            $data = $outer?->properties['data'] ?? null;
-
-            if ($data instanceof ObjectType) {
-                $anyOf = new AnyOf;
-                $anyOf->setItems([new StringType, new BooleanType]);
-                $data->addProperty('restored_value', $anyOf);
-            }
-        }
-
         if ($key === 'units/{unit}' && $operation->method === 'delete') {
             $response = $this->inlineResponse($operation, 422);
 
@@ -1378,15 +1127,6 @@ final class ApiContractTransformer implements DocumentTransformer
             return;
         }
 
-        if ($key === 'hardware/{hardware}/audits/export') {
-            $response = $this->inlineResponse($operation, 200);
-
-            if ($response !== null) {
-                $response->addHeader('Content-Disposition', $this->stringHeader(
-                    'Attachment download with the generated export filename.'
-                ));
-            }
-        }
     }
 
     private function documentComponentHeaders(Components $components): void
@@ -1425,19 +1165,6 @@ final class ApiContractTransformer implements DocumentTransformer
         }
 
         $object->addRequired(['system_event', 'user_id']);
-    }
-
-    private function pinHardwareObject(ObjectType $hardware): void
-    {
-        foreach (self::HARDWARE_NULLABLE_FIELDS as $field) {
-            $this->makeNullableString($hardware, $field);
-        }
-
-        $person = $this->propertyObject($hardware, 'person');
-
-        if ($person !== null) {
-            $this->makeNullableString($person, 'unit');
-        }
     }
 
     private function makeNullableString(ObjectType $object, string $field): void
@@ -1703,50 +1430,6 @@ final class ApiContractTransformer implements DocumentTransformer
         }
     }
 
-    /**
-     * The Zabbix item-id query parameters are validated with
-     * `Rule::in(ZabbixDevice::registeredItemIds())`, i.e. against the *live*
-     * registry. Scramble reflects that rule into an OpenAPI `enum`, so the
-     * committed contract would embed whatever item IDs happen to be in the
-     * database where the spec is generated — and `[""]` where the registry is
-     * empty, as in CI. The runtime rule stays exactly as-is (fail-closed on an
-     * empty registry); only the documented schema is pinned to "numeric
-     * string" so a seeded local database and CI's empty registry export the
-     * same bytes.
-     */
-    private function pinZabbixItemIdSchemas(Operation $operation, string $path): void
-    {
-        if ($operation->method !== 'get') {
-            return;
-        }
-
-        $names = self::ZABBIX_ENDPOINTS[ltrim($path, '/')] ?? [];
-
-        if ($names === []) {
-            return;
-        }
-
-        foreach ($operation->parameters as $parameter) {
-            if (! $parameter instanceof Parameter
-                || $parameter->in !== 'query'
-                || ! in_array($parameter->name, $names, true)) {
-                continue;
-            }
-
-            $schema = $parameter->schema;
-            if (! $schema instanceof Schema) {
-                continue;
-            }
-
-            $type = $schema->type;
-            if ($type instanceof ArrayType) {
-                $type->items->enum([]);
-            } else {
-                $type->enum([]);
-            }
-        }
-    }
-
     private function hasPathParameters(Operation $operation): bool
     {
         foreach ($operation->parameters as $parameter) {
@@ -1801,7 +1484,7 @@ final class ApiContractTransformer implements DocumentTransformer
     }
 
     /**
-     * Both endpoints stream a file; Scramble has no return type to infer from.
+     * The attachment endpoint streams a file; Scramble has no return type to infer from.
      */
     private function documentBinaryDownloads(Operation $operation, string $path): void
     {
@@ -1822,15 +1505,6 @@ final class ApiContractTransformer implements DocumentTransformer
             return;
         }
 
-        if ($path === 'hardware/{hardware}/audits/export') {
-            $operation->responses = $this->withoutSuccessResponse($operation->responses ?? []);
-            $operation->addResponse(
-                Response::make(200)
-                    ->setDescription('Audit trail export. `?format=xlsx` (default) or `?format=csv`.')
-                    ->setContent('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $this->binary())
-                    ->setContent('text/csv', $this->binary()),
-            );
-        }
     }
 
     /**

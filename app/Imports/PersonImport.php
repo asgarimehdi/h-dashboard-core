@@ -551,8 +551,8 @@ class PersonImport extends AbstractImportPipeline implements ToCollection, WithC
      * `insertCreateChunk()` already writes with `ON CONFLICT (n_code) DO
      * NOTHING` (#2024), so a matching row inserted after the fresh lookup can
      * never become a duplicate — it is reported as skipped per row instead.
-     * That is the conflict-safe half of the same guarantee; hardware and units
-     * have no such key and need the table lock.
+     * That is the conflict-safe half of the same guarantee; units have no
+     * such key and need the table lock.
      *
      * @return list<string>
      */
@@ -760,8 +760,8 @@ class PersonImport extends AbstractImportPipeline implements ToCollection, WithC
     }
 
     /**
-     * Person computes "wrote anything" BEFORE dedupe on purpose (the ordering
-     * Hardware uses is the opposite); see AbstractImportPipeline.
+     * Person computes "wrote anything" BEFORE dedupe on purpose; see
+     * AbstractImportPipeline.
      */
     protected function shouldBumpCaches(bool $hadQueued, bool $hasAfterDedupe): bool
     {

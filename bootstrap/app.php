@@ -8,7 +8,6 @@ use App\Http\Middleware\SafeSubstituteBindings;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ValidateSessionEpoch;
 use App\Http\Middleware\ValidateUnitContext;
-use App\Jobs\SyncZabbixJob;
 use App\Support\ApiError;
 use App\Support\CacheHeaders;
 use Illuminate\Console\Scheduling\Schedule;
@@ -109,7 +108,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Report generation — daily at 06:00 Tehran time
         // Issue #1021: withoutOverlapping() so a slow run cannot stack on the
-        // next one, matching the Zabbix entry below. This stays a command rather
+        // next one. This stays a command rather
         // than `->job(new GenerateDailyReportsJob)`: the job's queue connection
         // is already pinned (#1010), but `redis-reports` is consumed only by the
         // documented reports worker (install-guid.md §11), so a deployment with
@@ -117,11 +116,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('reports:generate-daily')
             ->dailyAt('06:00')
             ->withoutOverlapping(120);
-
-        // Zabbix sync — every 5 minutes (dispatched as queued job)
-        $schedule->job(new SyncZabbixJob)
-            ->everyFiveMinutes()
-            ->withoutOverlapping(10);
 
         // Issue #2333: evaluate config/monitoring.php thresholds and write the
         // scheduler heartbeat row. Every five minutes keeps the stale-heartbeat

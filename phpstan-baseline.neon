@@ -9,110 +9,8 @@ parameters:
 		-
 			message: '#^Right side of && is always true\.$#'
 			identifier: booleanAnd.rightAlwaysTrue
-			count: 2
+			count: 1
 			path: app/Console/Commands/NormalizePersianText.php
-
-		-
-			message: '#^Method App\\Exports\\HardwareAuditsExport\:\:__construct\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Exports/HardwareAuditsExport.php
-
-		-
-			message: '#^Property App\\Exports\\HardwareAuditsExport\:\:\$query with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Exports/HardwareAuditsExport.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>n_code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Exports/HardwareAuditsExport.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Exports/HardwareAuditsExport.php
-
-		-
-			message: '#^Method App\\Exports\\HardwareExport\:\:__construct\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Method App\\Exports\\HardwareExport\:\:__construct\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Method App\\Exports\\HardwareExport\:\:resolveValue\(\) has parameter \$hardware with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Property App\\Exports\\HardwareExport\:\:\$columnDefs type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Property App\\Exports\\HardwareExport\:\:\$columns type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Property App\\Exports\\HardwareExport\:\:\$query with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Exports/HardwareExport.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$f_name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$l_name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_lat\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_lng\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$count\.$#'
@@ -157,20 +55,8 @@ parameters:
 			path: app/Http/Controllers/Api/GisController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Hardware\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
 			message: '#^Parameter \#3 \$callback of static method Illuminate\\Cache\\Repository\:\:remember\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Hardware\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: method.unresolvableReturnType
 			count: 1
 			path: app/Http/Controllers/Api/GisController.php
 
@@ -197,60 +83,6 @@ parameters:
 			identifier: ternary.alwaysTrue
 			count: 2
 			path: app/Http/Controllers/Api/GisController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:buildDiffSummary\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/HardwareAuditController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:buildDiffSummary\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/HardwareAuditController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:export\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Http/Controllers/Api/HardwareAuditController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:transformAudit\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/HardwareAuditController.php
-
-		-
-			message: '#^Ternary operator condition is always true\.$#'
-			identifier: ternary.alwaysTrue
-			count: 1
-			path: app/Http/Controllers/Api/HardwareAuditController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareController\:\:index\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/HardwareController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareController\:\:transformHardware\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/HardwareController.php
-
-		-
-			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Unit\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Controllers/Api/HardwareController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HardwareExportController\:\:export\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Http/Controllers/Api/HardwareExportController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$has_children\.$#'
@@ -325,12 +157,6 @@ parameters:
 			path: app/Http/Controllers/Api/TodoController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TrafficController\:\:index\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Http/Controllers/Api/TrafficController.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\Api\\UnitController\:\:index\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -395,18 +221,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: app/Imports/AbstractImportPipeline.php
-
-		-
-			message: '#^Method App\\Imports\\HardwareImport\:\:parseDate\(\) has parameter \$value with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Imports/HardwareImport.php
-
-		-
-			message: '#^Property App\\Imports\\HardwareImport\:\:\$existingPersons type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Imports/HardwareImport.php
 
 		-
 			message: '#^Method App\\Imports\\PersonImport\:\:validateRelatedModels\(\) has parameter \$data with no value type specified in iterable type array\.$#'
@@ -527,42 +341,6 @@ parameters:
 			identifier: missingType.generics
 			count: 1
 			path: app/Models/Estekhdam.php
-
-		-
-			message: '#^Class App\\Models\\Hardware uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/Hardware.php
-
-		-
-			message: '#^Method App\\Models\\Hardware\:\:audits\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/Hardware.php
-
-		-
-			message: '#^Method App\\Models\\Hardware\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/Hardware.php
-
-		-
-			message: '#^Right side of && is always true\.$#'
-			identifier: booleanAnd.rightAlwaysTrue
-			count: 1
-			path: app/Models/Hardware.php
-
-		-
-			message: '#^Method App\\Models\\HardwareAudit\:\:hardware\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/HardwareAudit.php
-
-		-
-			message: '#^Method App\\Models\\HardwareAudit\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/HardwareAudit.php
 
 		-
 			message: '#^Method App\\Models\\MaintenanceSchedule\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
@@ -1165,36 +943,6 @@ parameters:
 			path: app/Models/User.php
 
 		-
-			message: '#^Class App\\Models\\ZabbixDevice uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/ZabbixDevice.php
-
-		-
-			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:getChangedFields\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Observers/HardwareAuditObserver.php
-
-		-
-			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:recordAudit\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Observers/HardwareAuditObserver.php
-
-		-
-			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:recordBulkAudit\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Observers/HardwareAuditObserver.php
-
-		-
-			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:recordRollbackAudit\(\) has parameter \$rollbackChanges with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Observers/HardwareAuditObserver.php
-
-		-
 			message: '#^Method App\\Services\\ActivityLogService\:\:log\(\) has parameter \$newValues with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1231,18 +979,6 @@ parameters:
 			path: app/Services/Disease/DiseaseAggregationService.php
 
 		-
-			message: '#^Method App\\Services\\HardwareBulkAuditWriter\:\:batchInsertAudits\(\) has parameter \$hardwares with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Services/HardwareBulkAuditWriter.php
-
-		-
-			message: '#^Method App\\Services\\HardwareBulkAuditWriter\:\:batchInsertAudits\(\) has parameter \$staticChanges with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Services/HardwareBulkAuditWriter.php
-
-		-
 			message: '#^Method App\\Services\\NotificationService\:\:send\(\) has parameter \$data with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1253,84 +989,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: app/Services/UnitTreeService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:getInterfaceTraffic\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:getInterfaceTraffic\(\) has parameter \$duration with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:getInterfaceTraffic\(\) has parameter \$itemId with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:getLatestValues\(\) has parameter \$itemIds with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:getLatestValues\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:request\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:request\(\) has parameter \$method with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Method App\\Services\\ZabbixService\:\:request\(\) has parameter \$params with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Services/ZabbixService.php
-
-		-
-			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: app/Traits/HardwareIndexHelpers.php
-
-		-
-			message: '#^Property App\\Models\\HardwareAudit\:\:\$changes \(array\<string, mixed\>\) on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.property
-			count: 1
-			path: app/Traits/HardwareIndexHelpers.php
-
-		-
-			message: '#^Ternary operator condition is always true\.$#'
-			identifier: ternary.alwaysTrue
-			count: 1
-			path: app/Traits/HardwareIndexHelpers.php
-
-		-
-			message: '#^Method Database\\Seeders\\HardwareHistorySeeder\:\:actorNcodes\(\) has parameter \$records with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: database/seeders/HardwareHistorySeeder.php
-
-		-
-			message: '#^Method Database\\Seeders\\HardwareHistorySeeder\:\:actorNcodes\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: database/seeders/HardwareHistorySeeder.php
 
 		-
 			message: '#^Method Database\\Seeders\\HealthHouseBoundarySeeder\:\:getBoundaries\(\) return type has no value type specified in iterable type array\.$#'
@@ -1471,156 +1129,6 @@ parameters:
 			path: resources/views/livewire/dashboard.blade.php
 
 		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:previewPage\(\) should return Illuminate\\Pagination\\LengthAwarePaginator\<int, array\<string, mixed\>\> but returns Illuminate\\Pagination\\LengthAwarePaginator\<int, non\-empty\-array\<string, mixed\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:updatedCompareKey\(\) has parameter \$value with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$compareKey has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$file has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$importConfirmed has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$importResults has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$messages has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$rules has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$selectedAction has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$showPreview has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:applyOrgScope\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:applyOrgScope\(\) has parameter \$query with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:editHardware\(\) has parameter \$id with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:hardwares\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:updatedNCode\(\) has parameter \$value with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:with\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$hardwaresCache with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$history type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$personResults type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$selected type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$sortBy type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$visibleCols type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
-			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Unit\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: resources/views/livewire/hardware/index.blade.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Person\:\:\$total\.$#'
 			identifier: property.notFound
 			count: 5
@@ -1691,30 +1199,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 4
 			path: resources/views/livewire/hr/dashboard.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$inItemId with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/it/network-traffic-chart.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$initialDuration with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/it/network-traffic-chart.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$outItemId with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/it/network-traffic-chart.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$title with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/it/network-traffic-chart.blade.php
 
 		-
 			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:editEstekhdam\(\) has parameter \$id with no type specified\.$#'

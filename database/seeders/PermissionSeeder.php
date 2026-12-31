@@ -20,7 +20,6 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate(['name' => 'map', 'label' => 'نقشه']);
         Permission::firstOrCreate(['name' => 'organization', 'label' => 'ساختار سازمانی']);
         Permission::firstOrCreate(['name' => 'op-cache', 'label' => 'دسترسی به کش سرور']);
-        Permission::firstOrCreate(['name' => 'bw', 'label' => 'آنالیز شبکه']);
         // موارد جدید مربوط به سیستم تیکتینگ
         Permission::firstOrCreate(['name' => 'view_all_tickets', 'label' => 'مشاهده مانیتورینگ کل تیکت‌ها']);
         Permission::firstOrCreate(['name' => 'create_ticket', 'label' => 'ثبت تیکت جدید']);
@@ -31,10 +30,8 @@ class PermissionSeeder extends Seeder
         // مدیریت کاربران و نقش‌ها (فقط مدیر کل)
         Permission::firstOrCreate(['name' => 'manage_users', 'label' => 'مدیریت کاربران']);
         Permission::firstOrCreate(['name' => 'manage_roles', 'label' => 'مدیریت نقش‌ها و دسترسی‌ها']);
-        // شناسنامه سخت افزار
-        Permission::firstOrCreate(['name' => 'manage_hardware', 'label' => 'شناسنامه سخت افزار']);
-        // مدیریت دستگاه‌های مانیتورینگ زبیکس (Issue #698)
-        Permission::firstOrCreate(['name' => 'manage_zabbix', 'label' => 'مدیریت دستگاه‌های زبیکس']);
+        // زمان‌بندی تعمیرات
+        Permission::firstOrCreate(['name' => 'manage_maintenance', 'label' => 'زمان‌بندی تعمیرات']);
         // داشبورد منابع انسانی (Issue #223)
         Permission::firstOrCreate(['name' => 'view_hr_dashboard', 'label' => 'مشاهده داشبورد منابع انسانی']);
         Permission::firstOrCreate(['name' => 'manage_personnel', 'label' => 'مدیریت پرسنل']);
@@ -46,7 +43,7 @@ class PermissionSeeder extends Seeder
         // in one place. RoleSeeder re-syncs every permission onto this role;
         // here we only grant what a *newly added* permission needs so that
         // `db:seed --class=PermissionSeeder` alone still leaves admins with
-        // full access (issue #698: manage_zabbix).
+        // full access.
         $adminRole = Role::firstOrCreate(
             ['name' => 'admin', 'guard_name' => 'web'],
             ['label' => 'مدیر سیستم']
@@ -55,7 +52,7 @@ class PermissionSeeder extends Seeder
         // givePermissionTo (not syncPermissions) — sync would REPLACE every
         // permission the role already has, silently stripping admins of
         // access to the other sections.
-        $adminRole->givePermissionTo('manage_zabbix');
+        $adminRole->givePermissionTo('manage_maintenance');
         // گزارش‌ها پشت `manage_personnel` است؛ بدون این grant، یک اجرای
         // تک‌کلاسه‌ی PermissionSeeder ادمین را از گزارش‌ها می‌اندازد
         // (RoleSeeder همگام‌سازی کامل را انجام می‌دهد).

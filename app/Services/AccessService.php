@@ -25,7 +25,7 @@ class AccessService
      * bump `unit_hierarchy` from `AppServiceProvider` (and `clearCache()` /
      * `clearAllCaches()` bump it directly), so a request that writes a unit must
      * not keep serving the scope it read before the write — the same guarantee
-     * `HardwareGisCacheTest` pins for the GIS cache. Keying on the version makes
+     * the GIS cache tests pin. Keying on the version makes
      * that structural instead of relying on every bump site to remember the
      * memo. The key also carries the user and the session unit, so the memo
      * cannot leak between two users or across a context switch.

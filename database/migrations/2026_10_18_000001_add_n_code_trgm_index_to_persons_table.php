@@ -7,7 +7,7 @@ return new class extends Migration
 {
     /**
      * The real personnel search (PersonController::index,
-     * HrStatsController::personnel and the hardware.index person autocomplete)
+     * HrStatsController::personnel)
      * is a FOUR-branch OR whose first arm is `n_code LIKE '%term%'`.
      *
      * PostgreSQL only builds a BitmapOr when every OR arm is index-covered;

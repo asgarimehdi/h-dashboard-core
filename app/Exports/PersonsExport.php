@@ -141,7 +141,7 @@ class PersonsExport implements FromQuery, ShouldAutoSize, WithCustomChunkSize, W
     /**
      * #890: delegates to the shared formatter so `birth_date` / `hire_date`
      * cannot re-introduce the "one unformattable date 500s the whole export"
-     * failure the hardware export had. PersonImport carries neither
+     * failure an export once had. PersonImport carries neither
      * birth_date nor hire_date as importable columns today, so this is
      * prevention rather than a live bug fix — the guard is here so that if
      * those columns are ever added to the personnel sheet, they inherit it.

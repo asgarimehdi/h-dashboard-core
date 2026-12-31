@@ -21,14 +21,14 @@ return new class extends Component
 
     /**
      * Issue #2288 (#2265 audit, finding 1): the route gate
-     * (`role_or_permission:manage_hardware`) does not run on
+     * (`role_or_permission:manage_maintenance`) does not run on
      * `/livewire/update`, so `schedules()` — rendered from `with()` — stayed
      * readable after a mid-session revoke. `boot()` re-authorizes on mount AND
      * hydrate, before every public method and render.
      */
     public function boot(): void
     {
-        $this->authorize('manage_hardware');
+        $this->authorize('manage_maintenance');
     }
 
     public string $title = '';
@@ -78,7 +78,7 @@ return new class extends Component
 
     public function delete(MaintenanceSchedule $schedule): void
     {
-        $this->authorize('manage_hardware');
+        $this->authorize('manage_maintenance');
 
         if (! $this->assertScheduleInScope($schedule)) {
             return;
@@ -94,7 +94,7 @@ return new class extends Component
 
     public function createSchedule(): void
     {
-        $this->authorize('manage_hardware');
+        $this->authorize('manage_maintenance');
 
         $this->validate([
             'title' => 'required|string|max:255',
@@ -125,7 +125,7 @@ return new class extends Component
 
     public function editSchedule(int $id): void
     {
-        $this->authorize('manage_hardware');
+        $this->authorize('manage_maintenance');
 
         $schedule = MaintenanceSchedule::findOrFail($id);
 
@@ -144,7 +144,7 @@ return new class extends Component
 
     public function updateSchedule(): void
     {
-        $this->authorize('manage_hardware');
+        $this->authorize('manage_maintenance');
 
         $this->validate([
             'title' => 'required|string|max:255',

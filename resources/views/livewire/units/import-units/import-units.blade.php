@@ -16,7 +16,6 @@ return new class extends Component
             'title' => 'ورود اطلاعات واحدهای سازمانی از فایل اکسل',
             'hintView' => 'livewire.partials.import-wizard-hint-units',
             'cellsView' => 'livewire.partials.import-wizard-cells-units',
-            'showCompareKey' => false,
             'compareKey' => 'full_path',
             'permission' => 'import-units',
             'importedEvent' => 'units-imported',

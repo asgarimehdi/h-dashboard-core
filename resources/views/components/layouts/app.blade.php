@@ -310,21 +310,16 @@
                 </x-menu-sub>
                 @endcan
 
-                {{-- ابزارهای مدیریتی (IT + ابزارها) — گیت گروه = اجتماع گیت‌های آیتم‌هاست،
-                     ولی هر آیتم گیتِ همان روت خودش را نگه می‌دارد تا هیچ آیتمِ بی‌دسترسی
+                {{-- ابزارهای مدیریتی — گیت گروه = اجتماع گیت‌های آیتم‌هاست، ولی هر
+                     آیتم گیتِ همان روت خودش را نگه می‌دارد تا هیچ آیتمِ بی‌دسترسی
                      رندر نشود و هیچ دارندهٔ گیتی آیتمش را از دست ندهد:
-                     شبکه/وایرلس → `map` یا `bw`، زبیکس → `manage_zabbix`،
-                     کش سرور → `op-cache` (فقط local)، ابزارها (`/tools`) → `manage_users`.
-                     تاریخچه: قبلاً کل گروه زیر `bw` بود، پس دارندهٔ `map` بدون `bw`
-                     صفحه‌ها را پنهان می‌دید و دارندهٔ `bw` بدون `map` با ۴۰۳ روبه‌رو می‌شد. --}}
-                @canany(['map', 'bw', 'manage_zabbix', 'op-cache', 'manage_users'])
+                     کش سرور → `op-cache` (فقط local)، ابزارها (`/tools`) و
+                     بک‌آپ → `manage_users` / نقش admin، تعمیرات →
+                     `manage_maintenance`. --}}
+                @canany(['op-cache', 'manage_users', 'manage_maintenance'])
                 <x-menu-sub title="ابزارهای مدیریتی" icon="o-wrench-screwdriver">
-                    @canany(['map', 'bw'])
-                    <x-menu-item title="شبکه‌ها" icon="o-globe-alt" link="/it/networks" wire:navigate />
-                    <x-menu-item title="وایرلس‌ها" icon="o-signal" link="/it/wireless" wire:navigate />
-                    @endcanany
-                    @can('manage_zabbix')
-                    <x-menu-item title="مدیریت دستگاه‌های زبیکس" icon="o-server-stack" link="/it/zabbix-devices" wire:navigate />
+                    @can('manage_maintenance')
+                    <x-menu-item title="زمانبندی تعمیرات" icon="o-wrench-screwdriver" link="/maintenance" wire:navigate />
                     @endcan
                     {{-- `op-cache` gate: /op route only exists when app()->isLocal() (routes/web.php). --}}
                     @can('op-cache')
@@ -336,7 +331,7 @@
                     @endif
                     @endcan
                     {{-- `/tools` پشت `manage_users` است، نه گیت گروه — همان گیت روتش در
-                         routes/web.php. آخر گروه می‌ماند تا آیتم‌های IT پیوسته و بی‌جابه‌جایی بمانند. --}}
+                         routes/web.php. --}}
                     @can('manage_users')
                     <x-menu-item title="ابزارها" icon="o-wrench" link="/tools" :exact="true" wire:navigate />
                     @role('admin')
@@ -345,15 +340,6 @@
                     @endcan
                 </x-menu-sub>
                 @endcanany
-
-                {{-- سخت‌افزار — /hardware و /maintenance هر دو پشت `manage_hardware`؛
-                     قبلاً داخل گروه IT بودند و دارندگان manage_hardware بدون `bw` آن‌ها را نمی‌دیدند. --}}
-                @can('manage_hardware')
-                <x-menu-sub title="سخت‌افزار" icon="o-cpu-chip">
-                    <x-menu-item title="شناسنامه سخت افزار" icon="o-cpu-chip" link="/hardware" wire:navigate />
-                    <x-menu-item title="زمانبندی تعمیرات" icon="o-wrench-screwdriver" link="/maintenance" wire:navigate />
-                </x-menu-sub>
-                @endcan
 
                 {{-- گزارش‌ها — روت‌ها پشت `manage_personnel` هستند؛ «گزارش فعالیت»
                      جدا پشت `manage_users` است، پس گروه برای هر دو باز می‌شود. --}}

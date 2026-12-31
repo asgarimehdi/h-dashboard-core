@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * #1813: the orchestration/bookkeeping half of the three sheet importers.
+ * #1813: the orchestration/bookkeeping half of the sheet importers.
  *
- * HardwareImport, PersonImport and UnitsImport differ in what a row means and
+ * PersonImport and UnitsImport differ in what a row means and
  * how it is validated, but the preview → confirm → chunked-write pipeline is
  * identical. This class owns that pipeline (and the shared state it needs);
  * subclasses supply the entity-specific hooks only. Every hook is `protected`
@@ -35,8 +35,7 @@ abstract class AbstractImportPipeline
      * `transactions.handler = 'db'`), so a failure in any chunk rolls back
      * every chunk written before it. Do not add a `DB::transaction` per chunk:
      * inside that outer transaction it would only create a nested savepoint
-     * and could never make the import more atomic. Pinned by
-     * `HardwareBulkAuditAtomicityTest::test_whole_sheet_rolls_back_when_a_later_row_fails`.
+     * and could never make the import more atomic.
      */
     protected const CHUNK_SIZE = 500;
 
@@ -71,8 +70,8 @@ abstract class AbstractImportPipeline
     /**
      * Queued creates. `row` is the sheet row number, so a write that loses a
      * race at flush time can be reported per row (#2024). Each importer adds
-     * the metadata it needs: Hardware `changes` for its audit trail, Units
-     * `path`/`parent_path`/`depth` to resolve parent ids before the insert.
+     * the metadata it needs: Units `path`/`parent_path`/`depth` to resolve
+     * parent ids before the insert.
      *
      * @var list<TCreate>
      */
@@ -224,8 +223,8 @@ abstract class AbstractImportPipeline
      *
      * A `FOR UPDATE` on the ids the preview matched is not enough on its own:
      * PostgreSQL row locks attach to rows that already exist, so a concurrent
-     * INSERT of a NEW matching row (hardware `pc_name`/`mac`, unit
-     * `full_path`) takes no conflicting lock and can slip in after
+     * INSERT of a NEW matching row (a unit `full_path`) takes no
+     * conflicting lock and can slip in after
      * `loadExistingRecords()`. The confirm therefore serializes the matching
      * keys first ({@see lockMatchingTables()}), re-reads the matching state
      * fresh, and only then compares identities.
@@ -377,9 +376,8 @@ abstract class AbstractImportPipeline
      * #2331: acquire the row locks the confirm's flush will need BEFORE
      * {@see lockMatchingTables()}.
      *
-     * Single-row writers lock the row first (a person for hardware creates,
-     * the hardware row then persons for hardware updates, the unit row for a
-     * unit delete) and only then run DML against `hardwares`/`units`, which
+     * Single-row writers lock the row first (the unit row for a unit
+     * delete) and only then run DML against `units`, which
      * needs a `ROW EXCLUSIVE` table lock. If the confirm took its
      * `SHARE ROW EXCLUSIVE` table lock first and only later waited for one of
      * those rows, the two sessions would deadlock (40P01) and the whole sheet
@@ -403,18 +401,16 @@ abstract class AbstractImportPipeline
      * every table whose match key has no unique index the confirm takes a
      * transaction-scoped `SHARE ROW EXCLUSIVE` lock: INSERT/UPDATE/DELETE all
      * take `ROW EXCLUSIVE`, which conflicts with it, so no writer — importer,
-     * form, API, `HardwareWriteService`, audit rollback/restore, or unit
-     * management — can create or change a matching row between the fresh
-     * lookup and the flush. Writers do not need to opt in to a lock protocol
+     * form, API or unit management — can create or change a matching row
+     * between the fresh lookup and the flush. Writers do not need to opt in to a lock protocol
      * for that to hold; every DML statement on the table conflicts with this
      * table lock.
      *
      * This is deliberately stronger than an advisory lock on the normalized
      * keys: advisory locks only serialize writers that take the same lock, and
-     * every other hardware/unit writer would have to be taught the protocol.
+     * every other unit writer would have to be taught the protocol.
      * It also preserves the documented model instead of adding a constraint —
-     * `hardwares.pc_name`/`mac` are intentionally not unique and a unit's
-     * identity is a derived `full_path`, not a column.
+     * a unit's identity is a derived `full_path`, not a column.
      *
      * `LOCK TABLE` requires a transaction block; the confirm always runs
      * inside the sheet transaction maatwebsite/excel opens
@@ -543,7 +539,7 @@ abstract class AbstractImportPipeline
     /**
      * #1866: format the first row-validation failure for the preview.
      *
-     * The rules are the shared `PersonRules`/`HardwareRules` cap sets; the
+     * The rules are the shared `PersonRules` cap set; the
      * messages come from `lang/fa/validation.php` (the app locale is `fa`), so the
      * operator sees the same limits the API enforces. Several failures on one row
      * are joined like the #1697 lookup message: one preview entry per sheet row.
@@ -642,10 +638,9 @@ abstract class AbstractImportPipeline
      * the chunks already written. There is deliberately no per-chunk commit
      * boundary and therefore no "partial import" state to report.
      *
-     * The `$hadQueued` / `$hasAfterDedupe` pair exists because the two
-     * importers deliberately disagree: Person bumps when anything was queued
-     * (before dedupe), Hardware only when a write survived dedupe. Subclasses
-     * choose via `shouldBumpCaches()`; do not unify it.
+     * The `$hadQueued` / `$hasAfterDedupe` pair exists because importers
+     * may disagree on when to bump: Person bumps when anything was queued
+     * (before dedupe). Subclasses choose via `shouldBumpCaches()`.
      */
     protected function flushPendingWrites(): void
     {
@@ -712,7 +707,7 @@ abstract class AbstractImportPipeline
 
     /**
      * Map one sheet row to the data array plus any per-row invalidity the
-     * preview needs (Person: bad lookup ids; Hardware: an unparseable date).
+     * preview needs (Person: bad lookup ids).
      *
      * @param  array<string, mixed>  $row
      * @return array{data: array<string, mixed>, invalid: array<string, string>}

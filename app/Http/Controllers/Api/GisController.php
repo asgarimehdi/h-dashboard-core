@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GisRequest;
 use App\Http\Requests\UnitScopedRequest;
-use App\Models\Hardware;
 use App\Models\Ticket;
 use App\Models\Unit;
 use App\Services\CacheInvalidationServiceInterface;
@@ -39,23 +38,6 @@ class GisController extends Controller
     }
 
     /**
-     * Bbox filter for queries with prefixed/aliased columns (JOINs) — Issue #404.
-     */
-    protected function applyBboxAliased($query, UnitScopedRequest $request)
-    {
-        $box = $request->bboxOrNull();
-
-        if ($box === null) {
-            return $query;
-        }
-
-        $query->whereBetween('units.lat', [$box['minLat'], $box['maxLat']])
-            ->whereBetween('units.lng', [$box['minLon'], $box['maxLon']]);
-
-        return $query;
-    }
-
-    /**
      * Build a normalized bbox string for cache keys (4 decimal places ≈ 11m precision).
      * Fixes Issue #456: GIS bbox rounding caused incorrect map data display.
      */
@@ -77,7 +59,7 @@ class GisController extends Controller
 
     /**
      * Build a cache key for GIS endpoints via the unified service.
-     * Uses the shared 'gis' namespace (incremented on hardware/person changes)
+     * Uses the shared 'gis' namespace (incremented on person changes)
      * and includes the endpoint in extra data for per-endpoint separation.
      * Sorts accessibleIds to ensure consistent cache keys regardless of DB result order.
      */
@@ -128,97 +110,6 @@ class GisController extends Controller
                         'region_id' => $unit->region_id,
                         'lat' => (float) $unit->lat,
                         'lng' => (float) $unit->lng,
-                    ],
-                ];
-            })->values()->all();
-        });
-
-        return response()->json([
-            'type' => 'FeatureCollection',
-            'features' => $features,
-        ]);
-    }
-
-    /**
-     * Get hardware as GeoJSON FeatureCollection with parent unit location.
-     * Query params: bbox, type, shutdown, mark
-     */
-    public function hardware(GisRequest $request): JsonResponse
-    {
-        $accessibleIds = $request->accessibleIds();
-        $bbox = $this->normalizedBbox($request);
-        // #2109: one array drives both the cache key and the query, so the
-        // normalised `type` can never diverge from the one in the `LIKE`.
-        $extra = $request->hardwareKeySegment();
-        $cacheKey = $this->gisCacheKey('hardware', $accessibleIds, $bbox, $extra);
-
-        $features = Cache::remember($cacheKey, now()->addMinutes(60), function () use ($accessibleIds, $request, $extra) {
-            // Direct JOIN instead of eager-loading 3 model layers — collects only the
-            // columns the GeoJSON needs (unit name/coords + person name) (#404)
-            $query = Hardware::join('persons', 'hardwares.n_code', '=', 'persons.n_code')
-                ->join('units', 'persons.u_id', '=', 'units.id')
-                ->whereIn('persons.u_id', $accessibleIds)
-                ->whereNotNull('units.lat')->whereNotNull('units.lng')
-                ->select(
-                    'hardwares.id',
-                    'hardwares.n_code',
-                    'hardwares.pc_name',
-                    'hardwares.type',
-                    'hardwares.os',
-                    'hardwares.cpu',
-                    'hardwares.ram',
-                    'hardwares.hdd',
-                    'hardwares.shutdown',
-                    'hardwares.mark',
-                    'units.id as unit_id',
-                    'units.name as unit_name',
-                    'units.lat as unit_lat',
-                    'units.lng as unit_lng',
-                    'persons.f_name',
-                    'persons.l_name'
-                );
-
-            $this->applyBboxAliased($query, $request);
-
-            if (isset($extra['type'])) {
-                $query->where('hardwares.type', 'LIKE', "%{$extra['type']}%");
-            }
-            if (isset($extra['shutdown'])) {
-                $query->where('hardwares.shutdown', $extra['shutdown']);
-            }
-            if (isset($extra['mark'])) {
-                $query->where('hardwares.mark', $extra['mark']);
-            }
-
-            $hardware = $query->orderBy('hardwares.id')->limit(1000)->get();
-
-            return $hardware->map(function ($hw) {
-                return [
-                    'type' => 'Feature',
-                    'id' => $hw->id,
-                    'geometry' => [
-                        'type' => 'Point',
-                        'coordinates' => [(float) $hw->unit_lng, (float) $hw->unit_lat],
-                    ],
-                    'properties' => [
-                        'id' => $hw->id,
-                        'n_code' => $hw->n_code,
-                        'pc_name' => $hw->pc_name,
-                        'type' => $hw->type,
-                        'os' => $hw->os,
-                        'cpu' => $hw->cpu,
-                        'ram' => $hw->ram,
-                        'hdd' => $hw->hdd,
-                        'shutdown' => (bool) $hw->shutdown,
-                        'mark' => (bool) $hw->mark,
-                        'unit' => [
-                            'id' => $hw->unit_id,
-                            'name' => $hw->unit_name,
-                        ],
-                        'person' => [
-                            'n_code' => $hw->n_code,
-                            'name' => trim($hw->f_name.' '.$hw->l_name),
-                        ],
                     ],
                 ];
             })->values()->all();
@@ -305,10 +196,10 @@ class GisController extends Controller
      * Get summary stats for current viewport.
      * Query params: bbox
      *
-     * Permission-gated (#2469): `hardware` requires `manage_hardware` and
-     * `open_tickets` requires `view_assigned_tickets` or `view_all_tickets`.
-     * Callers without the permission receive `null` for that field (not a 403),
-     * and `units` stays available to every `map|bw` holder.
+     * Permission-gated (#2469): `open_tickets` requires
+     * `view_assigned_tickets` or `view_all_tickets`. Callers without the
+     * permission receive `null` for that field (not a 403), and `units`
+     * stays available to every `map` holder.
      */
     public function stats(GisRequest $request): JsonResponse
     {
@@ -317,7 +208,7 @@ class GisController extends Controller
         $cacheKey = $this->gisCacheKey('stats', $accessibleIds, $bbox);
 
         $data = Cache::remember($cacheKey, now()->addMinutes(60), function () use ($accessibleIds, $request) {
-            // Build bbox conditions once and reuse across all three counts (#402)
+            // Build bbox conditions once and reuse across both counts (#402)
             $bboxConditions = [];
             if (($box = $request->bboxOrNull()) !== null) {
                 $bboxConditions = [
@@ -334,14 +225,6 @@ class GisController extends Controller
                 ->when($bboxConditions, fn ($q) => $q->where($bboxConditions))
                 ->count();
 
-            // Hardware count (in bbox via person.unit) — direct JOIN instead of whereHas (#402)
-            $hardwareCount = Hardware::join('persons', 'hardwares.n_code', '=', 'persons.n_code')
-                ->join('units', 'persons.u_id', '=', 'units.id')
-                ->whereIn('persons.u_id', $accessibleIds)
-                ->whereNotNull('units.lat')->whereNotNull('units.lng')
-                ->when($bboxConditions, fn ($q) => $q->where($bboxConditions))
-                ->count();
-
             // Open tickets count (in bbox via unit) — direct JOIN instead of whereHas (#402)
             // #1728: "open" is Ticket::openSql()'s predicate — rejected is closed.
             $ticketsCount = Ticket::join('units', 'tickets.unit_id', '=', 'units.id')
@@ -353,7 +236,6 @@ class GisController extends Controller
 
             return [
                 'units' => $unitsCount,
-                'hardware' => $hardwareCount,
                 'open_tickets' => $ticketsCount,
             ];
         });
@@ -362,10 +244,8 @@ class GisController extends Controller
         // the cache key and a shared scope+bbox entry cannot leak counts across
         // callers. Suppressed fields stay present as null for a stable shape.
         $user = $request->user();
-        $canManageHardware = $user?->can('manage_hardware') ?? false;
         $canViewTickets = $user?->canAny(['view_assigned_tickets', 'view_all_tickets']) ?? false;
 
-        $data['hardware'] = $canManageHardware ? $data['hardware'] : null;
         $data['open_tickets'] = $canViewTickets ? $data['open_tickets'] : null;
 
         return response()->json($data);

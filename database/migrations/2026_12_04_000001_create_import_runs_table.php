@@ -29,7 +29,7 @@ return new class extends Migration
             // The per-dispatch token the browser polls with.
             $table->string('token')->unique();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            // hardware | persons | units
+            // persons | units
             $table->string('entity', 20);
             $table->string('path');
             $table->unsignedInteger('created')->default(0);

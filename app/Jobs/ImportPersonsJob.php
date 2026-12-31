@@ -17,11 +17,9 @@ use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
- * Confirmed personnel imports (#1167) — the PersonImport counterpart of
- * {@see ImportHardwareJob}, without the audit half (persons have no audit
- * observer).
+ * Confirmed personnel imports (#1167).
  *
- * #1639: like ImportHardwareJob, the captured scope is a dispatch-time
+ * #1639: the captured scope is a dispatch-time
  * snapshot, not an authorization decision — `handle()` re-validates the
  * actor's permission and scope before writing.
  */
@@ -41,7 +39,7 @@ class ImportPersonsJob implements ShouldQueue
     public int $timeout = 600;
 
     /**
-     * One attempt, for the same reason as ImportHardwareJob: the whole sheet
+     * One attempt: the whole sheet
      * is one transaction (`config/excel.php`), so a failed run rolls back
      * entirely. There is still no resume contract.
      */

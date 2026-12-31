@@ -7,7 +7,6 @@ use App\Models\Boundary;
 use App\Models\Disease;
 use App\Models\DiseaseCase;
 use App\Models\DiseaseFieldDef;
-use App\Models\Hardware;
 use App\Models\Patient;
 use App\Models\Person;
 use App\Models\Region;
@@ -16,13 +15,9 @@ use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
 use App\Models\User;
-use App\Observers\HardwareAuditObserver;
 use App\Services\AccessService;
 use App\Services\CacheInvalidationService;
 use App\Services\CacheInvalidationServiceInterface;
-use App\Services\Zabbix\ServiceZabbixClient;
-use App\Services\Zabbix\ZabbixClient;
-use App\Services\ZabbixService;
 use App\Support\ApiTokenFamilies;
 use App\Support\UnitsImportPrivilege;
 use App\Support\VendorRouteGuard;
@@ -65,13 +60,6 @@ class AppServiceProvider extends ServiceProvider
         // into the next request).
         $this->app->scoped(AccessService::class);
 
-        // Zabbix transport behind a typed interface (#741). Resolved per call
-        // so tests that bind a `ZabbixService` instance still get their mock
-        // wrapped — see ServiceZabbixClient's docblock.
-        $this->app->bind(
-            ZabbixClient::class,
-            fn ($app) => new ServiceZabbixClient($app->make(ZabbixService::class))
-        );
     }
 
     public function boot(): void
@@ -90,7 +78,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // #1729: Livewire funnels every server-side action (import previews,
-        // global search, GIS, bulk ticket/hardware actions) through one update
+        // global search, GIS, bulk ticket actions) through one update
         // endpoint. Its default route carries only the `web` group, so a single
         // client can loop expensive actions with no budget — guests included,
         // because /login is itself a Livewire component. This is an
@@ -210,10 +198,6 @@ class AppServiceProvider extends ServiceProvider
         // Help sections live in `config/help.php` and are included directly by
         // `components/help/modal.blade.php`; no `help-content:` alias is
         // registered here (#1535 — one registry, not four).
-
-        // Register Hardware Audit observer for field-level change tracking
-        // (single unified audit source — replaces the old HardwareHistory observer)
-        Hardware::observe(HardwareAuditObserver::class);
 
         // Invalidate report caches on Todo/Ticket changes (Issue #320)
         $invalidate = function (array $namespaces) {

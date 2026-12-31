@@ -17,8 +17,6 @@ return [
     */
     'sections' => [
         'dashboard',
-        'hardware',
-        'hardware-import',
         'persons-import',
         'personnel',
         'units',
@@ -32,8 +30,6 @@ return [
         'permissions',
         'users',
         'activity-log',
-        'networks',
-        'wireless',
         'tools',
         'search',
         'profile',
@@ -41,7 +37,6 @@ return [
         'disease',
         'maintenance',
         'org-chart',
-        'zabbix-devices',
         'select-context',
         'change-password',
     ],

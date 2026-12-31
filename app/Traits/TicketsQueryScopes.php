@@ -62,7 +62,7 @@ trait TicketsQueryScopes
      * #1056: fold Persian character variants on BOTH sides — the term via
      * foldedTerm() and each stored column via foldSeparatorsSql() — so an
      * Arabic kaf/yeh or Persian-digit entry matches a ticket stored with the
-     * Persian spelling, exactly like the hardware/users/kargozini lists. A raw
+     * Persian spelling, exactly like the users/kargozini lists. A raw
      * LIKE compared the two spellings byte-for-byte and silently found nothing.
      *
      * @param  Builder<Ticket>  $query

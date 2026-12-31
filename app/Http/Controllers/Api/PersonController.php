@@ -219,10 +219,10 @@ class PersonController extends Controller
             return response()->json(['message' => 'Person not accessible.'], 403);
         }
 
-        // Issue #959: n_code is immutable on the update path. hardwares.n_code
-        // has no FK, so a rename would silently orphan every hardware row of
-        // this person. Accept the field only when it is unchanged (a
-        // full-payload PUT echoes it); any real change is a 422.
+        // Issue #959: n_code is immutable on the update path — it is the
+        // person's identity key (route key, `users.n_code` FK). Accept the
+        // field only when it is unchanged (a full-payload PUT echoes it);
+        // any real change is a 422.
         if ($request->filled('n_code') && (string) $request->input('n_code') !== (string) $person->n_code) {
             return response()->json([
                 'message' => 'n_code cannot be changed.',
@@ -282,11 +282,10 @@ class PersonController extends Controller
             return response()->json(['message' => 'Person not accessible.'], 403);
         }
 
-        // #959/#2274: hardwares.n_code has no FK, so the guard and the delete
-        // must run under the person row lock in PersonService — otherwise a
-        // concurrent hardware create/update commits between them and leaves an
-        // orphan row. The route scope check above stays as the fast path; the
-        // service re-checks scope, hardware and linked users under the lock.
+        // #2274: the guard and the delete must run under the person row lock
+        // in PersonService — otherwise a concurrent account creation commits
+        // between them. The route scope check above stays as the fast path;
+        // the service re-checks scope and linked users under the lock.
         try {
             $outcome = app(PersonService::class)->delete($person, $accessibleIds);
         } catch (QueryException $e) {
@@ -310,12 +309,6 @@ class PersonController extends Controller
 
         if ($outcome === PersonDeletionOutcome::OutOfScope) {
             return response()->json(['message' => 'Person not accessible.'], 403);
-        }
-
-        if ($outcome === PersonDeletionOutcome::HardwareExists) {
-            return response()->json([
-                'message' => 'Cannot delete person: hardware records exist for this n_code.',
-            ], 422);
         }
 
         if ($outcome === PersonDeletionOutcome::UserLinked) {

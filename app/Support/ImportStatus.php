@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
  *
  * The confirmed import runs in a worker: by the time the rows exist, the
  * Livewire request that queued the job is long gone, so the component cannot
- * dispatch `hardware-imported` at dispatch time — doing so refreshed the
- * parent table before a single row existed, and the imported devices stayed
+ * dispatch its `*-imported` event at dispatch time — doing so refreshed
+ * the parent table before a single row existed, and the imported rows stayed
  * invisible until a manual reload. There is no websocket in this app, so the
  * job publishes its result here and the component polls for it.
  *

@@ -129,8 +129,6 @@ interface Window {
     Highcharts?: typeof Highcharts;
     /** todo-calendar.js: one Calendar instance per page. */
     calendarInstance?: any;
-    /** zabbix-gauges.js: gauge registry. */
-    zabbixGauges?: Record<string, any>;
     /** map-layers.js: boundary-editor bridge called from Blade `onclick`. */
     _mapGeojson?: string | null;
     _drawnItems?: any;

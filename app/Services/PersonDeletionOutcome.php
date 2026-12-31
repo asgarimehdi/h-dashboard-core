@@ -11,6 +11,5 @@ enum PersonDeletionOutcome
 {
     case Deleted;
     case OutOfScope;
-    case HardwareExists;
     case UserLinked;
 }

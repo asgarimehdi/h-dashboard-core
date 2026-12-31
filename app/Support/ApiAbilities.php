@@ -31,11 +31,6 @@ final class ApiAbilities
     /**
      * Permission name → abilities it grants.
      *
-     * `map` and `bw` intentionally grant the same pair: `routes/api.php`
-     * gates both the GIS and traffic groups on `role_or_permission:map|bw`,
-     * and issue #895 established that a `bw`-only holder must be able to
-     * reach them.
-     *
      * `manage_org_chart` grants `hr:read` (issue #1632 / API audit): the org
      * chart is an HR read surface. The route group additionally gates the
      * dashboard-only endpoints on `view_hr_dashboard`, so the ability alone
@@ -45,7 +40,6 @@ final class ApiAbilities
      */
     public const MAP = [
         'organization' => ['units:read', 'units:write'],
-        'manage_hardware' => ['hardware:read', 'hardware:write'],
         'view_assigned_tickets' => ['tickets:read'],
         'view_all_tickets' => ['tickets:read'],
         'create_ticket' => ['tickets:write'],
@@ -55,8 +49,7 @@ final class ApiAbilities
         'calendar' => ['todos:read', 'todos:write'],
         'view_hr_dashboard' => ['hr:read'],
         'manage_org_chart' => ['hr:read'],
-        'map' => ['traffic:read', 'gis:read'],
-        'bw' => ['traffic:read', 'gis:read'],
+        'map' => ['gis:read'],
     ];
 
     /**
@@ -73,8 +66,8 @@ final class ApiAbilities
         'op-cache' => 'Web-only opcache dashboard; no /api route consumes this permission.',
         'manage_users' => 'User administration is web-only; no /api route exposes it.',
         'manage_roles' => 'Role/permission administration is web-only; no /api route exposes it.',
-        'manage_zabbix' => 'Zabbix device administration is web-only; the traffic API is gated on map|bw.',
-        'manage_diseases' => 'Disease administration is web-only; the disease map API is read-only gis:read + map|bw.',
+        'manage_maintenance' => 'Maintenance scheduling is web-only; no /api route consumes this permission.',
+        'manage_diseases' => 'Disease administration is web-only; the disease map API is read-only gis:read + map.',
     ];
 
     /**
@@ -89,12 +82,11 @@ final class ApiAbilities
     private const ORDER = [
         'notifications:read', 'notifications:write',
         'units:read', 'units:write',
-        'hardware:read', 'hardware:write',
         'tickets:read', 'tickets:write',
         'persons:read', 'persons:write',
         'todos:read', 'todos:write',
         'hr:read',
-        'traffic:read', 'gis:read',
+        'gis:read',
         'reports:read',
     ];
 

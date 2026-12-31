@@ -15,8 +15,8 @@ declare(strict_types=1);
  * signs the cookie MAC, so a holder can mint a session cookie for any account.
  *
  * Issue #1035 is the same defect one tier down: literal DB/Redis passwords in
- * `.env.example.pgsql`, `.env.testing` and `.env-example-github`, and a literal
- * Zabbix token in `.env.example`. This guard covers those too.
+ * `.env.example.pgsql`, `.env.testing` and `.env-example-github`. This guard
+ * covers those too.
  *
  * Two rules keep it usable rather than merely loud:
  *
@@ -199,7 +199,7 @@ $acceptableSecretValue = static function (string $value): bool {
  *
  * The SUFFIX decides, not a substring: `SANCTUM_TOKEN_EXPIRATION` is a
  * duration and `REDIS_PORT` is a port, while `DB_PASSWORD`, `REDIS_PASSWORD`,
- * `ZABBIX_TOKEN`, `APP_KEY` and `SUPABASE_*_KEY` are credentials. A
+ * `APP_KEY` and `SUPABASE_*_KEY` are credentials. A
  * `PASSWORD`/`SECRET`/`TOKEN`/`KEY` substring match would fail the duration and
  * force the guard to be disabled.
  */

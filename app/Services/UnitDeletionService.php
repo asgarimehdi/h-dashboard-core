@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Exceptions\UnitWriteScopeException;
-use App\Models\Hardware;
 use App\Models\Person;
 use App\Models\Ticket;
 use App\Models\Todo;
@@ -14,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * #949 steps 2–3 — the impact report that has to run before any unit delete.
  *
- * Eight counts, one service, two callers (`units.index::deleteUnit` and
+ * Seven counts, one service, two callers (`units.index::deleteUnit` and
  * `UnitController::destroy`). It exists so the Livewire list and the JSON API
  * cannot drift apart on what "safe to delete" means — which is exactly how the
  * API became strictly weaker than the UI while both claimed to guard deletes.
@@ -76,7 +75,7 @@ class UnitDeletionService
                 // Another delete won the lock after the caller bound the route.
                 // Nothing is left to count or destroy; report a clear impact,
                 // the same success the old delete on a vanished row produced.
-                return new UnitDeletionImpact(0, 0, 0, 0, 0, 0, 0, 0);
+                return new UnitDeletionImpact(0, 0, 0, 0, 0, 0, 0);
             }
 
             $freshScope = app(AccessService::class)->freshUncachedAccessibleUnitIds($actor);
@@ -116,14 +115,6 @@ class UnitDeletionService
                 ->where('unit_id', $unit->id)
                 ->count(),
             persons: Person::query()->where('u_id', $unit->id)->count(),
-            // Hardware has no unit column: it reaches a unit through the person
-            // who owns it (`hardwares.n_code` → `persons.n_code`). Deleting the
-            // unit leaves the rows intact and makes them unreachable from every
-            // scope, because `applyOrgScope()` matches `persons.u_id` and that
-            // has just been set to NULL.
-            hardware: Hardware::query()
-                ->whereHas('person', fn ($q) => $q->where('u_id', $unit->id))
-                ->count(),
             // SET NULL. #838 and #917 spent two issues deciding who owns a
             // null-unit todo; a delete must not manufacture more of them.
             todos: Todo::query()->where('unit_id', $unit->id)->count(),

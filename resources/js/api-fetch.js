@@ -13,7 +13,6 @@
  * On the map that used to be silent: `fetchAndRender()` parsed the JSON
  * envelope, found no `features`, cleared the layer and moved on — so panning
  * kept firing six doomed requests per move and the map just looked empty.
- * The Zabbix gauges had the mirrored bug (cookie request, 401, empty chart).
  *
  * The 401 is not transient: retrying a cookie-authenticated call cannot fix
  * a host that Sanctum does not trust, and a 403 cannot be fixed by repeating

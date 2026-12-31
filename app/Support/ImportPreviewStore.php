@@ -36,7 +36,7 @@ final class ImportPreviewStore
     }
 
     /**
-     * @param  array<string, mixed>  $results  `HardwareImport`/`PersonImport` results (preview, counters, errors)
+     * @param  array<string, mixed>  $results  importer results (preview, counters, errors)
      * @param  string  $fileHash  sha256 of the previewed file's bytes (#1678)
      * @param  int  $ownerId  user the preview belongs to (#2290)
      */

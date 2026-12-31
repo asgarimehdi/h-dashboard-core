@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  *
  * The extension values are **ordered lists of per-middleware groups**:
  *
- *   [{"any": ["map", "bw"]}, {"any": ["manage_hardware"]}]
+ *   [{"any": ["map"]}, {"any": ["view_all_tickets"]}]
  *
  * Each middleware keeps its own ANY/ALL semantics — `ability:` is Sanctum ANY,
  * `abilities:` is Sanctum ALL, and Spatie's `permission:` /

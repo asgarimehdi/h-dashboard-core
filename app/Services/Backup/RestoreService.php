@@ -111,9 +111,8 @@ use Spatie\Permission\PermissionRegistrar;
  * ## Files and caches (issue #1776, attachments in #2270)
  *
  * The replacement stays RAW on purpose. A model-driven delete would fire
- * `HardwareAuditObserver` — writing phantom `hardware_audits` rows after that
- * table has already been emptied — and `Ticket::deleting` would delete the
- * files of the rows the SAME file is about to re-insert.
+ * model observers, and `Ticket::deleting` would delete the files of the
+ * rows the SAME file is about to re-insert.
  *
  * Full and `attachments` archives carry their attachment bytes under the
  * reserved `files/` namespace (issue #2270). BEFORE the transaction, a restore

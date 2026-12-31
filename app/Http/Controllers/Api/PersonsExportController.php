@@ -7,7 +7,6 @@ use App\Http\Requests\UnitScopedRequest;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Support\DatabaseSnapshot;
-use App\Support\HardwareFilters;
 use App\Traits\PersianNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Routing\Controller;
@@ -123,7 +122,9 @@ class PersonsExportController extends Controller
                     ->all();
 
                 $outer->where(function (Builder $termQuery) use ($foldedTerm, $unitIds): void {
-                    if (count($unitIds) <= HardwareFilters::JOIN_ARM_CAP) {
+                    // Cap the pre-resolved IN arm so a one-character term
+                    // cannot build a huge parameter list (#1482).
+                    if (count($unitIds) <= 5000) {
                         $termQuery->whereIn('u_id', $unitIds);
                     } else {
                         $termQuery->whereHas('unit', function (Builder $unitQuery) use ($foldedTerm): void {

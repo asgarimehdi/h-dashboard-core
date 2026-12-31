@@ -25,7 +25,7 @@ return [
     | are always stateful; `SANCTUM_STATEFUL_DOMAINS` only allowlists EXTRA
     | origins. A deployment on any host/port outside the env list (sad1:8000,
     | a LAN IP, a second port) used to 401 every cookie-authenticated
-    | `/api/*` fetch, blanking the map and the Zabbix charts — and because
+    | `/api/*` fetch, blanking the map — and because
     | `.env.example` pins the variable, the old `APP_URL` fallback never ran.
     |
     | `Sanctum::currentRequestHost()` is the

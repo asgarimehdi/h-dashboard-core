@@ -21,10 +21,9 @@
  *
  * SCOPE NOTES
  * -----------
- * `Livewire.on('download-export')` was already global in the
- * hardware body, and `theme-poles-saved` is dispatched only by the
- * settings component, so both global registrations are
- * behavior-identical to the component-scoped originals. The Jalali
+ * `theme-poles-saved` is dispatched only by the settings component, so
+ * the global registration is behavior-identical to the component-scoped
+ * original. The Jalali
  * datepicker inits keep their `jdpBound` guards and their
  * `livewire:navigated` / morph re-runs.
  *
@@ -146,11 +145,6 @@ function registerGlobalListeners() {
     return;
   }
   globalListenersRegistered = true;
-
-  // Hardware export download.
-  window.Livewire.on('download-export', (url) => {
-    window.location.href = url;
-  });
 
   // Settings (#1224 scenario 1): after saving new theme poles, an
   // applied theme that is not one of them would make the toggle's

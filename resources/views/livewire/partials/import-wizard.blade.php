@@ -71,23 +71,6 @@
                     @enderror
                 </div>
 
-                @if($wizard['showCompareKey'])
-                    <div class="flex items-center gap-4">
-                        <label class="cursor-pointer label">
-                            <input type="radio" name="compareKey" value="pc_name" wire:model="compareKey" class="radio radio-primary" />
-                            <span class="label-text">مقایسه بر اساس نام دستگاه (pc_name)</span>
-                        </label>
-                        <label class="cursor-pointer label">
-                            <input type="radio" name="compareKey" value="mac" wire:model="compareKey" class="radio radio-primary" />
-                            <span class="label-text">مقایسه بر اساس آدرس MAC</span>
-                        </label>
-                        <label class="cursor-pointer label">
-                            <input type="radio" name="compareKey" value="both" wire:model="compareKey" class="radio radio-primary" />
-                            <span class="label-text">هر دو (اول pc_name، سپس mac)</span>
-                        </label>
-                    </div>
-                @endif
-
                 <x-button wire:click="importPreview" class="btn-primary w-full max-w-xl" spinner="wire:loading">
                     <x-icon name="o-magnifying-glass" class="w-5 h-5" />
                     پیش‌نمایش و مقایسه

@@ -9,7 +9,7 @@
 //   php scripts/boost_tool.php <ToolName> [json-args]
 // Example:
 //   php scripts/boost_tool.php DatabaseSchema '{"summary":true}'
-//   php scripts/boost_tool.php DatabaseQuery '{"query":"SELECT count(*) FROM hardwares"}'
+//   php scripts/boost_tool.php DatabaseQuery '{"query":"SELECT count(*) FROM persons"}'
 //   php scripts/boost_tool.php SearchDocs '{"queries":["livewire wire:model"],"token_limit":2000}'
 //
 // Maps kebab/short names (database-schema, db-schema, schema) to their Boost tool class.

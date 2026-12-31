@@ -869,7 +869,6 @@ return new class extends Component
             'disease_cases' => 'پرونده بیماری',
             'populations' => 'ردیف جمعیت',
             'persons' => 'پرسنل',
-            'hardware' => 'سخت‌افزار',
             'todos' => 'وظیفه',
             'accounts' => 'حساب کاربری',
         ];
@@ -894,7 +893,7 @@ return new class extends Component
      * `units.is_active` already existed, already gated ticket routing
      * (`App\Rules\TicketTargetUnit`) and already had a `غیرفعال` label in the
      * export, but nothing in `app/` or `resources/` ever wrote `false`. The
-     * only writer was `ZabbixDevice`. So the destructive option was the only
+     * only writer was an external sync. So the destructive option was the only
      * option on offer, and deleting a unit is a six-table cascade.
      *
      * This is the missing half of that feature: retire a unit and **no row is
@@ -1109,7 +1108,7 @@ return new class extends Component
                               @click="$wire.modal = true" />
                     <x-ui.icon-button name="حذف واحد" icon="o-trash"
                               wire:click="deleteUnit({{ $unit->id }})"
-                              wire:confirm="حذف واحد تنها وقتی انجام می‌شود که هیچ پرسنل، سخت‌افزار، وظیفه، تیکت یا حساب کاربری‌ای به آن وابسته نباشد؛ در غیر این صورت حذف رد می‌شود و دلیل آن اعلام می‌گردد. اگر قصد بازنشستگی واحد را دارید، به‌جای حذف آن را غیرفعال کنید. مطمئن هستید؟"
+                              wire:confirm="حذف واحد تنها وقتی انجام می‌شود که هیچ پرسنل، وظیفه، تیکت یا حساب کاربری‌ای به آن وابسته نباشد؛ در غیر این صورت حذف رد می‌شود و دلیل آن اعلام می‌گردد. اگر قصد بازنشستگی واحد را دارید، به‌جای حذف آن را غیرفعال کنید. مطمئن هستید؟"
                               spinner
                               class="btn-ghost btn-sm text-error" />
                 </div>

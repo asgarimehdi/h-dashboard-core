@@ -60,17 +60,12 @@ class DatabaseSeeder extends Seeder
         // #2322: staff/demo seeders carry the same production guard as
         // UsersTableSeeder. Their isAllowed() calls stay interleaved with the
         // reference-data batch below, because each one depends on the seeders
-        // that precede it in this historical order (units/roles, then
-        // hardware, then the demo rows). In production every guard skips and
+        // that precede it in this historical order (units/roles, then the
+        // demo rows). In production every guard skips and
         // the seed remains reference data only.
         if (PersonUserFromDeviceSeeder::isAllowed()) {
             $this->call(PersonUserFromDeviceSeeder::class);
         }
-
-        $this->call([
-            HardwareSeeder::class,
-            HardwareHistorySeeder::class,
-        ]);
 
         if (TodoSeeder::isAllowed()) {
             $this->call(TodoSeeder::class);
@@ -95,7 +90,6 @@ class DatabaseSeeder extends Seeder
             PersonUserSeeder::class,
             CenterBoundarySeeder::class,
             HealthHouseBoundarySeeder::class,
-            ZabbixDeviceSeeder::class,
         ]);
 
         // Reset PostgreSQL sequences after seeding to prevent unique constraint errors

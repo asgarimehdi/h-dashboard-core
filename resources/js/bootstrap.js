@@ -8,7 +8,6 @@ import { setupPageScripts } from './page-scripts';
 import { setupReportCharts } from './report-charts';
 import { setupTodoCalendar } from './todo-calendar';
 import { setupDashboardCharts } from './dashboard-charts';
-import { registerSignalGauge, registerTrafficChart, setupZabbixPoller } from './zabbix-gauges';
 import { registerMapDashboard } from './map-dashboard';
 import { setupMapLayers } from './map-layers';
 import { registerAuthBanner } from './api-fetch';
@@ -34,8 +33,6 @@ document.addEventListener('alpine:init', () => {
   registerMapHost(window.Alpine);
   registerAppComponents(window.Alpine);
   registerMaryComponents(window.Alpine);
-  registerSignalGauge(window.Alpine);
-  registerTrafficChart(window.Alpine);
   registerMapDashboard(window.Alpine);
   // The store must exist before host-page setup subscribes to it;
   // this handler runs after registration, unlike a standalone
@@ -48,5 +45,4 @@ document.addEventListener('alpine:init', () => {
   setupReportCharts();
   setupTodoCalendar();
   setupDashboardCharts();
-  setupZabbixPoller();
 });

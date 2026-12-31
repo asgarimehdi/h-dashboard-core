@@ -13,7 +13,7 @@ class PruneStaleCache extends Command
 
     /**
      * Versioned namespaces maintained by CacheInvalidationService.
-     * New namespaces (e.g. `zabbix_devices`, issue #698) must be listed here so
+     * New namespaces must be listed here so
      * `cache:prune-stale` — and its call-count test — stay in sync.
      *
      * No call site may build a version key by hand (#1290): read through
@@ -27,7 +27,7 @@ class PruneStaleCache extends Command
      *
      * @var array<int, string>
      */
-    public const NAMESPACES = ['hardware_stats', 'gis', 'maps', 'dashboard', 'hr_stats', 'report_todos', 'report_tickets', 'report_persons', 'report_units', 'unit_hierarchy', 'calendar', 'zabbix_devices', 'global_search', 'disease_maps', 'disease_catalog', 'activity_log', 'report_no_boundary', 'unit_types', 'tools_stats', 'notifications'];
+    public const NAMESPACES = ['gis', 'maps', 'dashboard', 'hr_stats', 'report_todos', 'report_tickets', 'report_persons', 'report_units', 'unit_hierarchy', 'calendar', 'global_search', 'disease_maps', 'disease_catalog', 'activity_log', 'report_no_boundary', 'unit_types', 'tools_stats', 'notifications'];
 
     public function handle(CacheInvalidationServiceInterface $cache): int
     {

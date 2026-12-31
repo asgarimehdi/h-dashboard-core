@@ -14,7 +14,7 @@ return new class extends Migration
      * 1. (u_id, n_code) — covers unit filtering + n_code search (PersonController::index line 26)
      * 2. (u_id, f_name, l_name) — covers unit filtering + name search (PersonController::index line 27-28)
      * 3. (u_id, s_id) — covers unit + semat filtering (PersonController::index line 36-38)
-     * 4. (u_id, s_id, n_code) — covers import lookup pattern (HardwareImport::loadExistingRecords)
+     * 4. (u_id, s_id, n_code) — covers the import lookup pattern
      */
     public function up(): void
     {

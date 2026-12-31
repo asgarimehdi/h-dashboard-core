@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\HardwareExportController;
 use App\Http\Controllers\Api\PersonsExportController;
 use App\Http\Controllers\Api\UnitsExportController;
 use App\Http\Controllers\BackupController;
@@ -27,15 +26,10 @@ Route::post('/csp-report', CspReportController::class)
     ->middleware('throttle:60,1')
     ->name('csp.report');
 
-// Hardware routes — require authentication, a valid unit context and the
-// manage_hardware permission (Issue #216: guests must NOT see sensitive
-// hardware data; #1830: a revoked session unit must not stay in scope).
-Route::middleware(['auth', 'unit_context', 'role_or_permission:manage_hardware'])->group(function () {
-    Route::livewire('/hardware', 'hardware.index');
-    Route::livewire('/hardware/import', 'hardware.import-hardware.import-hardware')->name('hardware.import');
-    Route::get('/hardware/export', [HardwareExportController::class, 'export'])
-        ->middleware(['throttle:web-downloads', 'signed:relative'])
-        ->name('hardware.export');
+// Maintenance schedules — require authentication, a valid unit context and
+// the manage_maintenance permission (#1830: a revoked session unit must not
+// stay in scope).
+Route::middleware(['auth', 'unit_context', 'role_or_permission:manage_maintenance'])->group(function () {
     Route::livewire('/maintenance', 'maintenance.index')->name('maintenance.index');
 });
 
@@ -179,23 +173,6 @@ Route::middleware('auth')->group(function () {
 
             // GIS Dashboard
             Route::livewire('/map', 'map.map-dashboard')->name('map');
-        });
-
-        // ابزارهای مدیریتی (IT) — هر مسیر با همان مجوزی که آیتم منو با آن رندر
-        // می‌شود. `/it/networks` و `/it/wireless` عمداً `map` **یا** `bw` می‌پذیرند
-        // (`bw` از قبل مجوز «آنالیز شبکه» بود و نگه داشته شد؛ قبلاً منو با `map`
-        // و روت با `bw` گیت می‌شدند → دارنده‌ی `map` لینک را می‌دید و ۴۰۳ می‌گرفت).
-        // توجه: بیرون از گروه `map` باشند، وگرنه عضو گروهِ تودرتو هم لازم می‌شود و
-        // دارنده‌ی `bw` دوباره ۴۰۳ می‌گیرد.
-        Route::middleware('role_or_permission:map|bw')->group(function () {
-            Route::livewire('/it/wireless', 'it/wireless');
-            Route::livewire('/it/networks', 'it/networks');
-        });
-
-        // مدیریت دستگاه‌های مانیتورینگ زبیکس (Issue #698) — مشاهده صفحات
-        // شبکه/بی‌سیم همچنان پشت `map` است؛ مدیریت فقط برای دارندگان manage_zabbix.
-        Route::middleware('role_or_permission:manage_zabbix')->group(function () {
-            Route::livewire('/it/zabbix-devices', 'it/zabbix-devices')->name('it.zabbix-devices');
         });
 
         Route::middleware('role_or_permission:calendar')->group(function () {

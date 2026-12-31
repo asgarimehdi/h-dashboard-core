@@ -13,13 +13,11 @@
     <div class="border-t border-base-200 pt-6">
         <h4 class="font-bold text-base mb-3 flex items-center gap-2">
             <x-icon name="o-cpu-chip" class="w-5 h-5 text-info" />
-            سخت‌افزار و زیرساخت
+            نقشه و زیرساخت
         </h4>
         <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="badge badge-outline">manage_hardware</span> <span class="text-base-content/70">شناسنامه سخت‌افزار و زمان‌بندی تعمیرات (CRUD + AI)</span>
-            <span class="badge badge-outline">manage_zabbix</span> <span class="text-base-content/70">مدیریت دستگاه‌های مانیتورینگ زبیکس</span>
+            <span class="badge badge-outline">manage_maintenance</span> <span class="text-base-content/70">زمان‌بندی تعمیرات</span>
             <span class="badge badge-outline">map</span> <span class="text-base-content/70">نقشه‌ها و داشبورد GIS</span>
-            <span class="badge badge-outline">bw</span> <span class="text-base-content/70">آنالیز شبکه (صفحات شبکه‌ها و وایرلس‌ها)</span>
             <span class="badge badge-outline">op-cache</span> <span class="text-base-content/70">دسترسی به کش سرور (فقط خارج از production)</span>
         </div>
     </div>
@@ -70,8 +68,8 @@
         </h4>
         <ul class="space-y-1 text-sm text-base-content/70">
             <li>• هر پرمیشن با <strong>همان نام</strong> در سه جا اعمال می‌شود: میدل‌ویر مسیر، گیت آیتم منو و کنترل Blade — این سه باید همیشه یکی باشند</li>
-            <li>• کنترل در مسیرها: <code>middleware('role_or_permission:manage_hardware')</code> — با <code>|</code> می‌توان چند مجوز را «هرکدام» کرد</li>
-            <li>• کنترل در Blade: <code>@@can('manage_hardware')</code> و <code>@@canany([...])</code> برای چند مجوز</li>
+            <li>• کنترل در مسیرها: <code>middleware('role_or_permission:manage_maintenance')</code> — با <code>|</code> می‌توان چند مجوز را «هرکدام» کرد</li>
+            <li>• کنترل در Blade: <code>@@can('manage_maintenance')</code> و <code>@@canany([...])</code> برای چند مجوز</li>
             <li>• <code>role_or_permission</code> هم نقش و هم پرمیشن را می‌پذیرد؛ روت‌های داخل UI از همین استفاده می‌کنند</li>
             <li>• پرمیشن‌های سطح بخش (مثل <code>map</code>) همیشه با «دسترسی سازمانی» (AccessService) ترکیب می‌شوند</li>
         </ul>

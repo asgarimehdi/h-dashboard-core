@@ -7,15 +7,15 @@ use App\Traits\PersianNormalizer;
 /**
  * #2175: the one tri-state boolean token parser shared by sheet importers.
  *
- * The importers used to carry two parsers with opposite failure modes:
- * HardwareImport turned an unknown token into `null` (then `?? false`), while
- * UnitsImport rejected the row. This class makes the three outcomes explicit —
+ * The importers used to carry parsers with opposite failure modes: one
+ * turned an unknown token into `null` (then `?? false`), while UnitsImport
+ * rejected the row. This class makes the three outcomes explicit —
  * true, false, or "not stated" — and leaves "unknown" to the caller, which must
  * reject the row.
  *
- * Token tables are per column/import, never one global set: the exporter writes
- * `-` as an explicit `false` for hardware `mark`, while the units importer has
- * always treated `-` as "not stated".
+ * Token tables are per column/import, never one global set: an exporter may
+ * write `-` as an explicit `false`, while the units importer has always
+ * treated `-` as "not stated".
  *
  * The value AND every token are folded with PersianNormalizer, so Persian
  * digits (`۱`) and ZWNJ spellings (`علامت‌دار`) still match the exported labels.

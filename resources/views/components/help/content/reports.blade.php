@@ -54,7 +54,6 @@
         </h4>
         <ul class="space-y-1 text-sm text-base-content/70 list-disc list-inside">
             <li>توزیع پرسنل بر اساس سمت، تحصیلات، نوع استخدام</li>
-            <li>تعداد دستگاه‌های سخت‌افزاری در اختیار هر پرسنل</li>
             <li>پرسنل بدون دستگاه اختصاصی</li>
         </ul>
     </div>

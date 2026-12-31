@@ -13,7 +13,7 @@ return new class extends Migration
      * paid on every character typed. `tickets` is the fastest-growing table in
      * the application, which is what makes the cost curve matter (issue #871).
      *
-     * pg_trgm GIN indexes already exist for persons, hardwares and units — this
+     * pg_trgm GIN indexes already exist for persons and units — this
      * migration closes the same gap for tickets and todos.
      *
      * `tickets.ticket_code` is deliberately NOT indexed with GIN: it already

@@ -32,7 +32,6 @@ namespace App\Services;
  * @property-read int $diseaseCases  disease cases recorded on or subject to the unit (`disease_cases.unit_id` / `subject_unit_id`, RESTRICT)
  * @property-read int $populations   yearly population rows (`unit_populations.unit_id`, RESTRICT)
  * @property-read int $persons   staff rows (`persons.u_id`, SET NULL)
- * @property-read int $hardware  assets reachable only through those staff
  * @property-read int $todos     todos (`todos.unit_id`, SET NULL)
  * @property-read int $accounts  accounts linked via `user_units` (CASCADE)
  */
@@ -44,7 +43,6 @@ final readonly class UnitDeletionImpact
         public int $diseaseCases,
         public int $populations,
         public int $persons,
-        public int $hardware,
         public int $todos,
         public int $accounts,
     ) {}
@@ -74,7 +72,6 @@ final readonly class UnitDeletionImpact
             'disease_cases' => $this->diseaseCases,
             'populations' => $this->populations,
             'persons' => $this->persons,
-            'hardware' => $this->hardware,
             'todos' => $this->todos,
             'accounts' => $this->accounts,
         ], fn (int $count): bool => $count > 0);

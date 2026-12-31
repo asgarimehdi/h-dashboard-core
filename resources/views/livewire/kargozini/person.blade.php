@@ -191,19 +191,12 @@ return new class extends Component
             return;
         }
 
-        // #959/#2274: hardwares.n_code has no FK, so the guard and the delete
-        // must run under the person row lock in PersonService — otherwise a
-        // concurrent hardware create/update commits between them and leaves an
-        // orphan row. The scope check above stays as the fast path; the service
-        // re-checks scope, hardware and linked users under the lock.
+        // #2274: the guard and the delete must run under the person row lock
+        // in PersonService — otherwise a concurrent account creation commits
+        // between them. The scope check above stays as the fast path; the
+        // service re-checks scope and linked users under the lock.
         try {
             $outcome = app(PersonService::class)->delete($person, $accessibleIds);
-
-            if ($outcome === PersonDeletionOutcome::HardwareExists) {
-                $this->error('امکان حذف وجود ندارد زیرا برای این پرسنل سخت‌افزار ثبت شده است.', position: 'toast-bottom');
-
-                return;
-            }
 
             if ($outcome === PersonDeletionOutcome::OutOfScope) {
                 $this->error('شما مجاز به حذف این پرسنل نیستید.', position: 'toast-bottom');
@@ -244,10 +237,9 @@ return new class extends Component
                 return;
             }
 
-            // #959: n_code is immutable on the update path — hardwares.n_code
-            // has no FK, so a rename silently orphans every hardware row of
-            // that person. The input is disabled, but a crafted Livewire call
-            // could still set it; refuse here.
+            // #959: n_code is immutable on the update path — it is the
+            // person's identity key. The input is disabled, but a crafted
+            // Livewire call could still set it; refuse here.
             if ((string) $this->n_code !== (string) $person->n_code) {
                 $this->addError('n_code', 'کد ملی قابل تغییر نیست.');
 
