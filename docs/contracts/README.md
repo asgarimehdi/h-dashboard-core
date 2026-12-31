@@ -37,7 +37,6 @@
 - [ممیزی احراز هویت و نشست‌های API فعلی — v3.7](analysis/current-api-identity-and-session-audit-v3.7.md) — نیازمند تطبیق با کد
 - [ممیزی ساختار سازمانی، عضویت و محدوده دسترسی — v3.8](analysis/current-api-organization-membership-scope-audit-v3.8.md) — نیازمند تطبیق با کد
 - [ممیزی IAM، نقش‌ها، مجوزها و Abilityهای API فعلی — v3.9](analysis/current-api-iam-roles-permissions-audit-v3.9.md) — نیازمند تطبیق با کد
-- [ممیزی پیاده‌سازی Ticket و Task در API فعلی — v4.0](analysis/current-api-ticket-task-implementation-audit-v4.0.md) — نیازمند تطبیق با کد
 - [ممیزی فایل‌ها، اعلان‌ها، گزارش‌ها، Audit و Zabbix — v4.1](analysis/current-api-files-notifications-reporting-audit-zabbix-audit-v4.1.md) — نیازمند تطبیق با کد
 - [ماتریس نهایی تصمیم و نقشه اجرای Backend مستقل — v4.2](roadmap/final-api-audit-decision-matrix-and-backend-execution-v4.2.md) — هدف معماری آینده
 - [مجموعه آزمون انطباق مستقل از زبان — v1.0](testing/language-independent-contract-test-suite-v1.0.md) — هدف معماری آینده

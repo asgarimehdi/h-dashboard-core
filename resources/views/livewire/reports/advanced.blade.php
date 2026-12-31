@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Services\AccessService;
@@ -25,7 +24,7 @@ return new class extends Component
 
     public bool $showHelpModal = false;
 
-    public string $reportType = 'tickets';
+    public string $reportType = 'todos';
 
     public ?string $dateFrom = null;
 
@@ -136,21 +135,13 @@ return new class extends Component
 
     /**
      * Issue #915 — the status option list and the predicate whitelist are
-     * the same data, keyed by `reportType`. Tickets read their labels from
-     * `Ticket::getStatusNameAttribute()`, todos reuse the
+     * the same data, keyed by `reportType`. Todos reuse the
      * `reports/todos.blade.php` values, and persons read theirs from
      * `PersonsExport::resolveStatus()` (`active|inactive|retired`).
      *
      * @var array<string, array<string, string>>
      */
     private const STATUS_OPTIONS = [
-        'tickets' => [
-            'created' => 'جدید',
-            'forwarded' => 'ارجاع شده',
-            'accepted' => 'در حال پیگیری',
-            'completed' => 'پایان یافته',
-            'rejected' => 'رد شده',
-        ],
         'todos' => [
             'completed' => 'تکمیل شده',
             'pending' => 'در انتظار',
@@ -172,7 +163,7 @@ return new class extends Component
      */
     public function statusOptions(): array
     {
-        return self::STATUS_OPTIONS[$this->reportType] ?? [];
+        return self::STATUS_OPTIONS[$this->reportType] ?? self::STATUS_OPTIONS['todos'];
     }
 
     /**
@@ -189,18 +180,22 @@ return new class extends Component
     }
 
     /**
-     * Issue #915 — a value picked under one report type (e.g. a ticket
-     * status) must not survive the switch to another type whose predicates
-     * mean something else (or nothing at all).
+     * Issue #915 — a value picked under one report type must not survive
+     * the switch to another type whose predicates mean something else (or
+     * nothing at all). An unknown type (e.g. from a stale snapshot) falls
+     * back to the default `todos` report.
      */
     public function updatedReportType(): void
     {
+        if (! in_array($this->reportType, ['todos', 'persons'], true)) {
+            $this->reportType = 'todos';
+        }
         $this->statusFilter = 'all';
     }
 
     /**
      * Issue #915 — apply the status clause for the current report type.
-     * Tickets and persons filter their real `status` column; todos map
+     * Persons filter their real `status` column; todos map
      * `completed|pending|overdue` onto the `is_completed`/`end_at`
      * predicates from `reports/todos.blade.php:121-123`.
      *
@@ -233,24 +228,29 @@ return new class extends Component
     #[Livewire\Attributes\Computed]
     public function reportData(): array
     {
+        // A stale snapshot may still carry a retired report type; the
+        // default report is `todos`.
+        if (! in_array($this->reportType, ['todos', 'persons'], true)) {
+            $this->reportType = 'todos';
+        }
         $this->normalizeStatusFilter();
 
         $accessibleIds = app(AccessService::class)->accessibleUnitIds();
 
-        // Issue #1351 — all three branches go through the versioned cache
+        // Issue #1351 — both branches go through the versioned cache
         // below; the persons branch has its own `report_persons` namespace
         // with invalidation hooks on Person and the three lookup models.
         return $this->rememberReport($accessibleIds);
     }
 
     /**
-     * Issue #1282 — cache the whole tickets/todos/persons payload behind the
+     * Issue #1282 — cache the whole todos/persons payload behind the
      * existing versioned namespaces (#1351 adds `report_persons`).
      *
      * The filters, the query and `Unit::descendantIds()` all run inside the
      * closure so a cache hit costs zero report queries. The key carries every
      * input that changes the payload: scope hash (namespace version handles
-     * Ticket/Todo/Person writes), from/to, the effective unit, the normalized status,
+     * Todo/Person writes), from/to, the effective unit, the normalized status,
      * and the hierarchy version for unit names and descendants.
      *
      * @param  array<int>  $accessibleIds
@@ -267,11 +267,7 @@ return new class extends Component
 
         /** @var array{total: int, byDay: array<int, array{day: string, count: int}>, byUnit: array<string, int>, details: array<string, int>|array{byEstekhdam: array<string, int>, byTahsil: array<string, int>, bySemat: array<string, int>}} $data */
         $data = $cache->remember(
-            match ($this->reportType) {
-                'todos' => 'report_todos',
-                'persons' => 'report_persons',
-                default => 'report_tickets',
-            },
+            $this->reportType === 'persons' ? 'report_persons' : 'report_todos',
             ScopeCacheKey::hash($accessibleIds),
             fn (): array => $this->reportType === 'persons'
                 ? $this->buildPersonsReport($accessibleIds, $from, $to, $range, $unitId)
@@ -288,12 +284,12 @@ return new class extends Component
                 // Issue #1794 — a todo's report date changed from created_at to
                 // start_at, and nothing bumps the version on deploy, so the key
                 // must change to keep the pre-fix payload out of the 10-minute TTL.
-                'date_column' => $this->reportType === 'todos' ? 'start_at' : 'created_at',
+                'date_column' => $this->reportType === 'persons' ? 'created_at' : 'start_at',
                 // #1942 — the todos window predicate became overlap; the key
                 // changes so a pre-fix payload is not served for its 10-minute TTL.
                 'window' => 'overlap',
                 // #1872 — a null-unit todo belongs to its creator, so the todo
-                // payload is per-user. Tickets/persons keep the shared cache.
+                // payload is per-user. Persons keep the shared cache.
                 'uid' => $this->reportType === 'todos' ? auth()->id() : null,
                 // #1922 — `byUnit` is keyed by "name (id)" now, not the bare
                 // name; nothing bumps the version on deploy, so the key changes
@@ -306,7 +302,7 @@ return new class extends Component
     }
 
     /**
-     * Build the uncached tickets/todos payload (the cache-miss path).
+     * Build the uncached todos payload (the cache-miss path).
      *
      * @param  array<int>  $accessibleIds
      * @param  array{0: Carbon, 1: Carbon}|null  $range
@@ -314,30 +310,22 @@ return new class extends Component
      */
     private function buildReport(array $accessibleIds, ?Carbon $from, ?Carbon $to, ?array $range, ?int $unitId): array
     {
-        $query = $this->reportType === 'todos'
-            ? Todo::accessibleTo($accessibleIds, auth()->id())
-            : Ticket::whereIn('unit_id', $accessibleIds);
+        $query = Todo::accessibleTo($accessibleIds, auth()->id());
 
         // Issue #1794 — a todo's report date is its start date, not its creation date.
-        // buildReport() only serves tickets/todos (persons goes to buildPersonsReport()),
-        // so this branch is exhaustive here.
-        $dateColumn = $this->reportType === 'todos' ? 'start_at' : 'created_at';
+        // buildReport() only serves todos (persons goes to buildPersonsReport()).
+        $dateColumn = 'start_at';
 
         // فیلتر تاریخ (ورودی شمسی)
         // #1942 — todos use overlap semantics: started on/before `to` and not
-        // ended before `from` (no end date = open-ended, #1792). The tickets
-        // branch keeps its point-in-time `created_at` bounds.
+        // ended before `from` (no end date = open-ended, #1792).
         if ($to) {
             $query->where($dateColumn, '<=', $to);
         }
         if ($from) {
-            if ($this->reportType === 'todos') {
-                $query->where(function ($q) use ($from) {
-                    $q->whereNull('end_at')->orWhere('end_at', '>=', $from);
-                });
-            } else {
-                $query->where($dateColumn, '>=', $from);
-            }
+            $query->where(function ($q) use ($from) {
+                $q->whereNull('end_at')->orWhere('end_at', '>=', $from);
+            });
         }
 
         // فیلتر واحد (سلسله‌مراتبی)
@@ -380,34 +368,8 @@ return new class extends Component
             })
             ->toArray();
 
-        if ($this->reportType === 'tickets') {
-            // Issue #1282 — total and the four detail buckets in one aggregate.
-            // Only the FILTER syntax comes from the dashboard: urgent/normal/low
-            // count every status here, and overdue binds PHP `now()`, not SQL
-            // `NOW()`.
-            // #1728 — overdue means "open ticket past its deadline", where open
-            // is Ticket::openSql(): accepted counts too, rejected does not.
-            $openExpr = Ticket::openSql('tickets');
-            $stats = (clone $query)->selectRaw(
-                'COUNT(*) AS total, '.
-                'COUNT(*) FILTER (WHERE tickets.priority = ?) AS urgent, '.
-                'COUNT(*) FILTER (WHERE tickets.priority = ?) AS normal, '.
-                'COUNT(*) FILTER (WHERE tickets.priority = ?) AS low, '.
-                "COUNT(*) FILTER (WHERE {$openExpr} AND tickets.deadline < ?) AS overdue",
-                ['urgent', 'normal', 'low', now()],
-            )->toBase()->first();
-
-            $total = (int) ($stats->total ?? 0);
-            $details = [
-                'urgent' => (int) ($stats->urgent ?? 0),
-                'normal' => (int) ($stats->normal ?? 0),
-                'low' => (int) ($stats->low ?? 0),
-                'overdue' => (int) ($stats->overdue ?? 0),
-            ];
-        } else {
-            $total = $query->count();
-            $details = [];
-        }
+        $total = $query->count();
+        $details = [];
 
         return [
             'total' => $total,
@@ -530,7 +492,7 @@ return new class extends Component
         this (morphed on every render) instead of firing a second method request
         per filter change. --}}
     <div id="advancedChartData" class="hidden" data-chart='@json(['byDay' => $this->reportData['byDay'], 'byUnit' => $this->reportData['byUnit'], 'details' => $this->reportData['details']])'></div>
-    <x-header title="گزارش تیکت‌ها" separator progress-indicator>
+    <x-header title="گزارش‌های پیشرفته" separator progress-indicator>
         <x-slot:actions>
             <x-help:button section="reports" wireModel="showHelpModal" />
             <x-theme-selector/>
@@ -550,7 +512,6 @@ return new class extends Component
             <div>
                 <label class="font-bold text-xs">نوع گزارش</label>
                 <select class="select select-bordered select-sm w-full" wire:model.live="reportType">
-                    <option value="tickets">تیکت‌ها</option>
                     <option value="todos">وظایف</option>
                     <option value="persons">پرسنل</option>
                 </select>
@@ -614,20 +575,6 @@ return new class extends Component
             <div class="stat-title text-xs">کل</div>
             <div class="stat-value text-lg text-primary">{{ $this->reportData['total'] }}</div>
         </div>
-        @if($this->reportType === 'tickets' && count($this->reportData['details']) > 0)
-        <div class="stat bg-base-100 rounded-xl shadow-sm border border-base-200 p-4">
-            <div class="stat-title text-xs text-error">فوری</div>
-            <div class="stat-value text-lg text-error">{{ $this->reportData['details']['urgent'] }}</div>
-        </div>
-        <div class="stat bg-base-100 rounded-xl shadow-sm border border-base-200 p-4">
-            <div class="stat-title text-xs text-warning">عادی</div>
-            <div class="stat-value text-lg text-warning">{{ $this->reportData['details']['normal'] }}</div>
-        </div>
-        <div class="stat bg-base-100 rounded-xl shadow-sm border border-base-200 p-4">
-            <div class="stat-title text-xs text-error">سررسید گذشته</div>
-            <div class="stat-value text-lg text-error">{{ $this->reportData['details']['overdue'] }}</div>
-        </div>
-        @endif
         @if($this->reportType === 'persons' && count($this->reportData['details']) > 0)
         <div class="stat bg-base-100 rounded-xl shadow-sm border border-base-200 p-4">
             <div class="stat-title text-xs">تعداد استخدام</div>

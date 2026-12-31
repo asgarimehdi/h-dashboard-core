@@ -9,9 +9,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Issue #2046: every `/api/*` response carries PII (names, national codes,
- * phones, dates, full ticket content). Nothing may keep a copy after the
+ * phones, dates, full record content). Nothing may keep a copy after the
  * holder's unit scope is revoked or the session ends, so mark the whole api
- * stack no-store — the same directive set the attachment/backup downloads
+ * stack no-store — the same directive set the backup downloads
  * already use, for the same reason.
  *
  * The literal lives in {@see CacheHeaders::NO_STORE}; this class and the

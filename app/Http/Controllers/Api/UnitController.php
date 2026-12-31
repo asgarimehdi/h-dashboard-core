@@ -47,7 +47,7 @@ class UnitController extends Controller
     public const UNIT_COLUMNS = [
         'id', 'region_id', 'parent_id', 'name', 'unit_type_id',
         'lat', 'lng', 'description', 'boundary_id',
-        'is_active', 'can_receive_tickets', 'created_at', 'updated_at',
+        'is_active', 'created_at', 'updated_at',
     ];
 
     /**
@@ -64,7 +64,7 @@ class UnitController extends Controller
         // contract `ReportDays` already sets for `?days`. The `min()` stays as
         // defence in depth in case validation is ever bypassed.
         $request->validate([
-            // T4 (#2211): the same strict contract as tickets/notifications —
+            // T4 (#2211): the same strict contract as notifications —
             // booleans, floats, decimal/exponent/malformed strings and arrays
             // are a 422, not a silent fallback or clamp.
             'per_page' => ['sometimes', new StrictInteger, new PerPage(100)],
@@ -403,11 +403,9 @@ class UnitController extends Controller
         }
 
         // #949 step 5 — parity with `units.index::deleteUnit`. This endpoint
-        // used to check children only, so it was strictly weaker than the UI on
-        // two counts: the six non-RESTRICT inbound FKs were invisible to it
-        // (a mobile client could strip staff the web UI would have refused),
-        // and the one blocker the database could see — `tickets_unit_fk` —
-        // escaped as an uncaught 500 instead of a 422.
+        // used to check children only, so it was strictly weaker than the UI:
+        // the five non-RESTRICT inbound FKs were invisible to it (a mobile
+        // client could strip staff the web UI would have refused).
         //
         // `UnitDeletionService` is shared with the Livewire list, so "what makes
         // a unit safe to delete" has exactly one definition. The counts travel

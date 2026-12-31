@@ -19,7 +19,6 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->unsignedBigInteger('boundary_id')->nullable();
             $table->boolean('is_active')->default(true);
-            $table->boolean('can_receive_tickets')->default(false);
             $table->timestamps();
 
             $table->foreign('unit_type_id', 'units_type_fk')

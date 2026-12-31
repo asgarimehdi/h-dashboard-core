@@ -135,7 +135,7 @@ if ! vendor/bin/pint --test ${pint_paths[@]+"${pint_paths[@]}"}; then
     exit 1
 fi
 
-# 3b. Dead test files (issue #935). `TicketWorkflowTest.php` ran ZERO tests for
+# 3b. Dead test files (issue #935). A workflow test ran ZERO tests for
 # a year — its methods lacked the `test` prefix, PHPUnit collected none of them,
 # and every gate stayed green. Cheap to check, so it runs here rather than only
 # in CI.

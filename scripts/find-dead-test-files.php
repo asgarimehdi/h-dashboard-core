@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * Issue #935 — report test files that PHPUnit/Pest will never run.
  *
- * `tests/Feature/TicketWorkflowTest.php` sat in the suite for a year running
+ * A workflow test sat in the suite for a year running
  * ZERO tests: its seven methods were `public function <noun-phrase>`, with no
  * `test` prefix and no `#[Test]`. PHPUnit collects a method only when its name
  * starts with `test` (PHPUnit\Util\Test::isTestMethod) or it carries the

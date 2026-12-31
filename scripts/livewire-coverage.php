@@ -18,13 +18,13 @@ declare(strict_types=1);
  *   smoke, not behaviour.
  *
  * Attribution is the machine-readable naming contract: the test must name the
- * component (`Livewire::test('tickets.inbox')`, either separator, `⚡` stripped)
+ * component (`Livewire::test('todo.todo')`, either separator, `⚡` stripped)
  * or consume a dataset that names it. Tests that mount a component through a
  * file-local helper are followed one call-graph deep.
  *
  * Two parser bugs from the #1045 script are fixed here:
  *   - Livewire 4's official SFC syntax is `new class extends Component`, with
- *     no `return`. Three components (including `tickets.inbox`) were counted
+ *     no `return`. Three components were counted
  *     as zero lines and reported as if they had no logic.
  *   - `TEST-REFS` counted textual `test('<name>'` occurrences, so it
  *     over-counted repeated mounts and missed dataset rows. It now counts

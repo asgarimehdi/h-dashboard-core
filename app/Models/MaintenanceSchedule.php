@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Unit|null $unit
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Todo> $todos
  *
  * @method static Builder<static> where(string $column, mixed $value)
  */
@@ -41,6 +43,11 @@ class MaintenanceSchedule extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function todos(): HasMany
+    {
+        return $this->hasMany(Todo::class, 'schedule_id');
     }
 
     /**

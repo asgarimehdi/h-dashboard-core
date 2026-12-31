@@ -31,7 +31,7 @@ class TodoController extends Controller
         $userId = $request->user()->id;
 
         // Null-unit contract (#917): the same grouped predicate as
-        // getEvents()/AccessibleTodo — a null-unit todo belongs to its
+        // getEvents() — a null-unit todo belongs to its
         // creator. Written out instead of ->accessibleTo(): PHPStan cannot
         // resolve a trait/model local scope without larastan. The whereIn
         // stays unconditional so an empty scope compiles to `0 = 1`.
@@ -284,7 +284,7 @@ class TodoController extends Controller
 
         // #1634: read-then-write lost updates — two concurrent toggles read the
         // same value and both write its inverse, so one toggle vanishes. Same
-        // shape as TicketController::atomicTransition() (#1608): lock the row,
+        // lock the row (#1608),
         // derive the new value from the LOCKED read, write inside the same
         // transaction. The write goes through the model so `Todo::updated` still
         // fires (AppServiceProvider invalidates report_todos + dashboard).

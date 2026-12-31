@@ -224,8 +224,8 @@ return new class extends Component
         // Owner decision Q2-(a) / #2270: restoring the accounts replaces
         // them. A per-table `users` restoration revokes the old accounts'
         // role/permission grants together with their API tokens and sessions;
-        // a full restoration brings the grant tables and attachment files
-        // back from the archive, while API tokens and web sessions are still
+        // a full restoration brings the grant tables back from the archive,
+        // while API tokens and web sessions are still
         // never part of the backup and stay revoked. Either way the admin
         // has to confirm the warning first.
         if ($this->touchesUsers() && ! $this->restoreConfirmed) {
@@ -315,7 +315,7 @@ return new class extends Component
 
     <div class="space-y-4">
         <p class="text-sm opacity-70">
-            بک‌آپ یک جدول یا همهٔ ۳۷ جدول (شامل نقش‌ها/مجوزها و فایل‌های پیوست) را در یک فایل zip می‌گیرد.
+            بک‌آپ یک جدول یا همهٔ ۲۴ جدول (شامل نقش‌ها/مجوزها) را در یک فایل zip می‌گیرد.
             دانلود با لینک انجام می‌شود و بازگردانی همیشه در یک تراکنش انجام می‌گیرد:
             اگر فایل ایرادی داشته باشد، هیچ تغییری در داده‌ها داده نمی‌شود.
         </p>
@@ -446,7 +446,7 @@ return new class extends Component
                         @else
                             <p class="font-bold">هشدار: بازگردانی کامل</p>
                             <p class="text-sm">
-                                بازگردانی کامل همهٔ حساب‌ها را جایگزین می‌کند. جداول نقش/مجوز (Spatie) و فایل‌های پیوست از همان فایل بک‌آپ بازگردانده می‌شوند؛
+                                بازگردانی کامل همهٔ حساب‌ها را جایگزین می‌کند. جداول نقش/مجوز (Spatie) از همان فایل بک‌آپ بازگردانده می‌شوند؛
                                 اما توکن‌های API و نشست‌های وب جزو بک‌آپ نیستند و توکن‌ها و نشست‌های وب همهٔ حساب‌های پیش از بازگردانی باطل می‌شوند و بازنمی‌گردند.
                                 کاربران اپ موبایل و مرورگر باید دوباره وارد شوند؛
                                 فقط نشست همین صفحه که بازگردانی از آن اجرا می‌شود باقی می‌ماند.

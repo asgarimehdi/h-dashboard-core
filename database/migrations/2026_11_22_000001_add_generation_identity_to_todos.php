@@ -6,17 +6,14 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Issue #1640: the nightly writers guarded idempotency by content
- * (`todos.title` + `todos.unit_id`, `tickets.subject` + `tickets.unit_id`), so
- * two same-title templates/schedules in one unit starved each other. These
- * columns record the identity that produced each generated row, so the guards
- * can key on it instead.
+ * (`todos.title` + `todos.unit_id`), so two same-title templates/schedules in
+ * one unit starved each other. These columns record the identity that
+ * produced each generated row, so the guards can key on it instead.
  *
  * `onDelete('set null')` is deliberate: deleting a template/schedule must not
- * delete or block its generated history. The side effect — those rows become
- * NULL-identity and re-enter the legacy fallback branch — only ever causes a
- * narrow skip, never a duplicate.
+ * delete or block its generated history.
  *
- * No unique index here: a schedule legitimately produces many tickets over its
+ * No unique index here: a schedule legitimately produces many todos over its
  * lifetime, and a uniqueness decision needs a cycle column first.
  */
 return new class extends Migration
@@ -30,10 +27,10 @@ return new class extends Migration
                 ->references('id')->on('todos')->onDelete('set null');
         });
 
-        Schema::table('tickets', function (Blueprint $table) {
-            $table->unsignedBigInteger('schedule_id')->nullable()->after('task_id');
-            $table->index('schedule_id', 'tickets_schedule_id_idx');
-            $table->foreign('schedule_id', 'tickets_schedule_fk')
+        Schema::table('todos', function (Blueprint $table) {
+            $table->unsignedBigInteger('schedule_id')->nullable()->after('template_id');
+            $table->index('schedule_id', 'todos_schedule_id_idx');
+            $table->foreign('schedule_id', 'todos_schedule_fk')
                 ->references('id')->on('maintenance_schedules')->onDelete('set null');
         });
     }
@@ -46,9 +43,9 @@ return new class extends Migration
             $table->dropColumn('template_id');
         });
 
-        Schema::table('tickets', function (Blueprint $table) {
-            $table->dropForeign('tickets_schedule_fk');
-            $table->dropIndex('tickets_schedule_id_idx');
+        Schema::table('todos', function (Blueprint $table) {
+            $table->dropForeign('todos_schedule_fk');
+            $table->dropIndex('todos_schedule_id_idx');
             $table->dropColumn('schedule_id');
         });
     }

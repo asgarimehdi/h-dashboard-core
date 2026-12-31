@@ -271,46 +271,16 @@ async function initTodoCalendar(token) {
     editable: true,
     /** @param {any} arg */
     eventContent: function (arg) {
-      const type = arg.event.extendedProps.type || 'todo';
-
       // Issue #891: every user-controlled value below (event title,
       // time text, status) is assigned with `.textContent`, never
       // concatenated into an HTML string. The previous return built
       // that string and handed it to FullCalendar as raw markup,
       // which the library assigns through `dangerouslySetInnerHTML`
-      // — so a `create_ticket` holder could plant a `Todo::title`
-      // (or a `Ticket::subject` copied into one by the ticket-create
-      // page) and have it execute in every calendar viewer's browser.
+      // — so a calendar holder could plant a `Todo::title`
+      // and have it execute in every calendar viewer's browser.
       // `domNodes` removes the sink rather than escaping its
       // contents: there is no string left to escape incorrectly, so
       // the bug cannot recur.
-      if (type === 'ticket') {
-        const status = arg.event.extendedProps.status || '';
-
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-1';
-
-        const icon = document.createElement('span');
-        icon.className = 'text-sm';
-        icon.textContent = '🎫';
-        row.appendChild(icon);
-
-        const title = document.createElement('span');
-        title.className = 'fc-event-title text-xs';
-        // Strip only the marker this component prepends server-side.
-        title.textContent = arg.event.title.replace('🎫 ', '');
-
-        const badge = document.createElement('span');
-        badge.className = 'badge badge-xs badge-ghost';
-        badge.textContent = status;
-
-        title.appendChild(document.createTextNode(' '));
-        title.appendChild(badge);
-        row.appendChild(title);
-
-        return { domNodes: [row] };
-      }
-
       const todoId = arg.event.id.replace('todo-', '');
       const row = document.createElement('div');
       row.className = 'flex items-center gap-1';
@@ -391,12 +361,7 @@ async function initTodoCalendar(token) {
     },
     /** @param {any} info */
     eventClick: function (info) {
-      const type = info.event.extendedProps.type;
-      if (type === 'ticket') {
-        window.location.href = '/tickets/inbox';
-      } else {
-        component?.call('editEvent', info.event.id.replace('todo-', ''));
-      }
+      component?.call('editEvent', info.event.id.replace('todo-', ''));
     },
     /** @param {any} info */
     eventDrop: function (info) {

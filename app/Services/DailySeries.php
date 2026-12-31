@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * zero (issue #736).
  *
  * A `GROUP BY date(...)` aggregate only returns days that exist in the table, so
- * a day with no tickets becomes a missing column — which reads as "no data"
+ * a day with no rows becomes a missing column — which reads as "no data"
  * rather than "zero that day". Here the window is materialised with
  * `generate_series` and left-joined against the aggregate, so the shape of the
  * output depends only on the window, never on how the data happens to be

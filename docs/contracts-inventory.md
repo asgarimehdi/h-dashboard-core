@@ -32,7 +32,6 @@
 - `analysis/current-api-identity-and-session-audit-v3.7.md`
 - `analysis/current-api-implementation-baseline-v3.5.md`
 - `analysis/current-api-organization-membership-scope-audit-v3.8.md`
-- `analysis/current-api-ticket-task-implementation-audit-v4.0.md`
 - `api/access-control-roles-permissions-and-delegation-v1.0.md`
 - `api/api-design-and-response-contract-v0.6.md`
 - `api/api-resource-and-operation-map-v0.7.md`
@@ -58,10 +57,6 @@
 - `modules/reference-data-and-geographic-divisions-v3.0.md`
 - `modules/specialized-module-contract-template-v1.8.md`
 - `modules/tasks-module-v2.3.md`
-- `modules/ticket-query-comments-and-activities-v2.1.md`
-- `modules/ticket-types-dynamic-fields-priority-deadlines-v2.2.md`
-- `modules/ticket-workflow-operations-v2.0.md`
-- `modules/tickets-and-organizational-requests-v1.9.md`
 - `requirements/api-requirements-v0.1.md`
 - `roadmap/final-api-audit-decision-matrix-and-backend-execution-v4.2.md`
 - `roadmap/final-contract-coverage-and-php-rust-implementation-roadmap-v3.4.md`

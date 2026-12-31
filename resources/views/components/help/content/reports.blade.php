@@ -5,7 +5,7 @@
             گزارش‌ها و آنالیتیکس
         </h4>
         <p class="text-sm text-base-content/70 leading-relaxed">
-            گزارش‌های آماری و بصری برای نظارت بر عملکرد واحدها، تیکت‌ها، وظایف و پرسنل.
+            گزارش‌های آماری و بصری برای نظارت بر عملکرد واحدها، وظایف و پرسنل.
         </p>
     </div>
 
@@ -24,26 +24,13 @@
 
     <div class="border-t border-base-200 pt-6">
         <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-ticket" class="w-5 h-5 text-warning" />
-            گزارش تیکت‌ها
-        </h4>
-        <ul class="space-y-1 text-sm text-base-content/70 list-disc list-inside">
-            <li>آمار تیکت‌ها بر اساس وضعیت، اولویت، واحد</li>
-            <li>روند زمانی ثبت تیکت‌ها</li>
-            <li>میانگین زمان حل، تیکت‌های معوق</li>
-            <li>عملکرد واحدها در پذیرش و تکمیل</li>
-        </ul>
-    </div>
-
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
             <x-icon name="o-calendar-days" class="w-5 h-5 text-success" />
             گزارش وظایف
         </h4>
         <ul class="space-y-1 text-sm text-base-content/70 list-disc list-inside">
             <li>نرخ تکمیل وظایف در واحدها</li>
             <li>وظایف معوق و در انتظار</li>
-            <li>ارتباط تیکت-وظیفه</li>
+            <li>روند روزانه و توزیع وظایف بر اساس واحد</li>
         </ul>
     </div>
 

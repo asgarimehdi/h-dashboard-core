@@ -20,7 +20,6 @@
             <code class="px-1 bg-base-200 rounded">depth</code>،
             <code class="px-1 bg-base-200 rounded">status</code>،
             <code class="px-1 bg-base-200 rounded">is_active</code>،
-            <code class="px-1 bg-base-200 rounded">can_receive_tickets</code>،
             <code class="px-1 bg-base-200 rounded">description</code>،
             <code class="px-1 bg-base-200 rounded">lat</code>،
             <code class="px-1 bg-base-200 rounded">lng</code>.

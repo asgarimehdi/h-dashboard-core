@@ -33,7 +33,7 @@ class PruneImportSheets extends Command
     private const DIRECTORY = 'imports';
 
     /**
-     * Files per delete chunk. Mirrors `attachments:prune-orphans`.
+     * Files per delete chunk. Chunked deletes.
      */
     private const CHUNK = 1000;
 

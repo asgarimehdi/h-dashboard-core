@@ -4,7 +4,6 @@ use App\Http\Controllers\Api\PersonsExportController;
 use App\Http\Controllers\Api\UnitsExportController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CspReportController;
-use App\Http\Controllers\TicketAttachmentController;
 use App\Models\User;
 use App\Services\ActivityLogService;
 use App\Support\ScopeFingerprint;
@@ -149,27 +148,6 @@ Route::middleware('auth')->group(function () {
             Route::livewire('/todo', 'todo.todo');
         });
 
-        Route::middleware('role_or_permission:view_all_tickets')->group(function () {
-            Route::livewire('/monitoring', 'tickets.monitoring')->name('tickets.monitoring');
-        });
-
-        Route::prefix('tickets')->name('tickets.')->group(function () {
-            Route::middleware('role_or_permission:create_ticket')->group(function () {
-                Route::livewire('/new', 'tickets.create')->name('create');
-            });
-            Route::middleware('role_or_permission:view_assigned_tickets')->group(function () {
-                Route::livewire('/inbox', 'tickets.inbox')->name('inbox');
-            });
-            // Issue #1276 — attachments moved to the private `local` disk, so the
-            // only way to read one is this authenticated, unit-scoped route.
-            // `auth` + `unit_context` are inherited from the enclosing groups.
-            Route::get('/{ticket}/attachments/{attachment}', [TicketAttachmentController::class, 'show'])
-                ->where('ticket', '[0-9]{1,18}')
-                ->where('attachment', '[0-9]{1,18}')
-                ->middleware('role_or_permission:view_assigned_tickets|view_all_tickets')
-                ->name('attachments.download');
-        });
-
         Route::middleware('role_or_permission:manage_users')->group(function () {
             Route::livewire('/activity-log', 'activity-log.index')->name('activity-log');
         });
@@ -208,7 +186,6 @@ Route::middleware('auth')->group(function () {
         // شده‌اند، پس افزودن پرمیشن تازه بدون seed روی دیتابیس موجود یعنی هیچ‌کس
         // (به‌جز admin که فقط در PermissionSeeder همگام می‌شود) گزارش‌ها را نبیند.
         Route::middleware('role_or_permission:manage_personnel')->group(function () {
-            Route::livewire('/reports/tickets', 'reports.advanced')->name('reports.tickets');
             Route::livewire('/reports/units', 'reports.units')->name('reports.units');
             Route::livewire('/reports/todos', 'reports.todos')->name('reports.todos');
             Route::livewire('/reports/persons', 'reports.persons')->name('reports.persons');

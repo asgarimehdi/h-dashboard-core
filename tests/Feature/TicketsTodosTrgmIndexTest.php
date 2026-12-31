@@ -297,7 +297,7 @@ class TicketsTodosTrgmIndexTest extends TestCase
         }
 
         $this->artisan('migrate:rollback', [
-            '--path' => 'database/migrations/2026_10_08_000001_add_trgm_indexes_to_tickets_and_todos_search.php',
+            '--path' => 'database/migrations/2026_10_08_000001_add_trgm_indexes_to_todos_search.php',
         ])->assertSuccessful();
 
         $this->assertNotContains('tickets_subject_trgm_idx', $this->indexesOn('tickets'));

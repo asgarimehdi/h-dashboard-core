@@ -19,11 +19,6 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate(['name' => 'kargozini', 'label' => 'کارگزینی']);
         Permission::firstOrCreate(['name' => 'organization', 'label' => 'ساختار سازمانی']);
         Permission::firstOrCreate(['name' => 'op-cache', 'label' => 'دسترسی به کش سرور']);
-        // موارد جدید مربوط به سیستم تیکتینگ
-        Permission::firstOrCreate(['name' => 'view_all_tickets', 'label' => 'مشاهده مانیتورینگ کل تیکت‌ها']);
-        Permission::firstOrCreate(['name' => 'create_ticket', 'label' => 'ثبت تیکت جدید']);
-        Permission::firstOrCreate(['name' => 'manage_unit_tickets', 'label' => 'مدیریت و ارجاع تیکت‌های واحد']);
-        Permission::firstOrCreate(['name' => 'view_assigned_tickets', 'label' => 'مشاهده تیکت‌های ارجاع شده به خود']);
         // مربوط به تقویم کارها
         Permission::firstOrCreate(['name' => 'calendar', 'label' => 'تقویم کارها']);
         // مدیریت کاربران و نقش‌ها (فقط مدیر کل)
@@ -35,7 +30,7 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate(['name' => 'view_hr_dashboard', 'label' => 'مشاهده داشبورد منابع انسانی']);
         Permission::firstOrCreate(['name' => 'manage_personnel', 'label' => 'مدیریت پرسنل']);
         Permission::firstOrCreate(['name' => 'manage_org_chart', 'label' => 'مدیریت چارت سازمانی']);
-        // The admin ROLE — tests (TicketApiTest, TicketCommentPolicyTest, ...)
+        // The admin ROLE — tests
         // each had to firstOrCreate it; centralizing here keeps that convention
         // in one place. RoleSeeder re-syncs every permission onto this role;
         // here we only grant what a *newly added* permission needs so that

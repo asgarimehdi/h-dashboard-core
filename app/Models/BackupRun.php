@@ -10,9 +10,8 @@ use Illuminate\Support\Carbon;
  *
  * The newest row is what the backup page shows; `consecutiveFailureCount()`
  * counts the leading `failure` rows (newest first) and is reset by any
- * non-failure row — `success`, or `warning` for an archive that skipped
- * attachment payloads (#2332) — which is what gates the "two consecutive
- * failures" notification anyway.
+ * non-failure row — `success`, or a legacy `warning` row — which is what
+ * gates the "two consecutive failures" notification anyway.
  *
  * @property int $id
  * @property string $status
@@ -28,9 +27,10 @@ class BackupRun extends Model
     public const STATUS_FAILURE = 'failure';
 
     /**
-     * The archive was written but is incomplete (issue #2332): at least one
-     * `attachments` row references a missing or unsafe payload the archive
-     * could not carry.
+     * The archive was written but reported incomplete (issue #2332). No
+     * current export path produces this status; the constant stays so
+     * historical rows keep their meaning (and keep resetting the failure
+     * streak, like any non-failure row).
      */
     public const STATUS_WARNING = 'warning';
 

@@ -25,8 +25,8 @@ return new class extends Component
     /**
      * Issue #2288 (#2265 audit, findings 1 and 2): #975 deliberately left
      * `mount()` ungated because every WRITE re-checked `organization`. The
-     * audit showed the READ/render path (`units()`, the dropdown computeds,
-     * and `toggleTicketCapability`) had no re-authorization at all, so a
+     * audit showed the READ/render path (`units()` and the dropdown
+     * computeds) had no re-authorization at all, so a
      * mid-session revoke kept the open tab readable. `boot()` runs on mount
      * AND hydrate, before every public method and render.
      */
@@ -53,8 +53,6 @@ return new class extends Component
      */
     public string $parentSearch = '';
 
-    public bool $can_receive_tickets = false;
-
     /**
      * «جمعیت تحت پوشش» for the CURRENT Gregorian year (#1246).
      *
@@ -80,7 +78,7 @@ return new class extends Component
 
     // #914: `sortBy` is client-settable, so only real columns are sortable.
     // The `*_name` entries are the `withAggregate` aliases loaded in units().
-    private const SORTABLE_COLUMNS = ['id', 'name', 'description', 'unit_type_name', 'region_name', 'parent_name', 'can_receive_tickets', 'is_active'];
+    private const SORTABLE_COLUMNS = ['id', 'name', 'description', 'unit_type_name', 'region_name', 'parent_name', 'is_active'];
 
     #[Locked]
     public $userUnitLevel;
@@ -145,7 +143,7 @@ return new class extends Component
             ->withAggregate('unitType', 'name')
             ->withAggregate('region', 'name')
             ->withAggregate('parent', 'name')
-            ->addSelect('can_receive_tickets', 'is_active');
+            ->addSelect('is_active');
 
         $query->whereIn('id', $accessibleIds);
 
@@ -487,8 +485,7 @@ return new class extends Component
             'unit_type_id' => 'required|exists:unit_types,id',
             'region_id' => 'nullable|exists:regions,id',
             'parent_id' => $this->unit_type_id == UnitType::ROOT_ID ? 'nullable' : 'required|exists:units,id',
-            'can_receive_tickets' => 'boolean',
-            // #1658: free-text cap on both write paths (mirrors ticket content, #1652).
+            // #1658: free-text cap on both write paths.
             'description' => 'nullable|string|max:20000',
             // #1246: validated only where it can be written. Hiding the input
             // in Blade is not the guard — the server must ignore the payload
@@ -603,23 +600,6 @@ return new class extends Component
             'region_id' => $this->determineRegionId(),
             'parent_id' => $this->parent_id,
         ];
-
-        if ($this->editingId) {
-            // #1679: a field this actor may not write is OMITTED, not
-            // overwritten with a default — `update()` then leaves the stored
-            // value untouched. Same boundary as toggleTicketCapability() below.
-            if (auth()->user()->can('manage_unit_tickets')) {
-                $data['can_receive_tickets'] = (bool) $this->can_receive_tickets;
-            }
-        } else {
-            // #1679: a creator without the permission can never mint a
-            // receiving unit, whatever the payload says (the #1246 doctrine:
-            // the server ignores the payload; hiding the input is not a guard).
-            $data['can_receive_tickets'] = (bool) (
-                auth()->user()->can('manage_unit_tickets')
-                && $this->can_receive_tickets
-            );
-        }
 
         $created = ! $this->editingId;
         $populationChanged = false;
@@ -778,7 +758,6 @@ return new class extends Component
 
         $this->region_id = $unit->region_id;
         $this->parent_id = $unit->parent_id;
-        $this->can_receive_tickets = (bool) $unit->can_receive_tickets;
 
         if ($this->userUnitLevel === 'ministry' && $unit->region) {
             if ($unit->region->type === 'county') {
@@ -812,7 +791,7 @@ return new class extends Component
         }
 
         // #949 steps 2–4: refuse, and say what is actually in the way.
-        // Six of the eleven inbound FKs on `units` are not RESTRICT, so a delete
+        // Five of the seven inbound FKs on `units` are not RESTRICT, so a delete
         // here used to silently NULL `persons.u_id`, NULL `todos.unit_id` and
         // CASCADE away `user_units` rows — orphaning 155 of 318 accounts from
         // the org tree while reporting a green toast. The counts, not this
@@ -858,14 +837,14 @@ return new class extends Component
      * #949 step 4 — the refusal names each blocking table and its count, in the
      * Persian the rest of this page is written in. The old text
      * («…زیرا در جدول دیگری استفاده شده است») described only the two RESTRICT
-     * rows and implied the six cascade tables were protected — which is exactly
+     * rows and implied the five non-RESTRICT tables were protected — which
+     * is exactly
      * the belief that made the delete destructive.
      */
     private function describeImpact(UnitDeletionImpact $impact): string
     {
         $labels = [
             'children' => 'زیرمجموعه',
-            'tickets' => 'تیکت',
             'populations' => 'ردیف جمعیت',
             'persons' => 'پرسنل',
             'todos' => 'وظیفه',
@@ -889,11 +868,10 @@ return new class extends Component
     /**
      * #949 step 1 — deactivation is the primary way to retire a unit.
      *
-     * `units.is_active` already existed, already gated ticket routing
-     * (`App\Rules\TicketTargetUnit`) and already had a `غیرفعال` label in the
-     * export, but nothing in `app/` or `resources/` ever wrote `false`. The
-     * only writer was an external sync. So the destructive option was the only
-     * option on offer, and deleting a unit is a six-table cascade.
+     * `units.is_active` already existed and already had a `غیرفعال` label in
+     * the export, but nothing in `app/` or `resources/` ever wrote `false`.
+     * The only writer was an external sync. So the destructive option was the
+     * only option on offer, and deleting a unit is a five-table cascade.
      *
      * This is the missing half of that feature: retire a unit and **no row is
      * touched**. `persons.u_id` stays set (a delete sets it to NULL),
@@ -913,9 +891,8 @@ return new class extends Component
      *
      * That asymmetry is deliberate and pre-existing: that filter is pinned by
      * `UnitModelTest::test_descendant_ids_still_terminates_on_an_inactive_node_in_a_cycle`
-     * ("the inactive unit is EXCLUDED from the result, not included"), and
-     * `TicketTargetUnit`, the users unit picker and the ticket pickers all
-     * agree with it. Before this method existed nothing ever wrote `false`, so
+     * ("the inactive unit is EXCLUDED from the result, not included").
+     * Before this method existed nothing ever wrote `false`, so
      * the filter was inert. Whether retiring a unit should also hide it from
      * its ancestors is a product decision, not an implementation detail — see
      * the `wire:confirm` text for the decision this implementation makes
@@ -947,15 +924,14 @@ return new class extends Component
         // `saveQuietly()` skips the `Unit::updated` hook that invalidates
         // `report_units` and `hr_stats` as well. That is safe today because
         // every one of those keys hashes `accessibleUnitIds()` into its own
-        // key, so a scope change self-invalidates; it matches
-        // `toggleTicketCapability()` below. Do not "fix" this by dropping
+        // key, so a scope change self-invalidates. Do not "fix" this by dropping
         // `saveQuietly()` without re-checking those keys.
         app(AccessService::class)->clearAllCaches();
     }
 
     public function resetForm(): void
     {
-        $this->reset(['name', 'description', 'unit_type_id', 'region_id', 'province_id', 'parent_id', 'parentSearch', 'editingId', 'can_receive_tickets', 'population']);
+        $this->reset(['name', 'description', 'unit_type_id', 'region_id', 'province_id', 'parent_id', 'parentSearch', 'editingId', 'population']);
     }
 
     public function openModalForCreate(): void
@@ -973,69 +949,8 @@ return new class extends Component
             ['key' => 'unit_type_name', 'label' => 'نوع واحد', 'class' => 'w-50 hidden sm:table-cell'],
             ['key' => 'region_name', 'label' => 'منطقه', 'class' => 'w-8 hidden sm:table-cell'],
             ['key' => 'parent_name', 'label' => 'واحد بالادستی', 'class' => 'w-20 hidden xl:table-cell'],
-            ['key' => 'can_receive_tickets', 'label' => 'پذیرش تیکت', 'class' => 'w-5 hidden lg:table-cell'],
             ['key' => 'is_active', 'label' => 'وضعیت', 'class' => 'w-5 hidden lg:table-cell'],
         ];
-    }
-
-    public function toggleTicketCapability($unitId): void
-    {
-        // Issue #2288 (#2265 audit, finding 2): the page itself is gated by
-        // `organization` on `/units`; revoking it must stop this write even on
-        // an open tab (`/livewire/update` runs no route middleware).
-        $this->authorize('organization');
-
-        if (! auth()->user()->can('manage_unit_tickets')) {
-            $this->error('شما مجوز مدیریت تیکت‌ها را ندارید.', position: 'toast-bottom');
-
-            return;
-        }
-
-        $unit = Unit::find($unitId);
-        if (! $unit) {
-            $this->error('واحد یافت نشد.', position: 'toast-bottom');
-
-            return;
-        }
-
-        // #817: the permission check above is not a scope check.
-        if (! $this->assertUnitInScope($unit->id)) {
-            return;
-        }
-
-        // #1849: read-invert-save loses concurrent toggles. Lock the row, derive
-        // the new value from the LOCKED read, write inside the same transaction.
-        // FQCN on purpose: no new `use` here (a shifted anonymous-class line
-        // would unmatch every phpstan-baseline entry for this file).
-        $toggled = \Illuminate\Support\Facades\DB::transaction(function () use ($unit): ?bool {
-            $rows = \Illuminate\Support\Facades\DB::select(
-                'SELECT id, can_receive_tickets FROM units WHERE id = ? FOR UPDATE',
-                [$unit->id],
-            );
-
-            if ($rows === []) {
-                return null;
-            }
-
-            $new = ! (bool) $rows[0]->can_receive_tickets;
-            $unit->can_receive_tickets = $new;
-            $unit->saveQuietly(); // deliberate: skips Unit::updated, see the is_active comment above
-
-            return $new;
-        });
-
-        if ($toggled === null) {
-            $this->error('واحد یافت نشد.', position: 'toast-bottom');
-
-            return;
-        }
-
-        $status = $toggled ? 'فعال شد' : 'غیرفعال شد';
-        $this->success("واحد «{$unit->name}» برای پذیرش تیکت {$status}.", position: 'toast-bottom');
-
-        // After the transaction commits: bumping before commit lets a concurrent
-        // reader cache the pre-commit row under the NEW version.
-        app(\App\Services\AccessService::class)->clearAllCaches();
     }
 
     public function with(): array
@@ -1107,22 +1022,10 @@ return new class extends Component
                               @click="$wire.modal = true" />
                     <x-ui.icon-button name="حذف واحد" icon="o-trash"
                               wire:click="deleteUnit({{ $unit->id }})"
-                              wire:confirm="حذف واحد تنها وقتی انجام می‌شود که هیچ پرسنل، وظیفه، تیکت یا حساب کاربری‌ای به آن وابسته نباشد؛ در غیر این صورت حذف رد می‌شود و دلیل آن اعلام می‌گردد. اگر قصد بازنشستگی واحد را دارید، به‌جای حذف آن را غیرفعال کنید. مطمئن هستید؟"
+                              wire:confirm="حذف واحد تنها وقتی انجام می‌شود که هیچ پرسنل، وظیفه یا حساب کاربری‌ای به آن وابسته نباشد؛ در غیر این صورت حذف رد می‌شود و دلیل آن اعلام می‌گردد. اگر قصد بازنشستگی واحد را دارید، به‌جای حذف آن را غیرفعال کنید. مطمئن هستید؟"
                               spinner
                               class="btn-ghost btn-sm text-error" />
                 </div>
-            @endscope
-
-            @scope('cell_can_receive_tickets', $unit)
-                <button wire:click="toggleTicketCapability({{ $unit->id }})" class="btn btn-ghost btn-sm" title="تغییر وضعیت پذیرش تیکت">
-                    @if($unit->can_receive_tickets)
-                        <x-icon name="o-check-circle" class="w-6 h-6 text-success" />
-                        <span class="text-xs text-success hidden lg:inline">فعال</span>
-                    @else
-                        <x-icon name="o-x-circle" class="w-6 h-6 text-base-content/40" />
-                        <span class="text-xs text-base-content/40 hidden lg:inline">غیرفعال</span>
-                    @endif
-                </button>
             @endscope
 
             {{-- #949 step 1: the non-destructive way to retire a unit. --}}
@@ -1130,7 +1033,7 @@ return new class extends Component
                 <button wire:click="setInactive({{ $unit->id }}, {{ $unit->is_active ? 'false' : 'true' }})"
                         wire:confirm="{{ $unit->is_active
                             ? 'این واحد و تمام زیرمجموعه‌های فعال آن از دید مدیران بالادستی حذف می‌شود. اطلاعات آن حفظ می‌شود و هر زمان می‌توانید دوباره آن را فعال کنید. مطمئن هستید؟'
-                            : 'این واحد دوباره در دسترس مدیران بالادستی و در مسیرهای تیکت قرار می‌گیرد. مطمئن هستید؟' }}"
+                            : 'این واحد دوباره در دسترس مدیران بالادستی قرار می‌گیرد. مطمئن هستید؟' }}"
                         class="btn btn-ghost btn-sm"
                         title="{{ $unit->is_active ? 'غیرفعال کردن واحد' : 'فعال کردن واحد' }}">
                     @if($unit->is_active)
@@ -1182,19 +1085,6 @@ return new class extends Component
                              hint="فقط برای واحدهای پایه؛ خالی گذاشتن یعنی جمعیت ثبت نشده." />
                 </div>
             @endif
-
-            <div class="col-span-2">
-                @can('manage_unit_tickets')
-                    <x-toggle wire:model="can_receive_tickets" label="پذیرش تیکت"
-                              hint="اگر فعال باشد، این واحد می‌تواند تیکت دریافت کند." />
-                @else
-                    {{-- Presentation only: saveUnit() is the guard (#1246). --}}
-                    <p class="text-sm text-base-content/70">
-                        پذیرش تیکت: {{ $can_receive_tickets ? 'فعال' : 'غیرفعال' }}
-                        — تغییر این وضعیت نیاز به مجوز «مدیریت تیکت‌های واحد» دارد.
-                    </p>
-                @endcan
-            </div>
 
             <div class="col-span-2 flex justify-end space-x-2">
                 <x-button type="submit" label="{{ $editingId ? 'به‌روزرسانی' : 'ذخیره' }}" icon="o-check"

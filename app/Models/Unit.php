@@ -28,7 +28,6 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $description
  * @property int|null $boundary_id
  * @property bool $is_active
- * @property bool $can_receive_tickets
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property mixed $geom
@@ -38,7 +37,6 @@ use Illuminate\Support\Facades\DB;
  * @property-read Region|null $region
  * @property-read static|null $parent
  * @property-read Boundary|null $boundary
- * @property-read \Illuminate\Database\Eloquent\Collection<int, Ticket> $tickets
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Todo> $todos
  * @property-read \Illuminate\Database\Eloquent\Collection<int, User> $assignedUsers
  * @property-read Pivot $pivot
@@ -67,21 +65,10 @@ class Unit extends Model
         'lat',
         'lng',
         'is_active',
-        'can_receive_tickets',
     ];
 
     protected $casts = [
-        'can_receive_tickets' => 'boolean',
         'is_active' => 'boolean',
-    ];
-
-    /**
-     * Attributes that should be cast.
-     * Using this instead of $attributes default since boolean cast
-     * does not apply when the attribute isn't set by Eloquent.
-     */
-    protected $attributes = [
-        'can_receive_tickets' => false,
     ];
 
     public function person(): HasMany
@@ -344,9 +331,8 @@ class Unit extends Model
      * صعودی: A همیشه واجد شرایط است، والد P فقط اگر A فعال باشد، و جد R فقط اگر
      * A و P فعال باشند — خودِ U از فیلتر فعال معاف است.
      *
-     * #2240: پیکرِ ارجاعِ تیکت باید دقیقاً همین مجموعه را بشناسد تا هر idی که
-     * نشان می‌دهد با `AccessService::freshAccessibleUnitIds()` همان نامزد
-     * (i.e. گیت‌های اقدامِ گیرنده) هم‌خوان بماند.
+     * #2240: هر پیکرِ ارجاعی باید دقیقاً همین مجموعه را بشناسد تا هر idی که
+     * نشان می‌دهد با `AccessService::freshAccessibleUnitIds()` هم‌خوان بماند.
      *
      * UNION (نه UNION ALL) عمدی است: چرخهٔ parent_id را خاتمه می‌دهد.
      *
@@ -556,14 +542,6 @@ class Unit extends Model
         return $query->whereHas('boundary', function ($q) use ($pointWkt, $radiusMeters) {
             $q->whereRaw('ST_DistanceSphere(boundary, ST_GeomFromText(?, 4326)) <= ?', [$pointWkt, $radiusMeters]);
         });
-    }
-
-    /**
-     * تیکت‌های مرتبط با این واحد.
-     */
-    public function tickets(): HasMany
-    {
-        return $this->hasMany(Ticket::class);
     }
 
     /**

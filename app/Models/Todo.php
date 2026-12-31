@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -23,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $user_id
  * @property-read Unit $unit
  * @property-read User $user
- * @property-read Collection<int, Ticket> $tickets
+ * @property int|null $schedule_id
+ * @property-read MaintenanceSchedule|null $maintenanceSchedule
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static> where(string $column, mixed $value)
  * @method static \Illuminate\Database\Eloquent\Builder<static> accessibleTo(array<int> $unitIds, ?int $userId)
@@ -40,6 +40,7 @@ class Todo extends Model
         'is_completed',
         'unit_id',
         'user_id',
+        'schedule_id',
     ];
 
     protected $casts = [
@@ -58,10 +59,9 @@ class Todo extends Model
         return $this->belongsTo(User::class);
     }
 
-    // تیکت‌های مرتبط با این وظیفه
-    public function tickets(): HasMany
+    public function maintenanceSchedule(): BelongsTo
     {
-        return $this->hasMany(Ticket::class, 'task_id');
+        return $this->belongsTo(MaintenanceSchedule::class, 'schedule_id');
     }
 
     /**

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UnitScopedRequest;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Rules\ReportDays;
@@ -103,43 +102,6 @@ class ReportController extends Controller
                 'by_unit' => $byUnit,
             ];
         }, 10, ['days' => $days, 'uid' => $userId]);
-
-        return response()->json($data);
-    }
-
-    /**
-     * @response array{total: int, by_status: array<string, int>, by_priority: array<string, int>, by_day: list<array{day: string, count: int}>}
-     */
-    public function tickets(UnitScopedRequest $request): JsonResponse
-    {
-        $days = $this->days($request);
-        $accessibleIds = $request->accessibleIds();
-        $scopeHash = ScopeCacheKey::hash($accessibleIds);
-
-        $data = $this->cache->remember('report_tickets', $scopeHash, function () use ($accessibleIds, $days) {
-            $query = Ticket::whereIn('unit_id', $accessibleIds);
-
-            $byStatus = (clone $query)
-                ->selectRaw('status, count(*) as count')
-                ->groupBy('status')
-                ->pluck('count', 'status')
-                ->toArray();
-
-            $byPriority = (clone $query)
-                ->selectRaw('priority, count(*) as count')
-                ->groupBy('priority')
-                ->pluck('count', 'priority')
-                ->toArray();
-
-            $byDay = $this->dailySeries($days, $query, 'created_at');
-
-            return [
-                'total' => array_sum($byStatus),
-                'by_status' => $byStatus,
-                'by_priority' => $byPriority,
-                'by_day' => $byDay,
-            ];
-        }, 10, ['days' => $days]);
 
         return response()->json($data);
     }

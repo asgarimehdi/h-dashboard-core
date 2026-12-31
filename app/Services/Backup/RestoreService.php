@@ -7,9 +7,6 @@ use App\Exceptions\BackupValidationException;
 use App\Exceptions\RestoreInProgressException;
 use App\Models\User;
 use App\Services\CacheInvalidationServiceInterface;
-use App\Support\AttachmentFiles;
-use App\Support\AttachmentPath;
-use App\Support\Backup\ArchiveAttachments;
 use App\Support\Backup\RestoreResult;
 use App\Support\Backup\TableRegistry;
 use Illuminate\Cache\RedisStore;
@@ -108,35 +105,15 @@ use Spatie\Permission\PermissionRegistrar;
  * {@see TableRegistry}, this revocation has to be re-examined — restoring
  * back-up tokens would re-open the re-binding hazard it closes.
  *
- * ## Files and caches (issue #1776, attachments in #2270)
+ * ## Caches (issue #1776)
  *
- * The replacement stays RAW on purpose. A model-driven delete would fire
- * model observers, and `Ticket::deleting` would delete the files of the
- * rows the SAME file is about to re-insert.
+ * The replacement stays RAW on purpose: a model-driven delete would fire
+ * model observers for rows the SAME file is about to re-insert.
  *
- * Full and `attachments` archives carry their attachment bytes under the
- * reserved `files/` namespace (issue #2270). BEFORE the transaction, a restore
- * reconciles every safe payload referenced by the restored `attachments` rows
- * against the archive and rejects symlinked destinations that leave the local
- * disk root (#2310). It writes those bytes back to the private `local` disk
- * for the attachment rows it restores, after the transaction commits. Only
- * paths referenced by the restored `attachments` rows (and validated as safe
- * relative paths) are written, so a crafted archive cannot drop arbitrary
- * files.
- *
- * Only the files that lost their last row are removed: the set difference
- * between the paths before the replace and the paths the restored rows still
- * reference. That is what keeps a full restore from destroying the files its
- * own rows return with.
- *
- * The restored-file writes, cleanup and cache invalidation run in
- * `DB::afterCommit`: files and caches are not transactional, and a
- * rolled-back restore must touch neither. All registered namespaces are
- * bumped (over-invalidation is harmless; under-invalidation is the bug this
- * closes).
- *
- * `attachments:prune-orphans` remains a MANUAL sweep — it is still not
- * scheduled — and this path only covers the rows a restore itself drops.
+ * Cache invalidation runs in `DB::afterCommit`: caches are not
+ * transactional, and a rolled-back restore must not touch them. All
+ * registered namespaces are bumped (over-invalidation is harmless;
+ * under-invalidation is the bug this closes).
  *
  * ## Exclusion from concurrent writes, logins and restores (issue #2324)
  *
@@ -156,10 +133,9 @@ use Spatie\Permission\PermissionRegistrar;
  *   commits rather than inserting/revoking in the window between the
  *   snapshot and the commit and surviving the replace.
  *
- * Residual risk: the attachment file writes/deletes and cache invalidation
- * run in `afterCommit`, AFTER the transaction (and its locks) has ended; a
- * file written concurrently in that instant is not serialized. File/redis
- * session stores are not transactional and a login against a non-database
+ * Residual risk: cache invalidation runs in `afterCommit`, AFTER the
+ * transaction (and its locks) has ended. File/redis session stores are not
+ * transactional and a login against a non-database
  * session store is not blocked by the `sessions` table lock — only the
  * post-commit session purge covers it. `SHARE ROW EXCLUSIVE` does not
  * conflict with `SELECT … FOR UPDATE`'s table lock (`ROW SHARE`), so a login
@@ -190,11 +166,6 @@ class RestoreService
     private const ROW_CHUNK_SIZE = 500;
 
     /**
-     * How many attachment rows are read per snapshot chunk.
-     */
-    private const PATH_CHUNK_SIZE = 1000;
-
-    /**
      * Transaction-scoped advisory lock key guarding every restore (#2324).
      *
      * The issue number is unique among the application's advisory locks —
@@ -217,7 +188,7 @@ class RestoreService
      *
      * The `$table` argument FORCES the per-table path: the settings page
      * knows which table the admin picked, and a full archive uploaded by
-     * mistake must not replace all 37 tables.
+     * mistake must not replace every registered table.
      *
      * @throws BackupValidationException
      */
@@ -258,20 +229,6 @@ class RestoreService
     {
         $source = $rows instanceof BackupSource ? $rows : new ArrayBackupSource([$table => $rows]);
 
-        // Validate reserved attachment entries before the transaction: an
-        // unsafe archive path is refused before a single row is touched.
-        $source->attachmentPaths();
-
-        if ($table === 'attachments') {
-            // Reconcile the rows about to be restored with the payloads and
-            // destinations the source carries (#2310): a missing file or a
-            // symlinked destination refuses the restore BEFORE the transaction
-            // instead of leaving a dangling row or a partial restore.
-            $attachmentPaths = $this->referencedAttachmentPaths($source);
-            $source->assertAttachmentDestinations($attachmentPaths);
-            $source->assertAttachmentPayloads($attachmentPaths);
-        }
-
         if ($table === 'users') {
             // Outside the transaction: an unrevocable session store refuses
             // the restore before the first write, so a failure can never
@@ -285,11 +242,6 @@ class RestoreService
 
             $this->validator->validateTable($table, $source);
 
-            // Files are not transactional: remember what the rows point at
-            // BEFORE the replace, so only the paths the file leaves orphaned
-            // are removed afterwards (#1776).
-            $pathsBefore = $this->attachmentPaths();
-
             if ($table === 'users') {
                 // Before the replace: the ids of the accounts that are about
                 // to be upserted or deleted are the ones whose grants go.
@@ -299,29 +251,10 @@ class RestoreService
             $rowCount = $this->replaceRows($table, $source);
             $this->resyncSequence($table);
 
-            $pathsAfter = $this->attachmentPaths();
-            $stale = $this->attachmentPathsRemovedBy($pathsBefore, $pathsAfter);
-
-            // Only a full or attachments archive carries payloads, and only
-            // paths still referenced by restored rows may be written.
-            $restorePaths = $table === 'attachments'
-                ? $this->writableAttachmentPaths($pathsAfter)
-                : [];
-
-            // A rolled-back restore must not touch a file or a cache
-            // version: all three are outside the transaction. Cleanup and
-            // cache invalidation still run when a file write fails after the
-            // commit — otherwise a disk-full error would serve pre-restore
-            // grants and leave stale files behind.
-            DB::afterCommit(function () use ($source, $restorePaths, $stale): void {
-                try {
-                    if ($restorePaths !== []) {
-                        $source->writeAttachments($restorePaths);
-                    }
-                } finally {
-                    AttachmentFiles::delete($stale);
-                    $this->invalidateCaches();
-                }
+            // A rolled-back restore must not touch a cache version: caches
+            // are outside the transaction.
+            DB::afterCommit(function (): void {
+                $this->invalidateCaches();
             });
 
             return new RestoreResult(
@@ -349,18 +282,6 @@ class RestoreService
         $source = $tables instanceof BackupSource ? $tables : new ArrayBackupSource($tables);
         $order = $this->registry->topologicalOrder();
 
-        // See restoreTable(): validate reserved entries before the transaction.
-        $source->attachmentPaths();
-
-        if (in_array('attachments', $source->tables(), true)) {
-            // See restoreTable(): an archive that references a missing payload
-            // or symlinked destination is refused before any row is replaced
-            // (#2310).
-            $attachmentPaths = $this->referencedAttachmentPaths($source);
-            $source->assertAttachmentDestinations($attachmentPaths);
-            $source->assertAttachmentPayloads($attachmentPaths);
-        }
-
         if (in_array('users', $order, true)) {
             // See restoreTable(): refuse before the transaction.
             $this->requireRevocableSessionStore();
@@ -373,10 +294,6 @@ class RestoreService
             $this->validator->validateFullBackup($source, $expectedRowCounts);
 
             $available = array_flip($source->tables());
-
-            // BEFORE the tables are emptied — `attachments` is one of them,
-            // so the snapshot cannot be taken inside the delete loop (#1776).
-            $pathsBefore = $this->attachmentPaths();
 
             if (in_array('users', $order, true)) {
                 // Every account row is replaced by a full restore, so the
@@ -402,24 +319,10 @@ class RestoreService
                 $this->resyncSequence($table);
             }
 
-            $pathsAfter = $this->attachmentPaths();
-            $stale = $this->attachmentPathsRemovedBy($pathsBefore, $pathsAfter);
-            $restorePaths = $this->writableAttachmentPaths($pathsAfter);
-
-            // A rolled-back restore must not touch a file or a cache
-            // version: all three are outside the transaction. Cleanup and
-            // cache invalidation still run when a file write fails after the
-            // commit — otherwise a disk-full error would serve pre-restore
-            // grants and leave stale files behind.
-            DB::afterCommit(function () use ($source, $restorePaths, $stale): void {
-                try {
-                    if ($restorePaths !== []) {
-                        $source->writeAttachments($restorePaths);
-                    }
-                } finally {
-                    AttachmentFiles::delete($stale);
-                    $this->invalidateCaches();
-                }
+            // A rolled-back restore must not touch a cache version: caches
+            // are outside the transaction.
+            DB::afterCommit(function (): void {
+                $this->invalidateCaches();
             });
 
             return new RestoreResult(
@@ -746,102 +649,10 @@ class RestoreService
     }
 
     /**
-     * Every attachment file path the database references right now.
-     *
-     * Read in chunks so the snapshot never holds the rows themselves
-     * (issue #1418); only the distinct normalised paths stay in memory.
-     *
-     * @return list<string>
-     */
-    private function attachmentPaths(): array
-    {
-        $paths = [];
-
-        DB::table('attachments')
-            ->select(['id', 'file_path'])
-            ->orderBy('id')
-            ->chunkById(self::PATH_CHUNK_SIZE, function ($rows) use (&$paths): void {
-                foreach ($rows as $row) {
-                    $paths[] = AttachmentPath::normalize((string) (((array) $row)['file_path'] ?? ''));
-                }
-            });
-
-        return array_values(array_unique(array_filter(
-            $paths,
-            static fn (string $path): bool => $path !== ''
-        )));
-    }
-
-    /**
-     * The attachment paths the restore has left without a row.
-     *
-     * The set difference is the whole point: a full restore deletes rows the
-     * same file re-inserts, so "every path the replaced rows carried" would
-     * delete the files the restored rows still use.
-     *
-     * @param  list<string>  $before
-     * @param  list<string>  $after
-     * @return list<string>
-     */
-    private function attachmentPathsRemovedBy(array $before, array $after): array
-    {
-        $afterSet = array_fill_keys($after, true);
-
-        return array_values(array_filter(
-            $before,
-            static fn (string $path): bool => ! isset($afterSet[$path])
-                && ! in_array('..', explode('/', $path), true)
-        ));
-    }
-
-    /**
-     * The safe attachment paths the restored `attachments` rows reference.
-     *
-     * The restore compares this set with the payloads the source carries
-     * before it mutates anything (#2310); a row whose stored spelling is
-     * legacy or unsafe contributes no path.
-     *
-     * @return list<string>
-     */
-    private function referencedAttachmentPaths(BackupSource $source): array
-    {
-        $paths = [];
-
-        foreach ($source->rows('attachments') as $row) {
-            $path = ArchiveAttachments::fromDatabasePath($row['file_path'] ?? null);
-
-            if ($path !== null) {
-                $paths[$path] = true;
-            }
-        }
-
-        return array_keys($paths);
-    }
-
-    /**
-     * The restored attachment paths a crafted archive may write.
-     *
-     * Only paths under the `attachments/` prefix are attachment payloads, and
-     * a path escaping the disk root is never passed to the writer; both are
-     * independent guards against a crafted archive writing elsewhere under
-     * the private disk.
-     *
-     * @param  list<string>  $paths
-     * @return list<string>
-     */
-    private function writableAttachmentPaths(array $paths): array
-    {
-        return array_values(array_filter(
-            $paths,
-            static fn (string $path): bool => ArchiveAttachments::isAttachmentPath($path)
-        ));
-    }
-
-    /**
      * Bump every registered cache namespace once.
      *
      * A restore is a whole-DB replacement: namespaces with no model hook
-     * (`report_tickets`, `calendar`, `global_search`, the GIS caches, …)
+     * (`calendar`, `global_search`, the GIS caches, …)
      * are stale too. Over-invalidation is harmless; under-invalidation is the
      * bug (#1776). {@see PruneStaleCache::NAMESPACES} is the single source of
      * truth.

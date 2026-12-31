@@ -3,7 +3,6 @@
 namespace App\Services\Backup;
 
 use App\Support\Backup\ApplicationVersion;
-use App\Support\Backup\ArchiveAttachments;
 use App\Support\Backup\BackupArchive;
 use App\Support\Backup\TableRegistry;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -22,9 +21,7 @@ use ZipArchive;
  *
  * A backup is a `.zip` holding one JSON document per table. The JSON is the
  * plain row array — every column, including `id` and `deleted_at`, because a
- * backup that quietly drops the soft-deleted rows is not a backup. Attachment
- * files referenced by the rows live under the reserved `files/` namespace
- * (issue #2270), so the archive is self-contained.
+ * backup that quietly drops the soft-deleted rows is not a backup.
  *
  * The whole read happens inside ONE transaction at REPEATABLE READ
  * (expert correction C8): a full backup that read the tables one by one
@@ -85,29 +82,20 @@ class BackupService
         $directory = $this->backupDirectory();
         $temp = $directory.'/'.$filename.'.'.$table.'.json.part';
         $rows = 0;
-        $attachments = [];
-        /** @var list<array{id: int|string|null, path: string, reason: string}> $skippedAttachments */
-        $skippedAttachments = [];
 
         try {
-            $this->inSnapshot(function () use ($table, $temp, &$rows, &$attachments, &$skippedAttachments): void {
+            $this->inSnapshot(function () use ($table, $temp, &$rows): void {
                 $rows = $this->streamTable($table, $temp);
-
-                if ($table === 'attachments') {
-                    $attachments = $this->attachmentFiles($skippedAttachments);
-                }
             });
 
             $manifestTables = [['table' => $table, 'rows' => $rows]];
 
-            $this->reportSkippedAttachments($skippedAttachments, $filename);
-
             // A one-table archive stays a PER-TABLE archive: it carries no
             // manifest, so the reader does not mistake it for a full backup.
-            $path = $this->writeArchive($directory, $filename, [$table.'.json' => $temp], null, $attachments);
+            $path = $this->writeArchive($directory, $filename, [$table.'.json' => $temp]);
             $this->copyToOffHostOrReport($path, $filename, $bestEffortOffHost);
 
-            return new BackupArchive($path, $filename, $manifestTables, count($skippedAttachments));
+            return new BackupArchive($path, $filename, $manifestTables);
         } finally {
             $this->removeTempFiles([$temp]);
         }
@@ -135,37 +123,25 @@ class BackupService
         $files = [];
         /** @var list<array{table: string, rows: int}> $manifestTables */
         $manifestTables = [];
-        /** @var array<string, string> $attachments entry name => source file */
-        $attachments = [];
-        /** @var list<array{id: int|string|null, path: string, reason: string}> $skippedAttachments */
-        $skippedAttachments = [];
 
         try {
-            $this->inSnapshot(function () use ($tables, $directory, $filename, &$files, &$manifestTables, &$attachments, &$skippedAttachments): void {
+            $this->inSnapshot(function () use ($tables, $directory, $filename, &$files, &$manifestTables): void {
                 foreach ($tables as $table) {
                     $temp = $directory.'/'.$filename.'.'.$table.'.json.part';
                     $files[$table.'.json'] = $temp;
                     $manifestTables[] = ['table' => $table, 'rows' => $this->streamTable($table, $temp)];
                 }
-
-                // Inside the same snapshot as the `attachments` rows: the
-                // file set belongs to the rows the archive carries.
-                if (in_array('attachments', $tables, true)) {
-                    $attachments = $this->attachmentFiles($skippedAttachments);
-                }
             });
 
-            $this->reportSkippedAttachments($skippedAttachments, $filename);
             $path = $this->writeArchive(
                 $directory,
                 $filename,
                 $files,
-                $this->manifest($manifestTables, count($skippedAttachments)),
-                $attachments,
+                $this->manifest($manifestTables),
             );
             $this->copyToOffHostOrReport($path, $filename, $bestEffortOffHost);
 
-            return new BackupArchive($path, $filename, $manifestTables, count($skippedAttachments));
+            return new BackupArchive($path, $filename, $manifestTables);
         } finally {
             $this->removeTempFiles(array_values($files));
         }
@@ -288,103 +264,6 @@ class BackupService
         }
 
         return $rows;
-    }
-
-    /**
-     * Every existing attachment file referenced by the current `attachments`
-     * rows, keyed by its reserved archive entry name (issue #2270).
-     *
-     * Missing or unsafe files are skipped so an orphan row never makes the
-     * whole backup fail, and a path that escapes the private disk root is
-     * never read. Every skip is recorded in `$skipped` so the export can
-     * count, log and surface the incomplete archive (#2332). Called inside
-     * the export's snapshot transaction.
-     *
-     * @param  list<array{id: int|string|null, path: string, reason: string}>  $skipped
-     * @return array<string, string> archive entry name => absolute file path
-     */
-    private function attachmentFiles(array &$skipped): array
-    {
-        $entries = [];
-        $disk = Storage::disk('local');
-        $root = realpath($disk->path(''));
-
-        if ($root === false) {
-            throw new RuntimeException('ریشهٔ دیسک محلی برای بک‌آپ فایل‌های پیوست پیدا نشد.');
-        }
-
-        $root = rtrim($root, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-
-        DB::table('attachments')
-            ->select(['id', 'file_path'])
-            ->orderBy('id')
-            ->chunkById(self::CHUNK_SIZE, function ($rows) use (&$entries, &$skipped, $disk, $root): void {
-                foreach ($rows as $row) {
-                    $values = $this->normalizeRow($row);
-                    $id = $values['id'] ?? null;
-                    $id = is_int($id) || is_string($id) ? $id : null;
-                    $relative = ArchiveAttachments::fromDatabasePath($values['file_path'] ?? null);
-
-                    if ($relative === null) {
-                        $skipped[] = [
-                            'id' => $id,
-                            'path' => (string) ($values['file_path'] ?? ''),
-                            'reason' => 'unsafe_path',
-                        ];
-
-                        continue;
-                    }
-
-                    $entry = ArchiveAttachments::entryName($relative);
-
-                    if (isset($entries[$entry])) {
-                        continue;
-                    }
-
-                    $real = realpath($disk->path($relative));
-
-                    if ($real === false || ! is_file($real) || ! str_starts_with($real, $root)) {
-                        $skipped[] = [
-                            'id' => $id,
-                            'path' => $relative,
-                            'reason' => $real === false || ! file_exists($real) ? 'missing' : 'unsafe_file',
-                        ];
-
-                        continue;
-                    }
-
-                    $entries[$entry] = $real;
-                }
-            });
-
-        return $entries;
-    }
-
-    /**
-     * Log skipped attachment payloads (issue #2332).
-     *
-     * @param  list<array{id: int|string|null, path: string, reason: string}>  $skipped
-     */
-    private function reportSkippedAttachments(array $skipped, string $filename): void
-    {
-        if ($skipped === []) {
-            return;
-        }
-
-        $ids = [];
-
-        foreach ($skipped as $row) {
-            if ($row['id'] !== null) {
-                $ids[] = $row['id'];
-            }
-        }
-
-        Log::warning('Backup export skipped attachment payloads that are missing or unsafe.', [
-            'archive' => $filename,
-            'skipped_attachments' => count($skipped),
-            'attachment_ids' => array_values(array_unique($ids)),
-            'reasons' => array_count_values(array_column($skipped, 'reason')),
-        ]);
     }
 
     /**
@@ -762,14 +641,12 @@ class BackupService
      * per-table backup (the reader treats a manifest as the full-backup mark).
      *
      * @param  array<string, string>  $files  entry name => staged file path
-     * @param  array<string, string>  $attachments  archive entry name => source attachment file
      */
     private function writeArchive(
         string $directory,
         string $filename,
         array $files,
         ?string $manifest = null,
-        array $attachments = [],
     ): string {
         $path = $directory.'/'.$filename;
         $partial = $path.'.part';
@@ -784,12 +661,6 @@ class BackupService
             foreach ($files as $name => $file) {
                 if (! is_file($file) || $zip->addFile($file, $name) !== true) {
                     throw new RuntimeException("فایل موقت بک‌آپ به آرشیو اضافه نشد: {$file}");
-                }
-            }
-
-            foreach ($attachments as $name => $file) {
-                if (! is_file($file) || $zip->addFile($file, $name) !== true) {
-                    throw new RuntimeException("فایل پیوست بک‌آپ به آرشیو اضافه نشد: {$file}");
                 }
             }
 
@@ -963,14 +834,13 @@ class BackupService
      *
      * @param  list<array{table: string, rows: int}>  $manifestTables
      */
-    private function manifest(array $manifestTables, int $skippedAttachments = 0): string
+    private function manifest(array $manifestTables): string
     {
         return $this->encode([
             'version' => self::MANIFEST_VERSION,
             'exported_at' => now()->toIso8601String(),
             'app_version' => ApplicationVersion::resolve(),
             'tables' => $manifestTables,
-            'skipped_attachments' => $skippedAttachments,
         ]);
     }
 

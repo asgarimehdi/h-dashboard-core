@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  * the columns they alone used.
  *
  * `template_id` carries the FK/index created by
- * 2026_11_22_000001_add_generation_identity_to_todos_and_tickets.php, so both
+ * 2026_11_22_000001_add_generation_identity_to_todos.php, so both
  * must go before the column. The old migrations stay as history — they are
  * not edited.
  *

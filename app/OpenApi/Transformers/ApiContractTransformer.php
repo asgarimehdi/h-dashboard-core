@@ -25,7 +25,6 @@ use Dedoc\Scramble\Support\Generator\Types\NumberType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\Generator\Types\Type;
-use Illuminate\Routing\Route;
 
 /**
  * Adds the parts of the API contract Scramble cannot infer from the code (#2142).
@@ -39,8 +38,6 @@ use Illuminate\Routing\Route;
  *   `Forbidden`, `NotFound`, `ValidationError` response
  *   components.
  * - 401/403/404/422 wired onto every operation that can produce them.
- * - Binary download responses for the two file endpoints Scramble cannot see
- *   through (`Excel::download`, streamed attachments).
  * - A relative `/api` server so the committed file is host-independent.
  */
 final class ApiContractTransformer implements DocumentTransformer
@@ -85,9 +82,6 @@ final class ApiContractTransformer implements DocumentTransformer
         'reports/todos' => [
             ['name' => 'days', 'description' => 'Length of the by-day window in days (1-365). Defaults to 30.', 'default' => 30, 'minimum' => 1, 'maximum' => 365],
         ],
-        'reports/tickets' => [
-            ['name' => 'days', 'description' => 'Length of the by-day window in days (1-365). Defaults to 30.', 'default' => 30, 'minimum' => 1, 'maximum' => 365],
-        ],
     ];
 
     /**
@@ -99,8 +93,6 @@ final class ApiContractTransformer implements DocumentTransformer
     private const PAGINATED_PATHS = [
         'hr/personnel' => 100,
         'persons' => 100,
-        'tickets' => 100,
-        'tickets/{ticket}/comments' => 100,
         'todos' => 100,
         'units' => 100,
         'notifications' => 100,
@@ -124,7 +116,7 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var list<string>
      */
     private const NUMERIC_PATH_PARAMETERS = [
-        'unit', 'ticket', 'comment', 'todo', 'attachment', 'unitId',
+        'unit', 'todo', 'unitId',
     ];
 
     /**
@@ -139,8 +131,6 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var array<string, array<string, list<string>>>
      */
     private const REQUEST_DATE_FIELDS = [
-        'post tickets' => ['multipart/form-data' => ['deadline']],
-        'put tickets/{ticket}' => ['application/json' => ['deadline']],
         'post todos' => ['application/json' => ['start_at', 'end_at']],
         'put todos/{todo}' => ['application/json' => ['start_at', 'end_at']],
     ];
@@ -170,24 +160,9 @@ final class ApiContractTransformer implements DocumentTransformer
      * - without input: `DomainError`, unless Scramble already inferred a
      *   message-only schema from the controller's own return statements.
      *
-     * PATCH clones inherit their PUT operation's 422 after decoration.
-     *
      * @var list<string>
      */
     private const DOMAIN_422_OPERATIONS = [
-        'post tickets/{ticket}/attachments',
-        'put tickets/{ticket}',
-        'delete tickets/{ticket}',
-        'post tickets/{ticket}/assign',
-        'post tickets/{ticket}/accept',
-        'post tickets/{ticket}/complete',
-        'post tickets/{ticket}/reject',
-        'post tickets/{ticket}/forward',
-        'post tickets/{ticket}/comments',
-        'put tickets/{ticket}/comments/{comment}',
-        'delete tickets/{ticket}/comments/{comment}',
-        'post tickets/{ticket}/comments/{comment}/react',
-        'delete tickets/{ticket}/comments/{comment}/react',
         'post units',
         'put units/{unit}',
         'delete units/{unit}',
@@ -196,24 +171,11 @@ final class ApiContractTransformer implements DocumentTransformer
         'post todos/{todo}/toggle-complete',
     ];
 
-    /**
-     * Create endpoints that answer 201 but Scramble documents as 200 because a
-     * `@response` docblock (or a streamed/transactional return) hides the
-     * status code. The other five creates already document 201.
-     *
-     * @var list<string>
-     */
-    private const CREATED_OPERATIONS = [
-        'post tickets',
-        'post tickets/{ticket}/attachments',
-    ];
-
     public function handle(OpenApi $document, OpenApiContext $context): void
     {
         $components = $document->components;
 
         $this->registerComponents($components);
-        $this->pinTicketCommentSchema($components);
         $this->documentComponentHeaders($components);
 
         // The server URL must not bake a developer's APP_URL into the committed
@@ -225,11 +187,6 @@ final class ApiContractTransformer implements DocumentTransformer
                 $this->decorateOperation($operation, $path->path, $components);
             }
         }
-
-        // `Route::match(['put', 'patch'], …)` produces one Scramble operation
-        // (PUT). Both verbs are real routes with the same body and semantics,
-        // so the contract must expose both.
-        $this->documentPatchOperations($document);
 
         // The raw model schemas are replaced by the projected response
         // schemas below; drop them so no unreachable schema lingers.
@@ -294,7 +251,7 @@ final class ApiContractTransformer implements DocumentTransformer
         $domainRef = $components->getSchemaReference('DomainError');
 
         $components->responses['DomainError'] = Response::make(422)
-            ->setDescription('Domain state conflict — the request was valid but the resource state refused it (closed ticket, missing relation, …). The body is `{message}` only: there is no `errors` map.')
+            ->setDescription('Domain state conflict — the request was valid but the resource state refused it (missing relation, …). The body is `{message}` only: there is no `errors` map.')
             ->setContent('application/json', $domainRef);
 
         $components->responses['UnprocessableContent'] = Response::make(422)
@@ -399,7 +356,7 @@ final class ApiContractTransformer implements DocumentTransformer
      * `UnitController::UNIT_COLUMNS` payload: `geom` and `name_folded` are
      * deliberately excluded (#1880/#1954). `store()` returns the un-refreshed
      * `create($validated)` model, so DB-default columns (`boundary_id`,
-     * `is_active`, `can_receive_tickets`) and unsubmitted nullable columns are
+     * `is_active`) and unsubmitted nullable columns are
      * optional; `unitType`/`region`/`parent` are declared as optional
      * relations.
      */
@@ -417,7 +374,6 @@ final class ApiContractTransformer implements DocumentTransformer
         $type->addProperty('description', (new StringType)->nullable(true));
         $type->addProperty('boundary_id', (new IntegerType)->nullable(true));
         $type->addProperty('is_active', new BooleanType);
-        $type->addProperty('can_receive_tickets', new BooleanType);
         $type->addProperty('created_at', $this->nullableDateTime());
         $type->addProperty('updated_at', $this->nullableDateTime());
 
@@ -483,7 +439,6 @@ final class ApiContractTransformer implements DocumentTransformer
 
     private function decorateOperation(Operation $operation, string $path, Components $components): void
     {
-        $this->promoteCreatedResponse($operation, $path);
         $this->restrictGisQueryParameters($operation, $path);
         $this->documentQueryParameters($operation, $path);
 
@@ -543,7 +498,6 @@ final class ApiContractTransformer implements DocumentTransformer
 
         $key = ltrim($path, '/');
 
-        $this->documentBinaryDownloads($operation, $path);
         $this->pinLoginAbilitiesSchema($operation, $path);
         $this->repointProjectedSchemas($operation, $path, $components);
         $this->pinPaginationParameters($operation, $key);
@@ -554,23 +508,6 @@ final class ApiContractTransformer implements DocumentTransformer
         $this->documentConditionalRequestParameter($operation, $key);
         $this->documentResponseHeaders($operation, $key);
         $this->tagAuthenticationOperation($operation, $path);
-    }
-
-    /**
-     * Move the documented 200 response of the two creates that return 201 to
-     * the 201 slot. Runs before the response map is built so 200 disappears.
-     */
-    private function promoteCreatedResponse(Operation $operation, string $path): void
-    {
-        if (! in_array($operation->method.' '.ltrim($path, '/'), self::CREATED_OPERATIONS, true)) {
-            return;
-        }
-
-        foreach ($operation->responses ?? [] as $response) {
-            if ($response instanceof Response && $response->code === 200) {
-                $response->setCode(201);
-            }
-        }
     }
 
     /**
@@ -878,7 +815,6 @@ final class ApiContractTransformer implements DocumentTransformer
             }
         }
 
-
         if ($key === 'notifications') {
             foreach ($this->queryParameters($operation, 'cursor') as $parameter) {
                 $schema = $parameter->schema;
@@ -912,7 +848,7 @@ final class ApiContractTransformer implements DocumentTransformer
 
     /**
      * Pin request-body date fields to `format: date` (validated with Laravel's
-     * `date` rule). Runs for PUT before PATCH is cloned from it.
+     * `date` rule).
      */
     private function pinRequestDateFormats(Operation $operation, string $key): void
     {
@@ -1097,21 +1033,6 @@ final class ApiContractTransformer implements DocumentTransformer
 
             return;
         }
-
-        if ($key === 'tickets/{ticket}/attachments/{attachment}') {
-            $response = $this->inlineResponse($operation, 200);
-
-            if ($response !== null) {
-                $response->addHeader('Content-Disposition', $this->stringHeader(
-                    '`inline` for jpg/jpeg/png/pdf, otherwise `attachment`.'
-                ));
-                $response->addHeader('X-Content-Type-Options', $this->stringHeader('Always `nosniff`.'));
-                $response->addHeader('X-Frame-Options', $this->stringHeader('Always `DENY`.'));
-            }
-
-            return;
-        }
-
     }
 
     private function documentComponentHeaders(Components $components): void
@@ -1125,52 +1046,6 @@ final class ApiContractTransformer implements DocumentTransformer
                 'Always `private, no-store, max-age=0` because API payloads are PII-bearing.'
             ));
         }
-    }
-
-    private function pinTicketCommentSchema(Components $components): void
-    {
-        $schema = $components->schemas['TicketCommentResource'] ?? null;
-
-        if (! $schema instanceof Schema || ! $schema->type instanceof ObjectType) {
-            return;
-        }
-
-        $object = $schema->type;
-
-        if (! array_key_exists('system_event', $object->properties)) {
-            $object->addProperty('system_event', (new StringType)->nullable(true));
-        } else {
-            $this->makeNullableString($object, 'system_event');
-        }
-
-        $userId = $object->properties['user_id'] ?? null;
-
-        if (! $userId instanceof IntegerType) {
-            $object->addProperty('user_id', new IntegerType);
-        }
-
-        $object->addRequired(['system_event', 'user_id']);
-    }
-
-    private function makeNullableString(ObjectType $object, string $field): void
-    {
-        $property = $object->properties[$field] ?? null;
-
-        if ($property instanceof StringType) {
-            $property->nullable = true;
-
-            return;
-        }
-
-        if ($property instanceof Type) {
-            $replacement = (new StringType)->nullable(true);
-            $replacement->setDescription($property->description);
-            $object->addProperty($field, $replacement);
-
-            return;
-        }
-
-        $object->addProperty($field, (new StringType)->nullable(true));
     }
 
     private function propertyObject(ObjectType $object, string $name): ?ObjectType
@@ -1320,47 +1195,6 @@ final class ApiContractTransformer implements DocumentTransformer
     }
 
     /**
-     * `Route::match(['put', 'patch'], …)` routes are real PATCH endpoints.
-     * Scramble emits only the PUT operation for them, so clone it for PATCH
-     * (same request body, parameters and responses) with a unique operationId.
-     * The clone happens after decoration, so it inherits the error/access
-     * contract.
-     */
-    private function documentPatchOperations(OpenApi $document): void
-    {
-        $routes = app('router')->getRoutes();
-
-        foreach ($document->paths as $path) {
-            if (isset($path->operations['patch'])) {
-                continue;
-            }
-
-            $put = $path->operations['put'] ?? null;
-
-            if (! $put instanceof Operation) {
-                continue;
-            }
-
-            $uri = 'api/'.ltrim($path->path, '/');
-            $route = collect($routes->getRoutes())->first(
-                fn (Route $route): bool => $route->uri() === $uri
-                    && in_array('PATCH', array_map('strtoupper', $route->methods()), true),
-            );
-
-            if ($route === null) {
-                continue;
-            }
-
-            $patch = clone $put;
-            $patch->setMethod('patch');
-            $patch->setOperationId(($put->operationId ?? 'operation').'.patch');
-            $patch->description = trim($patch->description."\n\nPATCH is accepted with the same body and semantics as PUT.");
-
-            $path->addOperation($patch);
-        }
-    }
-
-    /**
      * Closure-backed auth routes carry no controller, so Scramble leaves their
      * `tags` empty. Group them under the document's `Auth` tag.
      */
@@ -1468,55 +1302,11 @@ final class ApiContractTransformer implements DocumentTransformer
         ));
     }
 
-    /**
-     * The attachment endpoint streams a file; Scramble has no return type to infer from.
-     */
-    private function documentBinaryDownloads(Operation $operation, string $path): void
-    {
-        if ($operation->method !== 'get') {
-            return;
-        }
-
-        $path = ltrim($path, '/');
-
-        if ($path === 'tickets/{ticket}/attachments/{attachment}') {
-            $operation->responses = $this->withoutSuccessResponse($operation->responses ?? []);
-            $operation->addResponse(
-                Response::make(200)
-                    ->setDescription('The attachment bytes. The concrete `Content-Type` comes from the stored file (image/jpeg, image/png, application/pdf, otherwise application/octet-stream).')
-                    ->setContent('application/octet-stream', $this->binary()),
-            );
-
-            return;
-        }
-
-    }
-
-    /**
-     * @param  array<int, Response|Reference>  $responses
-     * @return array<int, Response|Reference>
-     */
-    private function withoutSuccessResponse(array $responses): array
-    {
-        return array_values(array_filter(
-            $responses,
-            fn ($response): bool => ! ($response instanceof Response && $response->code === 200),
-        ));
-    }
-
     private function string(string $description): StringType
     {
         $type = new StringType;
         $type->setDescription($description);
 
         return $type;
-    }
-
-    private function binary(): Schema
-    {
-        $type = new StringType;
-        $type->format('binary');
-
-        return Schema::fromType($type);
     }
 }

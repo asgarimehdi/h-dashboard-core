@@ -8,7 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 /**
  * Issue #1864 — creating a unit at the hierarchy root, or moving one there, is a
  * top-level action. A root unit has no scope anchor: it is visible org-wide and
- * can divert tickets away from the real hierarchy, so the unit-scope checks that
+ * can divert records away from the real hierarchy, so the unit-scope checks that
  * guard every other write cannot express it.
  *
  * The rule is the `admin` ROLE, not a permission: `admin` is the app's only

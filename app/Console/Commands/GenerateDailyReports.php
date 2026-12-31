@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\DailyReport;
-use App\Models\Ticket;
 use App\Models\Unit;
 use App\Services\AccessService;
 use Illuminate\Console\Command;
@@ -58,22 +57,10 @@ class GenerateDailyReports extends Command
         // only covers the scheduled path; a manual run or a retried
         // GenerateDailyReportsJob ($tries=2, #1010) bypasses it.
         //
-        // Raw aggregates are equivalent here, verified rather than assumed:
-        // neither Ticket nor Todo uses SoftDeletes or registers a global scope —
-        // HasOrganizationalScope only offers the opt-in `accessible()` local
-        // scope — so `DB::table` sees exactly the rows the old relation counts
-        // did. The ticket side is no longer verbatim: #1728 makes "open" mean
-        // `Ticket::openSql()` (created/forwarded/accepted, not archived), so a
-        // `rejected` ticket no longer inflates the count. `is_completed = false`
-        // still excludes NULL in either form.
+        // Raw aggregates are equivalent here: Todo uses no SoftDeletes or
+        // global scope, so `DB::table` sees exactly the rows the relation
+        // count did. `is_completed = false` excludes NULL in either form.
         $units = Unit::query()->whereIn('id', $unitIds)->get()->keyBy('id');
-
-        $ticketCounts = DB::table('tickets')
-            ->select('unit_id', DB::raw('count(*) as aggregate'))
-            ->whereIn('unit_id', $unitIds)
-            ->whereRaw(Ticket::openSql())
-            ->groupBy('unit_id')
-            ->pluck('aggregate', 'unit_id');
 
         $todoCounts = DB::table('todos')
             ->select('unit_id', DB::raw('count(*) as aggregate'))
@@ -91,10 +78,9 @@ class GenerateDailyReports extends Command
                 continue;
             }
 
-            $openTickets = (int) ($ticketCounts[$unitId] ?? 0);
             $openTodos = (int) ($todoCounts[$unitId] ?? 0);
 
-            $summary = "Unit {$unit->name}: {$openTickets} open tickets, {$openTodos} open todos.";
+            $summary = "Unit {$unit->name}: {$openTodos} open todos.";
 
             if ($dryRun) {
                 $this->line("  [dry-run] {$summary}");
@@ -107,7 +93,6 @@ class GenerateDailyReports extends Command
                 [
                     'summary' => $summary,
                     'payload' => [
-                        'open_tickets' => $openTickets,
                         'open_todos' => $openTodos,
                     ],
                 ],

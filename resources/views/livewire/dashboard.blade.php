@@ -2,32 +2,21 @@
 
 use App\Models\ActivityLog;
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
-use App\Services\DailySeries;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Spatie\Permission\Models\Role;
 
 return new class extends Component
 {
-    /** Days covered by the ticket trend chart — one definition shared with /api/reports (#736). */
-    private const TICKET_CHART_DAYS = 30;
-
     public int $totalUsers = 0;
 
     public int $totalPersons = 0;
 
     public int $totalUnits = 0;
-
-    public int $totalTickets = 0;
-
-    public int $openTickets = 0;
-
-    public int $completedTickets = 0;
 
     public int $totalTodos = 0;
 
@@ -35,27 +24,12 @@ return new class extends Component
 
     public int $completedTodos = 0;
 
-    public int $linkedTodos = 0;
-
     public int $totalRoles = 0;
 
     // آمار امروز
-    public int $todayTickets = 0;
-
     public int $todayTodos = 0;
 
     public int $todayActivities = 0;
-
-    // آمار تفصیلی تیکت‌ها
-    public int $urgentTickets = 0;
-
-    public int $normalTickets = 0;
-
-    public int $lowTickets = 0;
-
-    public int $overdueTickets = 0;
-
-    public float $avgResolutionDays = 0;
 
     public bool $showHelpModal = false;
 
@@ -87,7 +61,7 @@ return new class extends Component
         $cache = app(\App\Services\CacheInvalidationServiceInterface::class);
 
         // Scoped stats — consolidated with PostgreSQL FILTER
-        // #1872: the empty-scope early return is gone. Persons/units/tickets
+        // #1872: the empty-scope early return is gone. Persons/units
         // already fail closed via `0 = 1`; only the todo counters are
         // user-dependent (a null-unit todo belongs to its creator, #838).
         $stats = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds, $unitIn, $userId) {
@@ -111,17 +85,6 @@ return new class extends Component
                           )) AS total_users
             ", array_merge($accessibleIds, $accessibleIds, $accessibleIds, $accessibleIds));
 
-            // Tickets: total, open, completed
-            // #1728: OPEN comes from Ticket::openSql() — the single definition.
-            $openExpr = Ticket::openSql();
-            $ticketRow = DB::selectOne("
-                SELECT
-                    COUNT(*) AS total_tickets,
-                    COUNT(*) FILTER (WHERE {$openExpr}) AS open_tickets,
-                    COUNT(*) FILTER (WHERE status = 'completed') AS completed_tickets
-                FROM tickets WHERE {$unitIn('unit_id')}
-            ", $accessibleIds);
-
             // Todos: total, pending, completed
             // #1872 — same null-unit contract as Todo::accessibleTo(): a
             // unit-less todo belongs to its creator. `user_id = NULL` is never
@@ -134,25 +97,13 @@ return new class extends Component
                 FROM todos WHERE ({$unitIn('unit_id')} OR (unit_id IS NULL AND user_id = ?))
             ", array_merge($accessibleIds, [$userId]));
 
-            // Linked todos (tickets.task_id -> todos.id)
-            $linkedTodos = DB::selectOne("
-                SELECT COUNT(DISTINCT t.id) AS cnt
-                FROM todos t
-                WHERE ({$unitIn('t.unit_id')} OR (t.unit_id IS NULL AND t.user_id = ?))
-                  AND EXISTS (SELECT 1 FROM tickets WHERE task_id = t.id)
-            ", array_merge($accessibleIds, [$userId]));
-
             return [
                 'totalPersons' => (int) ($row->total_persons ?? 0),
                 'totalUnits' => (int) ($row->total_units ?? 0),
                 'totalUsers' => (int) ($row->total_users ?? 0),
-                'totalTickets' => (int) ($ticketRow->total_tickets ?? 0),
-                'openTickets' => (int) ($ticketRow->open_tickets ?? 0),
-                'completedTickets' => (int) ($ticketRow->completed_tickets ?? 0),
                 'totalTodos' => (int) ($todoRow->total_todos ?? 0),
                 'pendingTodos' => (int) ($todoRow->pending_todos ?? 0),
                 'completedTodos' => (int) ($todoRow->completed_todos ?? 0),
-                'linkedTodos' => (int) ($linkedTodos->cnt ?? 0),
             ];
         }, 5, ['segment' => 'stats', 'uid' => $userId]);
 
@@ -167,8 +118,8 @@ return new class extends Component
 
         // Today stats — 1 consolidated query
         // #1872: no empty-scope early return — only todo counts are
-        // user-dependent, and todayTickets/todayActivities fail closed on
-        // their own (`whereIn` on `[]` compiles to `0 = 1`).
+        // user-dependent, and todayActivities fails closed on its own
+        // (`whereIn` on `[]` compiles to `0 = 1`).
         $todayStats = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds, $userId) {
             $today = now()->startOfDay()->toDateTimeString();
             // #1057: this is an ACCESS list, not a display list. Soft-deleted
@@ -184,8 +135,6 @@ return new class extends Component
             $userIdStr = $userIds ? implode(',', $userIds) : '0';
 
             return [
-                'todayTickets' => Ticket::whereIn('unit_id', $accessibleIds)
-                    ->where('created_at', '>=', $today)->count(),
                 'todayTodos' => Todo::accessibleTo($accessibleIds, $userId)
                     ->where('created_at', '>=', $today)->count(),
                 'todayActivities' => ActivityLog::whereIn('user_id', $userIds)
@@ -193,65 +142,14 @@ return new class extends Component
             ];
         }, 2, ['segment' => 'today', 'uid' => $userId]);
 
-        // Ticket details — 1 consolidated query
-        $details = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds) {
-            if ($accessibleIds === []) {
-                return [
-                    'urgentTickets' => 0,
-                    'normalTickets' => 0,
-                    'lowTickets' => 0,
-                    'overdueTickets' => 0,
-                    'avgResolutionDays' => 0.0,
-                ];
-            }
-
-            $idList = implode(',', array_fill(0, count($accessibleIds), '?'));
-            $diffExpr = match (DB::getDriverName()) {
-                'pgsql' => 'EXTRACT(EPOCH FROM (completed_at - created_at)) / 86400',
-                'sqlite' => 'julianday(completed_at) - julianday(created_at)',
-                default => 'DATEDIFF(completed_at, created_at)',
-            };
-
-            // #1728: OPEN comes from Ticket::openSql() — the single definition.
-            $openExpr = Ticket::openSql();
-            $row = DB::selectOne("
-                SELECT
-                    COUNT(*) FILTER (WHERE priority = 'urgent' AND {$openExpr}) AS urgent,
-                    COUNT(*) FILTER (WHERE priority = 'normal' AND {$openExpr}) AS normal,
-                    COUNT(*) FILTER (WHERE priority = 'low' AND {$openExpr}) AS low,
-                    COUNT(*) FILTER (WHERE {$openExpr} AND deadline < NOW()) AS overdue,
-                    AVG(CASE WHEN status = 'completed' AND completed_at IS NOT NULL THEN {$diffExpr} END) AS avg_days
-                FROM tickets WHERE unit_id IN ({$idList})
-            ", $accessibleIds);
-
-            return [
-                'urgentTickets' => (int) ($row->urgent ?? 0),
-                'normalTickets' => (int) ($row->normal ?? 0),
-                'lowTickets' => (int) ($row->low ?? 0),
-                'overdueTickets' => (int) ($row->overdue ?? 0),
-                'avgResolutionDays' => (float) ($row->avg_days ?? 0),
-            ];
-        }, 3, ['segment' => 'ticket_details']);
-
         $this->totalPersons = $stats['totalPersons'];
         $this->totalUnits = $stats['totalUnits'];
-        $this->totalTickets = $stats['totalTickets'];
-        $this->openTickets = $stats['openTickets'];
-        $this->completedTickets = $stats['completedTickets'];
         $this->totalTodos = $stats['totalTodos'];
         $this->pendingTodos = $stats['pendingTodos'];
         $this->completedTodos = $stats['completedTodos'];
-        $this->linkedTodos = $stats['linkedTodos'];
 
-        $this->todayTickets = $todayStats['todayTickets'];
         $this->todayTodos = $todayStats['todayTodos'];
         $this->todayActivities = $todayStats['todayActivities'];
-
-        $this->urgentTickets = $details['urgentTickets'];
-        $this->normalTickets = $details['normalTickets'];
-        $this->lowTickets = $details['lowTickets'];
-        $this->overdueTickets = $details['overdueTickets'];
-        $this->avgResolutionDays = $details['avgResolutionDays'];
     }
 
     /**
@@ -266,49 +164,6 @@ return new class extends Component
     public function refreshStats(): void
     {
         $this->loadStats();
-    }
-
-    // داده‌های نمودار تیکت‌ها — TTL 5 دقیقه
-    public function getTicketChartDataProperty(): array
-    {
-        $scopeKey = \App\Support\ScopeCacheKey::hash(app(AccessService::class)->accessibleUnitIds());
-
-        return app(\App\Services\CacheInvalidationServiceInterface::class)
-            ->remember('dashboard', $scopeKey, function () {
-                $accessibleIds = app(AccessService::class)->accessibleUnitIds();
-
-                // Issue #736: the window is 30 days ending today, with every day
-                // present (zeros included). The previous `ORDER BY day` +
-                // `LIMIT 30` returned the *oldest* 30 days, so recent days were
-                // missing from the chart entirely.
-                $days = DailySeries::lastDays(self::TICKET_CHART_DAYS)
-                    ->counts(Ticket::query()->whereIn('unit_id', $accessibleIds), 'created_at');
-
-                return [
-                    'categories' => array_map(
-                        fn (array $row) => \App\Support\JalaliDateFormatter::format(\Carbon\Carbon::parse($row['day']), 'm/d'),
-                        $days
-                    ),
-                    'series' => array_column($days, 'count'),
-                ];
-            }, 5, ['segment' => 'ticket_chart']);
-    }
-
-    // داده‌های نمودار وضعیت تیکت‌ها — TTL 5 دقیقه
-    public function getTicketStatusDataProperty(): array
-    {
-        $scopeKey = \App\Support\ScopeCacheKey::hash(app(AccessService::class)->accessibleUnitIds());
-
-        return app(\App\Services\CacheInvalidationServiceInterface::class)
-            ->remember('dashboard', $scopeKey, function () {
-                $accessibleIds = app(AccessService::class)->accessibleUnitIds();
-
-                return Ticket::whereIn('unit_id', $accessibleIds)
-                    ->selectRaw('status, count(*) as count')
-                    ->groupBy('status')
-                    ->pluck('count', 'status')
-                    ->toArray();
-            }, 5, ['segment' => 'ticket_status']);
     }
 
     // آخرین فعالیت‌ها — TTL 2 دقیقه
@@ -398,56 +253,6 @@ return new class extends Component
         @endcan
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <x-stat
-            title="کل تیکت‌ها"
-            value="{{ number_format($totalTickets) }}"
-            icon="o-ticket"
-            color="text-info"
-            description="تعداد کل تیکت‌های ثبت‌شده"
-        />
-        <x-stat
-            title="تیکت‌های باز"
-            value="{{ number_format($openTickets) }}"
-            icon="o-arrow-path"
-            color="text-warning"
-            description="تیکت‌های در انتظار بررسی"
-        />
-        <x-stat
-            title="تیکت‌های تکمیل شده"
-            value="{{ number_format($completedTickets) }}"
-            icon="o-check-circle"
-            color="text-success"
-            description="تعداد تیکت‌های بسته شده"
-        />
-    </div>
-
-    {{-- Inert data for the ticket charts in dashboard-charts.js.
-         Must sit INSIDE the root element: Livewire drops trailing
-         content after the root close tag (chunk-5 lesson). --}}
-    <script type="application/json" nonce="{{ Vite::cspNonce() }}" id="dashboard-chart-data">@json(['trend' => $this->ticketChartData, 'status' => $this->ticketStatusData])</script>
-
-    {{-- نمودارهای تعاملی --}}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        {{-- نمودار روند تیکت‌ها --}}
-        <x-card shadow>
-            <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
-                <x-icon name="o-chart-bar" class="w-5 h-5 text-info" />
-                روند ایجاد تیکت‌ها (۳۰ روز اخیر)
-            </h3>
-            <div id="ticketTrendChart" wire:ignore class="h-[250px]"></div>
-        </x-card>
-
-        {{-- نمودار وضعیت تیکت‌ها --}}
-        <x-card shadow>
-            <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
-                <x-icon name="o-chart-pie" class="w-5 h-5 text-warning" />
-                وضعیت تیکت‌ها
-            </h3>
-            <div id="ticketStatusChart" wire:ignore class="h-[250px]"></div>
-        </x-card>
-    </div>
-
     {{-- نمودار پیشرفت وظایف --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
         {{-- کارت آمار وظایف --}}
@@ -487,99 +292,24 @@ return new class extends Component
             </div>
         </x-card>
 
-        {{-- کارت ارتباط تیکت و وظایف --}}
+        {{-- خلاصه امروز --}}
         <x-card shadow>
             <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
-                <x-icon name="o-link" class="w-5 h-5 text-secondary" />
-                ارتباط تیکت و وظایف
+                <x-icon name="o-sun" class="w-5 h-5 text-warning" />
+                خلاصه امروز
             </h3>
-            <div class="space-y-4">
-                @php
-                    $linkedPercent = $totalTodos > 0 ? round(($linkedTodos / $totalTodos) * 100) : 0;
-                    $unlinkedTodos = $totalTodos - $linkedTodos;
-                @endphp
-                <div>
-                    <div class="flex justify-between text-xs mb-1">
-                        <span>وظایف با تیکت مرتبط</span>
-                        <span class="font-bold">{{ $linkedTodos }} / {{ $totalTodos }} ({{ $linkedPercent }}%)</span>
-                    </div>
-                    <div class="w-full bg-base-200 rounded-full h-3">
-                        <div id="linked-progress-fill" :style="{ width: '{{ $linkedPercent }}%' }" class="bg-secondary h-3 rounded-full transition-all duration-500"></div>
-                    </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="text-center p-3 bg-success/10 rounded-xl">
+                    <div class="text-2xl font-bold text-success">{{ $todayTodos }}</div>
+                    <div class="text-xs text-base-content/50">وظیفه جدید</div>
                 </div>
-
-                <div class="grid grid-cols-2 gap-4 pt-4 border-t border-base-200">
-                    <div class="text-center">
-                        <div class="text-2xl font-bold text-secondary">{{ $linkedTodos }}</div>
-                        <div class="text-xs text-base-content/50">با تیکت</div>
-                    </div>
-                    <div class="text-center">
-                        <div class="text-2xl font-bold text-base-content/30">{{ $unlinkedTodos }}</div>
-                        <div class="text-xs text-base-content/50">بدون تیکت</div>
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t border-base-200">
-                    <div class="flex items-center gap-2 text-xs text-base-content/50">
-                        <x-icon name="o-information-circle" class="w-4 h-4" />
-                        <span>وظایفی که حداقل یک تیکت به آنها مرتبط شده است</span>
-                    </div>
+                <div class="text-center p-3 bg-warning/10 rounded-xl">
+                    <div class="text-2xl font-bold text-warning">{{ $todayActivities }}</div>
+                    <div class="text-xs text-base-content/50">فعالیت کل</div>
                 </div>
             </div>
         </x-card>
     </div>
-
-    {{-- خلاصه امروز --}}
-    <x-card shadow>
-        <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
-            <x-icon name="o-sun" class="w-5 h-5 text-warning" />
-            خلاصه امروز
-        </h3>
-        <div class="grid grid-cols-3 gap-4">
-            <div class="text-center p-3 bg-info/10 rounded-xl">
-                <div class="text-2xl font-bold text-info">{{ $todayTickets }}</div>
-                <div class="text-xs text-base-content/50">تیکت جدید</div>
-            </div>
-            <div class="text-center p-3 bg-success/10 rounded-xl">
-                <div class="text-2xl font-bold text-success">{{ $todayTodos }}</div>
-                <div class="text-xs text-base-content/50">وظیفه جدید</div>
-            </div>
-            <div class="text-center p-3 bg-warning/10 rounded-xl">
-                <div class="text-2xl font-bold text-warning">{{ $todayActivities }}</div>
-                <div class="text-xs text-base-content/50">فعالیت کل</div>
-            </div>
-        </div>
-    </x-card>
-
-    {{-- آمار تفصیلی تیکت‌ها --}}
-    <x-card shadow>
-        <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
-            <x-icon name="o-chart-bar" class="w-5 h-5 text-primary" />
-            آمار تفصیلی تیکت‌ها
-        </h3>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div class="stat bg-error/10 rounded-xl p-4">
-                <div class="stat-title text-xs text-error">فوری</div>
-                <div class="stat-value text-lg font-bold text-error">{{ $urgentTickets }}</div>
-            </div>
-            <div class="stat bg-warning/10 rounded-xl p-4">
-                <div class="stat-title text-xs text-warning">عادی</div>
-                <div class="stat-value text-lg font-bold text-warning">{{ $normalTickets }}</div>
-            </div>
-            <div class="stat bg-success/10 rounded-xl p-4">
-                <div class="stat-title text-xs text-success">کم‌اهمیت</div>
-                <div class="stat-value text-lg font-bold text-success">{{ $lowTickets }}</div>
-            </div>
-            <div class="stat bg-error/10 rounded-xl p-4">
-                <div class="stat-title text-xs text-error">سررسید گذشته</div>
-                <div class="stat-value text-lg font-bold text-error">{{ $overdueTickets }}</div>
-            </div>
-            <div class="stat bg-info/10 rounded-xl p-4">
-                <div class="stat-title text-xs text-info">میانگین حل (روز)</div>
-                <div class="stat-value text-lg font-bold text-info">{{ number_format($avgResolutionDays, 1) }}</div>
-            </div>
-        </div>
-    </x-card>
 
     {{-- آخرین فعالیت‌ها — #2339: هم‌گیت با صفحه‌ی activity-log (manage_users) --}}
     @can('manage_users')
@@ -618,11 +348,6 @@ return new class extends Component
         </div>
     </x-card>
     @endcan
-
-    @assets
-    <script src="{{ asset('js/chart/highcharts.js') }}"></script>
-    <script src="{{ asset('js/chart/accessibility.js') }}"></script>
-    @endassets
 
     {{-- Issue #1352 / #1496: the progress-fill widths are data-driven. They are
          set via object `:style` (CSSOM, CSP-exempt — same precedent as

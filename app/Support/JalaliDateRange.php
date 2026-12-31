@@ -6,12 +6,12 @@ use Carbon\Carbon;
 use Morilog\Jalali\Jalalian;
 
 /**
- * Turns the Jalali `Y/m/d` strings the report and ticket date filters carry
+ * Turns the Jalali `Y/m/d` strings the report date filters carry
  * into Carbon day bounds.
  *
  * Issue #1054 — this parse was re-implemented in five live places
  * (`reports/advanced`, `reports/todos`, `activity-log/index`, and the inline
- * filter blocks in `tickets/inbox` and `tickets/monitoring`). It lives here now.
+ * filter blocks). It lives here now.
  * `reports/persons` also carries a copy but never calls it; that dead copy is
  * deliberately left alone (#1054's separate follow-up).
  *

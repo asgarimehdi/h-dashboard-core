@@ -30,9 +30,6 @@ class RoleSeeder extends Seeder
             ['label' => 'مدیر واحد']
         );
         $managerRole->syncPermissions([
-            'create_ticket',
-            'manage_unit_tickets',
-            'view_assigned_tickets',
             'organization',
             // گزارش‌ها (routes/web.php) — مدیر واحد قبلاً گزارش‌ها را در منو
             // می‌دید (بدون هیچ گیتی)؛ اکنون که روت پشت `manage_personnel` است
@@ -46,8 +43,7 @@ class RoleSeeder extends Seeder
             ['label' => 'کارشناس واحد']
         );
         $expertRole->syncPermissions([
-            'create_ticket',
-            'view_assigned_tickets',
+            'calendar',
         ]);
 
         // ۴. ایجاد نقش کاربر عادی
@@ -56,7 +52,7 @@ class RoleSeeder extends Seeder
             ['label' => 'کاربر']
         );
         $userRole->syncPermissions([
-            'create_ticket',
+            'calendar',
         ]);
 
         // Assign roles to demo users. #2322: ids 1..3 are the demo/device

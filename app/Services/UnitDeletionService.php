@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Exceptions\UnitWriteScopeException;
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -13,19 +12,18 @@ use Illuminate\Support\Facades\DB;
 /**
  * #949 steps 2–3 — the impact report that has to run before any unit delete.
  *
- * Six counts, one service, two callers (`units.index::deleteUnit` and
+ * Five counts, one service, two callers (`units.index::deleteUnit` and
  * `UnitController::destroy`). It exists so the Livewire list and the JSON API
  * cannot drift apart on what "safe to delete" means — which is exactly how the
  * API became strictly weaker than the UI while both claimed to guard deletes.
  * Since #2272 the count and the delete both live in `delete()`, one transaction
  * with the unit row locked, so no write can land between the two.
  *
- * Three `ON DELETE SET NULL` tables are deliberately NOT counted:
+ * Two `ON DELETE SET NULL` tables are deliberately NOT counted:
  * `maintenance_schedules` (issue #876's approved contract — counting it here
- * would take that issue's decision away from it), plus `daily_reports` and
- * `task_activities`, which are reporting and audit history rather than live
- * operational data. The FK survey that started this found eleven inbound
- * constraints and six non-RESTRICT ones; three of those six are counted below.
+ * would take that issue's decision away from it), plus `daily_reports`,
+ * which is reporting history rather than live operational data. Of the five
+ * non-RESTRICT inbound constraints, three are counted below.
  * The #1791 count (`unit_populations`) is itself `RESTRICT` and stops the
  * delete at the database, so it is counted here to refuse it with a reason
  * instead.
@@ -75,7 +73,7 @@ class UnitDeletionService
                 // Another delete won the lock after the caller bound the route.
                 // Nothing is left to count or destroy; report a clear impact,
                 // the same success the old delete on a vanished row produced.
-                return new UnitDeletionImpact(0, 0, 0, 0, 0, 0);
+                return new UnitDeletionImpact(0, 0, 0, 0, 0);
             }
 
             $freshScope = app(AccessService::class)->freshUncachedAccessibleUnitIds($actor);
@@ -99,7 +97,6 @@ class UnitDeletionService
     {
         return new UnitDeletionImpact(
             children: $unit->children()->count(),
-            tickets: Ticket::query()->where('unit_id', $unit->id)->count(),
             // RESTRICT. Only leaf units own a row (unique on unit + year).
             populations: DB::table('unit_populations')
                 ->where('unit_id', $unit->id)
@@ -108,7 +105,7 @@ class UnitDeletionService
             // SET NULL. #838 and #917 spent two issues deciding who owns a
             // null-unit todo; a delete must not manufacture more of them.
             todos: Todo::query()->where('unit_id', $unit->id)->count(),
-            // CASCADE — the only one of the six that destroys the row outright.
+            // CASCADE — the only one of the five that destroys the row outright.
             // `user_units` has a unique index on (user_id, unit_id), so a plain
             // count is already the number of distinct accounts.
             accounts: DB::table('user_units')->where('unit_id', $unit->id)->count(),

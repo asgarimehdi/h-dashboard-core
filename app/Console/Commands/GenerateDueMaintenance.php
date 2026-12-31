@@ -3,17 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Models\MaintenanceSchedule;
-use App\Models\Ticket;
+use App\Models\Todo;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class GenerateDueMaintenance extends Command
 {
-    protected $signature = 'maintenance:generate-due {--dry-run : فقط نمایش موارد سررسید شده، بدون ایجاد تیکت}';
+    protected $signature = 'maintenance:generate-due {--dry-run : فقط نمایش موارد سررسید شده، بدون ایجاد وظیفه}';
 
-    protected $description = 'Generate due maintenance tickets from preventive maintenance schedules';
+    protected $description = 'Generate due maintenance todos from preventive maintenance schedules';
 
     public function handle(): int
     {
@@ -27,8 +26,9 @@ class GenerateDueMaintenance extends Command
         $totalDue = MaintenanceSchedule::query()->where($dueWhere)->count();
 
         // Issue #876 (guard): a schedule without a unit can never produce a
-        // ticket — `tickets.unit_id` is NOT NULL — and letting one reach
-        // Ticket::create() used to abort the whole nightly run with a 23502
+        // todo — a unit-less todo belongs to its creator and this writer has
+        // none, so it would be invisible — and letting one reach
+        // Todo::create() used to abort the whole nightly run with a 23502
         // and starve every schedule after it. Unit-less rows come from
         // org-wide schedules and from the unit-delete FK (set null); until
         // the product rule for them is decided they are skipped, and the
@@ -40,11 +40,11 @@ class GenerateDueMaintenance extends Command
         $this->line("  Found {$totalDue} maintenance schedule(s) due.");
 
         if ($skippedNoUnit > 0) {
-            $this->warn("  Skipping {$skippedNoUnit} schedule(s) without a unit — a maintenance ticket requires a unit.");
+            $this->warn("  Skipping {$skippedNoUnit} schedule(s) without a unit — a maintenance todo requires a unit.");
         }
 
         if ($dryRun) {
-            $this->warn('  Dry run — no tickets were created.');
+            $this->warn('  Dry run — no todos were created.');
             $this->info('Maintenance task generation complete.');
 
             return 0;
@@ -70,7 +70,7 @@ class GenerateDueMaintenance extends Command
             }
         }
 
-        $this->line("  Created {$created} maintenance ticket(s).");
+        $this->line("  Created {$created} maintenance todo(s).");
 
         if ($failed > 0) {
             $this->error("  {$failed} schedule(s) failed — see the log.");
@@ -85,18 +85,17 @@ class GenerateDueMaintenance extends Command
     }
 
     /**
-     * Create the ticket for one due schedule (or advance it past an
-     * already-open ticket). Returns true when a ticket was created.
+     * Create the todo for one due schedule (or advance it past an
+     * already-open todo). Returns true when a todo was created.
      */
     private function processSchedule(MaintenanceSchedule $schedule): bool
     {
         // Issue #1610: the guard below and the insert are two statements, so
         // two overlapping runs — a manual run racing the scheduled one, or a
         // run that outlived the scheduler's `withoutOverlapping` window — both
-        // read "no open ticket" and both write one. The row lock is what makes
+        // read "no open todo" and both write one. The row lock is what makes
         // the pair atomic: the second run waits here, then its guard sees the
-        // ticket the first run committed. Same pattern as the sibling writer
-        // GenerateRecurringTodos (#1278). This is inside the per-schedule
+        // todo the first run committed. This is inside the per-schedule
         // transaction that handle() opens, so the lock lives until commit.
         /** @var MaintenanceSchedule|null $locked */
         $locked = MaintenanceSchedule::query()->whereKey($schedule->id)->lockForUpdate()->first();
@@ -108,34 +107,34 @@ class GenerateDueMaintenance extends Command
 
         // Issue #876 (race): the unit can be nulled between the due read and
         // acquiring the row lock (e.g. the unit is deleted by an overlapping
-        // run). Skip instead of reaching Ticket::create() with a null unit.
+        // run). Skip instead of reaching Todo::create() with a null unit.
         if ($locked->unit_id === null) {
             return false;
         }
 
         // Issue #2328: re-check due-ness under the lock. The due set was read
         // without a lock, so an overlapping run may have already created the
-        // ticket and advanced `next_due_at` before this run acquired the row.
+        // todo and advanced `next_due_at` before this run acquired the row.
         // Returning early keeps this run from advancing the schedule a second
         // time and silently skipping an occurrence.
         if (! $locked->isDue()) {
             return false;
         }
 
-        // Issue #533: idempotency guard — skip if an open ticket already exists
+        // Issue #533: idempotency guard — skip if an open todo already exists
         // for this schedule (prevents duplicates on scheduler overlap or crash).
         // The guard key is now *(schedule id, open, current cycle)*: each
-        // generated ticket records the `schedule_id` that produced it, so two
+        // generated todo records the `schedule_id` that produced it, so two
         // same-title schedules in one unit no longer starve each other.
-        // `status != 'completed'` and the window stay shared outer predicates:
-        // they bound the guard to "this cycle already produced a ticket" — a
-        // rejected ticket is still this cycle's ticket (re-creating it in the
-        // window would be a duplicate), while a long-open ticket from an older
+        // `is_completed = false` and the window stay shared outer predicates:
+        // they bound the guard to "this cycle already produced a todo" — a
+        // completed todo is still this cycle's todo (re-creating it in the
+        // window would be a duplicate), while a long-open todo from an older
         // cycle must not block the next legitimate generation.
         //
         // Issue #2147: the window is `min(24h, period / 2)` — strictly smaller
         // than the cadence period. It used to be a flat 24h, which for a daily
-        // schedule equals the whole period: yesterday's 03:00 ticket was still
+        // schedule equals the whole period: yesterday's 03:00 todo was still
         // inside the window at today's 03:00 run, so every other day was
         // skipped and the programme silently ran at half cadence. A window
         // smaller than the period keeps the guard scoped to the occurrence that
@@ -144,28 +143,28 @@ class GenerateDueMaintenance extends Command
         // Issue #876: `unit_id` is guaranteed non-null here — unit-less
         // schedules are filtered out in handle() — so this guard can actually
         // match. (With a null unit it compiled to `IS NULL`, which can never
-        // match the NOT NULL `tickets.unit_id` column and was vacuous.)
-        // Rows with `schedule_id IS NULL` — tickets written before the identity
-        // column existed, or tickets whose schedule was later deleted (the FK is
+        // match a unit-less row and was vacuous.)
+        // Rows with `schedule_id IS NULL` — todos written before the identity
+        // column existed, or todos whose schedule was later deleted (the FK is
         // `set null`) — keep the old unit/subject match. That fallback is
         // permanent, not temporary: it is hard-bound to NULL-identity rows, so it
-        // can never hide a post-fix ticket, and it only causes a narrow skip,
+        // can never hide a post-fix todo, and it only causes a narrow skip,
         // never a duplicate.
-        $existingTicket = Ticket::query()
-            ->where('status', '!=', 'completed')
+        $existingTodo = Todo::query()
+            ->where('is_completed', false)
             ->where('created_at', '>=', now()->subSeconds($this->guardWindowSeconds($locked)))
             ->where(function ($q) use ($locked) {
                 $q->where('schedule_id', $locked->id)
                     ->orWhere(function ($legacy) use ($locked) {
                         $legacy->whereNull('schedule_id')
                             ->where('unit_id', $locked->unit_id)
-                            ->where('subject', $locked->title);
+                            ->where('title', $locked->title);
                     });
             })
             ->exists();
 
-        if ($existingTicket) {
-            $this->warn("  Skipping schedule #{$locked->id} — open ticket already exists.");
+        if ($existingTodo) {
+            $this->warn("  Skipping schedule #{$locked->id} — open todo already exists.");
             // Still advance the schedule to avoid getting stuck — safe because
             // the due-ness re-check above guarantees it is still due here and
             // an already-advanced schedule has already returned early.
@@ -174,16 +173,10 @@ class GenerateDueMaintenance extends Command
             return false;
         }
 
-        Ticket::create([
-            'ticket_code' => 'T-'.strtoupper(Str::random(8)),
-            'subject' => $locked->title,
-            'content' => 'Generated from maintenance schedule #'.$locked->id,
-            'status' => 'created',
-            // #954: the app vocabulary is Ticket::PRIORITIES (three
-            // values). `medium` passed the DB CHECK but no report reads
-            // it — this unattended nightly writer must stay inside the
-            // buckets every aggregation has.
-            'priority' => 'normal',
+        Todo::create([
+            'title' => $locked->title,
+            'start_at' => now(),
+            'is_completed' => false,
             'unit_id' => $locked->unit_id,
             'schedule_id' => $locked->id,
         ]);
@@ -213,9 +206,9 @@ class GenerateDueMaintenance extends Command
     }
 
     /**
-     * Whether the guard should treat a ticket as belonging to the current
+     * Whether the guard should treat a todo as belonging to the current
      * occurrence. Issue #2147: half the cadence period, capped at one day, so
-     * the window is always strictly smaller than the period — a ticket from
+     * the window is always strictly smaller than the period — a todo from
      * the previous occurrence can never block the next one, while a rerun (or
      * scheduler overlap) of this occurrence is still suppressed.
      */

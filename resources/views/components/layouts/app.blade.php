@@ -40,7 +40,7 @@
            units/map                -> leaflet core + leaflet.draw
            reports/map-no-boundary  -> leaflet core
            activity-log/index, reports/advanced, reports/todos,
-           tickets/inbox, tickets/monitoring, todo/todo
+           todo/todo
                                     -> jalalidatepicker
          Two rules for whoever moves the next library:
          1. It goes on the HOST page, never inside `maps/map.blade.php` — the
@@ -247,23 +247,10 @@
                 </x-menu-sub>
                 @endcan
 
-                {{-- مدیریت تیکت‌ها --}}
-                @canany(['create_ticket', 'view_assigned_tickets', 'view_all_tickets', 'calendar'])
-                <x-menu-sub title="مدیریت تیکت‌ها" icon="o-ticket">
-                    @can('create_ticket')
-                    <x-menu-item title="تیکت جدید" icon="o-plus-circle" link="/tickets/new" wire:navigate />
-                    @endcan
-                    @can('view_assigned_tickets')
-                    <x-menu-item title="صندوق تیکت‌ها" icon="o-inbox" link="/tickets/inbox" wire:navigate />
-                    @endcan
-                    @can('view_all_tickets')
-                    <x-menu-item title="مانیتورینگ" icon="o-chart-bar" link="/monitoring" wire:navigate />
-                    @endcan
-                    @can('calendar')
-                    <x-menu-item title="تقویم" icon="o-calendar-days" link="/todo" wire:navigate />
-                    @endcan
-                </x-menu-sub>
-                @endcanany
+                {{-- تقویم وظایف --}}
+                @can('calendar')
+                <x-menu-item title="تقویم" icon="o-calendar-days" link="/todo" wire:navigate />
+                @endcan
 
                 {{-- مدیریت سازمان --}}
                 @canany(['organization', 'kargozini', 'view_hr_dashboard', 'manage_org_chart', 'manage_personnel'])
@@ -324,7 +311,6 @@
                     <x-menu-item title="گزارش پرسنل" icon="o-users" link="/reports/persons" wire:navigate />
                     <x-menu-item title="گزارش وظایف" icon="o-check-circle" link="/reports/todos" wire:navigate />
                     <x-menu-item title="نقاط فاقد مرز" icon="o-no-symbol" link="/reports/map-no-boundary" wire:navigate />
-                    <x-menu-item title="گزارش تیکت‌ها" icon="o-ticket" link="/reports/tickets" wire:navigate />
                     @endcan
                     @can('manage_users')
                     <x-menu-item title="گزارش فعالیت" icon="o-clock" link="/activity-log" wire:navigate />
@@ -348,13 +334,6 @@
                 @endcanany
 
                 <x-menu-separator />
-
-                {{-- راهنما و پشتیبانی --}}
-                <x-menu-separator />
-                <x-menu-sub title="راهنما و پشتیبانی" icon="o-question-mark-circle">
-                    <x-menu-item title="گزارش خطا" icon="o-beaker" link="/tickets/new?category=bug" wire:navigate />
-                    <x-menu-item title="تماس با پشتیبانی" icon="o-chat-bubble-left-right" link="/tickets/new?category=support" wire:navigate />
-                </x-menu-sub>
 
                 {{-- حساب کاربری --}}
                 <x-menu-item title="پروفایل من" icon="o-user-circle" link="/profile" wire:navigate />

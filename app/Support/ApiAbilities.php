@@ -40,10 +40,6 @@ final class ApiAbilities
      */
     public const MAP = [
         'organization' => ['units:read', 'units:write', 'gis:read'],
-        'view_assigned_tickets' => ['tickets:read'],
-        'view_all_tickets' => ['tickets:read'],
-        'create_ticket' => ['tickets:write'],
-        'manage_unit_tickets' => ['tickets:write'],
         'kargozini' => ['persons:read'],
         'manage_personnel' => ['persons:read', 'persons:write', 'reports:read'],
         'calendar' => ['todos:read', 'todos:write'],
@@ -80,7 +76,6 @@ final class ApiAbilities
     private const ORDER = [
         'notifications:read', 'notifications:write',
         'units:read', 'units:write',
-        'tickets:read', 'tickets:write',
         'persons:read', 'persons:write',
         'todos:read', 'todos:write',
         'hr:read',

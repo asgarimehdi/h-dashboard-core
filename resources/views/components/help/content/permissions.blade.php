@@ -24,14 +24,10 @@
 
     <div class="border-t border-base-200 pt-6">
         <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-ticket" class="w-5 h-5 text-warning" />
-            تیکتینگ و وظایف
+            <x-icon name="o-calendar-days" class="w-5 h-5 text-warning" />
+            وظایف
         </h4>
         <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="badge badge-outline">create_ticket</span> <span class="text-base-content/70">ثبت تیکت جدید</span>
-            <span class="badge badge-outline">view_assigned_tickets</span> <span class="text-base-content/70">مشاهده تیکت‌های ارجاع‌شده به خود</span>
-            <span class="badge badge-outline">view_all_tickets</span> <span class="text-base-content/70">مانیتورینگ کل تیکت‌ها</span>
-            <span class="badge badge-outline">manage_unit_tickets</span> <span class="text-base-content/70">مدیریت و ارجاع تیکت‌های واحد</span>
             <span class="badge badge-outline">calendar</span> <span class="text-base-content/70">تقویم کارها (وظایف)</span>
         </div>
     </div>

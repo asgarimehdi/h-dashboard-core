@@ -27,9 +27,9 @@ use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
  *
  * Canonical headers are the export's own (`app/Exports/UnitsExport.php`):
  * `id`, `name`, `unit_type`, `province`, `county`, `parent_name`, `full_path`,
- * `depth`, `status`, `is_active`, `can_receive_tickets`, `description`, `lat`,
- * `lng`. The Persian export labels («شناسه»، «نام واحد»، …) are accepted as
- * aliases, so an exported file imports back without hand-editing; an unknown
+ * `depth`, `status`, `is_active`, `description`, `lat`, `lng`. The Persian
+ * export labels («شناسه»، «نام واحد»، …) are accepted as aliases, so an
+ * exported file imports back without hand-editing; an unknown
  * header rejects every row instead of being silently dropped (the issue's
  * maintenance note).
  *
@@ -41,7 +41,7 @@ use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
  * - an existing path is an upsert (fields, type, region, parent, status),
  *   not a skip;
  * - the gate is ministry/admin (`import-units` in AppServiceProvider);
- * - `is_active`, `can_receive_tickets`, `description`, `lat`/`lng` are part of
+ * - `is_active`, `description`, `lat`/`lng` are part of
  *   the contract even though the export does not emit them.
  *
  * ## Parent resolution and cycles
@@ -85,7 +85,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
         'lat',
         'lng',
         'is_active',
-        'can_receive_tickets',
     ];
 
     /**
@@ -105,7 +104,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
         'depth' => ['سطح', 'depth'],
         'status' => ['وضعیت', 'status'],
         'is_active' => ['فعال', 'is_active'],
-        'can_receive_tickets' => ['پذیرش تیکت', 'can_receive_tickets'],
         'description' => ['توضیحات', 'description'],
         'lat' => ['عرض جغرافیایی', 'lat'],
         'lng' => ['طول جغرافیایی', 'lng'],
@@ -774,12 +772,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
             return $error($activeError);
         }
 
-        [$canReceiveTickets, $ticketsError] = $this->resolveBoolean($data['can_receive_tickets'] ?? null);
-
-        if ($ticketsError !== null) {
-            return $error($ticketsError);
-        }
-
         if ($data['description'] !== null && mb_strlen((string) $data['description']) > self::DESCRIPTION_MAX) {
             return $error('ستون توضیحات بیش از حد مجاز است');
         }
@@ -849,7 +841,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
                     $regionId,
                     $parentId,
                     $isActive,
-                    $canReceiveTickets ?? false,
                     $data,
                     $lat,
                     $lng,
@@ -894,7 +885,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
                 $regionId,
                 $parentId === 'pending' ? null : $parentId,
                 $isActive,
-                $canReceiveTickets ?? false,
                 $data,
                 $lat,
                 $lng,
@@ -939,7 +929,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
         ?int $regionId,
         ?int $parentId,
         bool $isActive,
-        bool $canReceiveTickets,
         array $data,
         ?float $lat,
         ?float $lng,
@@ -953,7 +942,6 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
             'lat' => $lat,
             'lng' => $lng,
             'is_active' => $isActive,
-            'can_receive_tickets' => $canReceiveTickets,
         ];
     }
 

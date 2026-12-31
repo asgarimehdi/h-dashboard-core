@@ -7,13 +7,13 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
- * Display label for the actor behind a ticket / activity row (issue #906).
+ * Display label for the actor behind an activity row (issue #906).
  *
  * `User` soft-deletes, so EVERY `$model->user` is nullable in practice —
  * regardless of whether the foreign key itself is nullable. Two independent
  * producers reach that state, and they must not be conflated:
  *
- *  - `user_id` is genuinely null → a system-generated row, e.g. the ticket
+ *  - `user_id` is genuinely null → a system-generated row, e.g. the todo
  *    `maintenance:generate-due` writes for an overdue maintenance schedule.
  *  - `user_id` still points at a row, but that `User` is soft-deleted → a real
  *    person whose account was deactivated by an admin.
@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  */
 final class ActorLabel
 {
-    /** Label for a row with no creator at all (a system-generated ticket). */
+    /** Label for a row with no creator at all (a system-generated row). */
     public const SYSTEM = 'سیستم';
 
     /** Label for a row whose creator account was soft-deleted. */
@@ -86,7 +86,7 @@ final class ActorLabel
 
     /**
      * Eager-load constraint for a `user` relation, used as:
-     *   `Ticket::with(['user' => fn ($q) => ActorLabel::eagerLoadActor($q)])`
+     *   `Todo::with(['user' => fn ($q) => ActorLabel::eagerLoadActor($q)])`
      *
      * Keeps soft-deleted users in the result — equivalent to `withTrashed()`,
      * which `SoftDeletingScope::addWithTrashed()` registers as the macro

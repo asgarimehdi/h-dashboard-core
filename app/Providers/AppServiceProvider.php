@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Models\ActivityLog;
 use App\Models\Person;
-use App\Models\Ticket;
 use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
@@ -70,7 +69,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // #1729: Livewire funnels every server-side action (import previews,
-        // global search, GIS, bulk ticket actions) through one update
+        // global search, GIS, bulk actions) through one update
         // endpoint. Its default route carries only the `web` group, so a single
         // client can loop expensive actions with no budget — guests included,
         // because /login is itself a Livewire component. This is an
@@ -191,7 +190,7 @@ class AppServiceProvider extends ServiceProvider
         // `components/help/modal.blade.php`; no `help-content:` alias is
         // registered here (#1535 — one registry, not four).
 
-        // Invalidate report caches on Todo/Ticket changes (Issue #320)
+        // Invalidate report caches on Todo changes (Issue #320)
         $invalidate = function (array $namespaces) {
             $cache = app(CacheInvalidationServiceInterface::class);
             $cache->batch(function () use ($namespaces, $cache) {
@@ -212,11 +211,6 @@ class AppServiceProvider extends ServiceProvider
         Todo::updated(fn () => $invalidate($todoNamespaces));
         Todo::deleted(fn () => $invalidate($todoNamespaces));
 
-        $ticketNamespaces = ['report_tickets', 'gis', 'calendar', 'dashboard', 'tools_stats'];
-        Ticket::created(fn () => $invalidate($ticketNamespaces));
-        Ticket::updated(fn () => $invalidate($ticketNamespaces));
-        Ticket::deleted(fn () => $invalidate($ticketNamespaces));
-
         // Invalidate units report + hierarchy + GIS + HR caches on Unit changes (Issues #340, #372, #391)
         $unitNamespaces = ['report_units', 'unit_hierarchy', 'gis', 'hr_stats'];
         Unit::created(fn () => $invalidate($unitNamespaces));
@@ -227,7 +221,7 @@ class AppServiceProvider extends ServiceProvider
         // and type counts under `activity_log`, and the tools page caches its
         // counts under `tools_stats`. User creation/deletion, a Person moving
         // units (or being created/deleted), and any ActivityLog write must
-        // bump them. This wiring lives here — beside the Ticket/Unit wiring —
+        // bump them. This wiring lives here — beside the Todo/Unit wiring —
         // so Person.php stays untouched for #1347. Known gap, accepted with
         // the 5-minute TTL bound: user↔unit pivot syncs in Blade
         // (users/index, kargozini/person) fire no model event.

@@ -130,7 +130,7 @@ return [
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
         // Issue #1907: union of every WithFileUploads `mimes:` rule in this app
-        // (ticket create/inbox, person/unit imports, backup restore).
+        // (person/unit imports, backup restore).
         // Extend this list whenever a new upload component is added.
         'rules' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf,zip,rar,docx,xlsx,xls,csv', 'max:12288'],
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'

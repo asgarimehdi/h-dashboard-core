@@ -1,30 +1,23 @@
 // @ts-check
 /**
- * Dashboard + HR-dashboard Highcharts moved out of `@script` blocks
+ * HR-dashboard Highcharts moved out of its `@script` block
  * (#1352, Step 3 / R3).
  *
  * WHY THIS EXISTS
  * ---------------
  * No `@script` body can execute under the CSP-safe Alpine build (the
- * CSP expression parser cannot parse Livewire's IIFE wrapper). Both
- * bodies are plain JS that only ever ran because `@script` evaluated
- * them outside the parser; they move here verbatim, with mechanical
+ * CSP expression parser cannot parse Livewire's IIFE wrapper). The
+ * body is plain JS that only ever ran because `@script` evaluated
+ * it outside the parser; it moves here verbatim, with mechanical
  * translations:
  *
- * - Dashboard: `@json($this->ticketChartData)` /
- *   `@json($this->ticketStatusData)` become one inert JSON block
- *   (`#dashboard-chart-data`) rendered inside the component root,
- *   next to the chart containers. Each render re-reads the block,
- *   so a theme switch after a morph paints the fresh payload —
- *   the same direction the #1042 report pattern already chose
- *   (the original re-used the init-time literal).
  * - HR: the chart payload is an inert JSON block (`#hr-chart-data`)
  *   rendered inside the component root, next to the chart containers.
  *   The `morphed` hook re-reads that block only — never the server.
  *   A request inside a `morphed` hook re-morphs and loops (#1499):
  *   the morph wipes the chart SVG, so the repaint itself is mandatory.
- * - Both `theme-changed` window listeners are once-guarded: the
- *   module re-runs setup on every navigation, while the originals
+ * - The `theme-changed` window listener is once-guarded: the
+ *   module re-runs setup on every navigation, while the original
  *   registered once per `@script` evaluation.
  *
  * Entry points mirror map-pages.js: bootstrap calls
@@ -38,160 +31,6 @@ const themeListenersRegistered = new Set();
 const hrHooksRegistered = new Set();
 /** @type {any} */
 let hrChartData = null;
-
-/* ---------------- main dashboard: ticket charts ---------------- */
-
-/** @type {Record<string, string>} */
-const statusLabels = {
-  created: 'جدید',
-  accepted: 'پذیرفته شده',
-  completed: 'تکمیل شده',
-  forwarded: 'ارجاع شده',
-  rejected: 'رد شده',
-};
-
-// #1224: series colours follow the active theme family. daisyUI's
-// `color-scheme` is the same light/dark signal App\Support\ThemeFamilies
-// uses, so a newly enabled theme needs no entry here. The old hard-coded
-// sky-500 line measured 2.74:1 on the light poles (below the 3:1
-// non-text minimum); the pairs below clear 4:1 on every enabled theme.
-const CHART_COLORS = {
-  light: {
-    trend: '#0284c7',
-    created: '#2563eb',
-    accepted: '#b45309',
-    completed: '#15803d',
-    forwarded: '#6d28d9',
-    rejected: '#b91c1c',
-    text: '#3f3f46',
-  },
-  dark: {
-    trend: '#38bdf8',
-    created: '#60a5fa',
-    accepted: '#fbbf24',
-    completed: '#4ade80',
-    forwarded: '#a78bfa',
-    rejected: '#f87171',
-    text: '#d4d4d8',
-  },
-};
-
-/** @returns {Record<string, string>} */
-function chartPalette() {
-  const style = getComputedStyle(document.documentElement);
-  const scheme = (style.colorScheme || '').includes('dark') ? 'dark' : 'light';
-  return {
-    ...CHART_COLORS[scheme],
-    text: style.getPropertyValue('--color-base-content').trim() || CHART_COLORS[scheme].text,
-  };
-}
-
-/**
- * @param {() => void} callback
- * @param {number} [attempts]
- */
-function waitForHighcharts(callback, attempts = 0) {
-  if (typeof window.Highcharts !== 'undefined') {
-    configureHighcharts(window.Highcharts);
-    callback();
-    return;
-  }
-  if (attempts > 100) {
-    console.error('Highcharts failed to load');
-    return;
-  }
-  setTimeout(() => waitForHighcharts(callback, attempts + 1), 50);
-}
-
-/** @param {HTMLElement} container */
-function destroyChartEl(container) {
-  if (!container || typeof Highcharts === 'undefined') {
-    return;
-  }
-  const existing = Highcharts.charts?.find((c) => c && c.renderTo === container);
-  if (existing) {
-    /** @type {any} */ (existing).destroy();
-  }
-  container.innerHTML = '';
-}
-
-function renderTicketCharts() {
-  waitForHighcharts(() => {
-    const block = document.getElementById('dashboard-chart-data');
-    let payload;
-    try {
-      payload = block ? JSON.parse(block.textContent || '{}') : {};
-    } catch {
-      payload = {};
-    }
-    const trendData = payload.trend || {};
-    const statusData = payload.status || {};
-    const palette = chartPalette();
-
-    const trendContainer = document.getElementById('ticketTrendChart');
-    const statusContainer = document.getElementById('ticketStatusChart');
-
-    if (!trendContainer || !statusContainer) {
-      return;
-    }
-
-    destroyChartEl(trendContainer);
-    destroyChartEl(statusContainer);
-
-    Highcharts.chart(trendContainer, {
-      chart: { type: 'areaspline', backgroundColor: 'transparent' },
-      title: { text: null },
-      credits: { enabled: false },
-      xAxis: {
-        categories: trendData.categories?.length ? trendData.categories : ['بدون داده'],
-        labels: { style: { fontSize: '10px' } },
-      },
-      yAxis: { title: { text: 'تعداد' }, min: 0, allowDecimals: false },
-      plotOptions: {
-        areaspline: {
-          fillColor: {
-            linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-            stops: [
-              [0, Highcharts.color(palette.trend).setOpacity(0.3).get('rgba')],
-              [1, Highcharts.color(palette.trend).setOpacity(0.05).get('rgba')],
-            ],
-          },
-          lineColor: palette.trend,
-          marker: { enabled: false },
-        },
-      },
-      series: [{ name: 'تیکت‌ها', data: trendData.series?.length ? trendData.series : [0], color: palette.trend }],
-      legend: { enabled: false },
-    });
-
-    const pieData = Object.keys(statusData).length
-      ? Object.entries(statusData).map(([key, val]) => ({
-          name: statusLabels[key] || key,
-          y: val,
-          color: palette[key] || '#6b7280',
-        }))
-      : [{ name: 'بدون داده', y: 0, color: '#6b7280' }];
-
-    Highcharts.chart(statusContainer, {
-      chart: { type: 'pie', backgroundColor: 'transparent' },
-      title: { text: null },
-      credits: { enabled: false },
-      plotOptions: {
-        pie: {
-          innerSize: '55%',
-          dataLabels: {
-            enabled: true,
-            format: '<b>{point.name}</b>: {point.y}',
-            // Highcharts defaults to #333 with a white halo —
-            // unreadable on the dark poles.
-            style: { color: palette.text, textOutline: 'none' },
-          },
-        },
-      },
-      series: [{ name: 'تیکت‌ها', data: pieData }],
-    });
-  });
-}
 
 /* ---------------- HR dashboard: bar charts ---------------- */
 
@@ -386,15 +225,6 @@ function setupHrCharts() {
 }
 
 export function setupDashboardCharts() {
-  if (document.getElementById('dashboard-chart-data')) {
-    // Runs on full page load and Livewire wire:navigate.
-    renderTicketCharts();
-    if (!themeListenersRegistered.has('dashboard')) {
-      themeListenersRegistered.add('dashboard');
-      // maryUI x-theme-toggle dispatches this bubbling CustomEvent on switch.
-      window.addEventListener('theme-changed', renderTicketCharts);
-    }
-  }
   setupHrCharts();
 }
 

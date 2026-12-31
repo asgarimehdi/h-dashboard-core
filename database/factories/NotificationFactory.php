@@ -17,10 +17,10 @@ class NotificationFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'type' => fake()->randomElement(['ticket_created', 'ticket_forwarded', 'ticket_completed', 'todo_assigned']),
+            'type' => fake()->randomElement(['todo_assigned', 'maintenance_due', 'system_notice']),
             'title' => fake()->sentence(4),
             'body' => fake()->optional(0.8)->sentence(8),
-            'icon' => fake()->randomElement(['o-bell', 'o-check', 'o-ticket', 'o-information-circle']),
+            'icon' => fake()->randomElement(['o-bell', 'o-check', 'o-information-circle']),
             'color' => fake()->randomElement(['text-info', 'text-success', 'text-warning', 'text-error']),
             'url' => fake()->optional(0.7)->url(),
             'data' => fake()->optional(0.6)->words(3),

@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Console\Commands\GenerateDueMaintenance;
 use App\Models\MaintenanceSchedule;
-use App\Models\Ticket;
+use App\Models\Todo;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -26,7 +26,7 @@ class GenerateDueMaintenanceCommandTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_due_schedule_creates_ticket_and_bumps_next_due(): void
+    public function test_due_schedule_creates_todo_and_bumps_next_due(): void
     {
         $unit = Unit::create(['name' => 'Ward A']);
         $schedule = MaintenanceSchedule::create([
@@ -38,20 +38,16 @@ class GenerateDueMaintenanceCommandTest extends TestCase
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
-        $ticket = Ticket::first();
-        $this->assertEquals('HVAC inspection', $ticket->subject);
-        $this->assertEquals('created', $ticket->status);
+        $this->assertDatabaseCount('todos', 1);
+        $todo = Todo::first();
+        $this->assertEquals('HVAC inspection', $todo->title);
+        $this->assertFalse($todo->is_completed);
 
-        // #906: the command writes no `user_id`, and `tickets.user_id` is
-        // nullable on purpose. This is what makes the ticket creator cell
-        // resolve to null on /tickets/inbox and /tickets/monitoring — pin the
-        // contract so the null-safe cell stays load-bearing instead of
-        // incidental.
-        $this->assertNull($ticket->user_id);
+        // The command writes no `user_id`; the todo belongs to its unit.
+        $this->assertNull($todo->user_id);
 
         $schedule->refresh();
         $this->assertNotNull($schedule->last_generated_at);
@@ -72,10 +68,10 @@ class GenerateDueMaintenanceCommandTest extends TestCase
             ->expectsOutputToContain('Found 0 maintenance schedule(s) due')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseCount('todos', 0);
     }
 
-    public function test_dry_run_creates_no_ticket(): void
+    public function test_dry_run_creates_no_todo(): void
     {
         $unit = Unit::create(['name' => 'Ward C']);
         MaintenanceSchedule::create([
@@ -89,14 +85,14 @@ class GenerateDueMaintenanceCommandTest extends TestCase
             ->expectsOutputToContain('Dry run')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseCount('todos', 0);
     }
 
     /**
-     * Issue #533: running the command twice should not create duplicate tickets
-     * when an open ticket already exists for the same schedule.
+     * Issue #533: running the command twice should not create duplicate todos
+     * when an open todo already exists for the same schedule.
      */
-    public function test_does_not_create_duplicate_when_open_ticket_exists(): void
+    public function test_does_not_create_duplicate_when_open_todo_exists(): void
     {
         $unit = Unit::create(['name' => 'Ward D']);
         $schedule = MaintenanceSchedule::create([
@@ -107,21 +103,21 @@ class GenerateDueMaintenanceCommandTest extends TestCase
             'next_due_at' => now()->subDay(),
         ]);
 
-        // First run — creates a ticket
+        // First run — creates a todo
         $this->artisan('maintenance:generate-due')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
 
         // Manually reset the schedule to make it due again (simulates scheduler overlap)
         $schedule->update(['next_due_at' => now()->subDay(), 'last_generated_at' => now()->subDay()]);
 
-        // Second run — should SKIP (open ticket already exists), no duplicate created
+        // Second run — should SKIP (open todo already exists), no duplicate created
         $this->artisan('maintenance:generate-due')
             ->assertExitCode(0);
 
-        // Still only 1 ticket — no duplicate
-        $this->assertDatabaseCount('tickets', 1);
+        // Still only 1 todo — no duplicate
+        $this->assertDatabaseCount('todos', 1);
         // Schedule should still be advanced even though we skipped
         $schedule->refresh();
         $this->assertTrue($schedule->next_due_at->isFuture());
@@ -129,10 +125,10 @@ class GenerateDueMaintenanceCommandTest extends TestCase
 
     /**
      * Issue #1610: a rerun that starts after the first run committed must take
-     * the "open ticket already exists" branch — no second ticket — and must
+     * the "open todo already exists" branch — no second todo — and must
      * still advance the schedule so it cannot get stuck due forever.
      */
-    public function test_rerun_after_a_committed_run_creates_no_second_ticket(): void
+    public function test_rerun_after_a_committed_run_creates_no_second_todo(): void
     {
         $unit = Unit::create(['name' => 'Ward J']);
         $schedule = MaintenanceSchedule::create([
@@ -144,55 +140,55 @@ class GenerateDueMaintenanceCommandTest extends TestCase
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
         // Put the schedule back in the exact state a scheduler overlap leaves
-        // behind: due again while the first run's ticket is still open.
+        // behind: due again while the first run's todo is still open.
         DB::table('maintenance_schedules')
             ->where('id', $schedule->id)
             ->update(['next_due_at' => now()->subDay()]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain("Skipping schedule #{$schedule->id} — open ticket already exists")
+            ->expectsOutputToContain("Skipping schedule #{$schedule->id} — open todo already exists")
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
 
         $schedule->refresh();
         $this->assertTrue($schedule->next_due_at->isFuture());
     }
 
     /**
-     * Issue #1610: overlapping runs must create exactly one ticket.
+     * Issue #1610: overlapping runs must create exactly one todo.
      *
-     * The guard (`Ticket::exists()`) and the insert are two statements, so a
+     * The guard (`Todo::exists()`) and the insert are two statements, so a
      * run that starts after another run passed its guard — but before it
-     * committed — still sees "no open ticket" and writes a second one. The row
+     * committed — still sees "no open todo" and writes a second one. The row
      * lock on the schedule, taken inside the per-schedule transaction, is what
      * serialises the pair: the second run waits for the first to commit, then
-     * its guard reads that committed ticket and skips.
+     * its guard reads that committed todo and skips.
      *
      * The interleaving is forced rather than hoped for, with two real database
      * sessions and a handshake (no poll-and-hope for the lock to appear):
      *
      *  - run 1 (its own process, raw PDO) opens a transaction, takes the
-     *    schedule row with `SELECT ... FOR UPDATE`, inserts its ticket, prints
+     *    schedule row with `SELECT ... FOR UPDATE`, inserts its todo, prints
      *    "locked", then commits — the exact state a scheduler overlap leaves
-     *    behind: guard passed, ticket written, nothing committed yet. The
+     *    behind: guard passed, todo written, nothing committed yet. The
      *    trailing `usleep` is only a failsafe so the holder commits and exits
      *    on its own instead of relying on the test's `finally` to kill it;
      *  - run 2 is the real command on the test's connection, started only
      *    after run 1 reports "locked".
      *
-     * With the fix run 2 waits for run 1 to commit, then sees the open ticket
+     * With the fix run 2 waits for run 1 to commit, then sees the open todo
      * and skips. Without it run 2 never waits on the guard: it writes its own
-     * ticket, and the schedule ends up with two tickets for one occurrence.
+     * todo, and the schedule ends up with two todos for one occurrence.
      *
      * Issue #2328: the holder also advances `next_due_at` like the real run
      * does before committing. Run 2 must therefore re-check due-ness under
      * the lock and leave the already-advanced schedule alone — otherwise the
-     * "open ticket exists" branch advances it a second time and silently
+     * "open todo exists" branch advances it a second time and silently
      * skips a whole occurrence.
      *
      * Holding the row lock is what proves the pair atomic: the lock is the
@@ -202,9 +198,9 @@ class GenerateDueMaintenanceCommandTest extends TestCase
      * The fixture is created over a committed side connection (not the test's
      * wrapping transaction) because the second session can only see committed
      * rows; it is removed in `finally` so later tests in this class keep
-     * counting from an empty `tickets` table.
+     * counting from an empty `todos` table.
      */
-    public function test_overlapping_runs_create_exactly_one_ticket(): void
+    public function test_overlapping_runs_create_exactly_one_todo(): void
     {
         config(['database.connections.pgsql_race' => config('database.connections.pgsql')]);
         DB::purge('pgsql_race');
@@ -226,8 +222,8 @@ $pdo->beginTransaction();
 $pdo->prepare('select id from maintenance_schedules where id = ? for update')->execute([$argv[6]]);
 $pdo->prepare('update maintenance_schedules set next_due_at = ?, last_generated_at = now() where id = ?')
     ->execute([$argv[9], $argv[6]]);
-$pdo->prepare('insert into tickets (ticket_code, subject, content, status, priority, unit_id, schedule_id, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, now(), now())')
-    ->execute([$argv[7], 'Race inspection', 'Generated from maintenance schedule #'.$argv[6], 'created', 'normal', $argv[8], $argv[6]]);
+$pdo->prepare('insert into todos (title, start_at, is_completed, unit_id, schedule_id, created_at, updated_at) values (?, now(), false, ?, ?, now(), now())')
+    ->execute(['Race inspection', $argv[8], $argv[6]]);
 echo "locked\n";
 flush();
 usleep(2_000_000);
@@ -258,7 +254,7 @@ PHP;
                 (string) $connection['username'],
                 (string) $connection['password'],
                 (string) $scheduleId,
-                'T-'.strtoupper(bin2hex(random_bytes(4))),
+                'unused', // argv[7] kept so later indexes stay stable
                 (string) $unitId,
                 $advancedDue->toDateTimeString(),
             ], base_path());
@@ -288,8 +284,8 @@ PHP;
 
             $this->assertSame(
                 1,
-                Ticket::where('unit_id', $unitId)->where('subject', 'Race inspection')->count(),
-                'Two overlapping runs wrote two maintenance tickets for one schedule (issue #1610).',
+                Todo::where('unit_id', $unitId)->where('title', 'Race inspection')->count(),
+                'Two overlapping runs wrote two maintenance todos for one schedule (issue #1610).',
             );
 
             $scheduleRow = DB::table('maintenance_schedules')->where('id', $scheduleId)->first();
@@ -313,7 +309,7 @@ PHP;
             }
 
             if ($unitId !== null) {
-                $side->table('tickets')->where('unit_id', $unitId)->delete();
+                $side->table('todos')->where('unit_id', $unitId)->delete();
             }
 
             if ($unitId !== null) {
@@ -327,7 +323,7 @@ PHP;
     /**
      * Issue #2328: a schedule whose `unit_id` is nulled after the unlocked due
      * read (e.g. the unit is deleted while an overlapping run waits on the row
-     * lock) must be skipped under the lock, not reach `Ticket::create()` with a
+     * lock) must be skipped under the lock, not reach `Todo::create()` with a
      * null unit and fail the run.
      */
     public function test_overlapping_run_skips_schedule_whose_unit_was_nulled_after_due_read(): void
@@ -400,13 +396,13 @@ PHP;
             );
 
             $this->artisan('maintenance:generate-due')
-                ->expectsOutputToContain('Created 0 maintenance ticket(s)')
+                ->expectsOutputToContain('Created 0 maintenance todo(s)')
                 ->assertExitCode(0);
 
             $holderExitCode = $holder->wait();
             $this->assertSame(0, $holderExitCode, 'The first run failed: '.$holder->getErrorOutput());
 
-            $this->assertDatabaseCount('tickets', 0);
+            $this->assertDatabaseCount('todos', 0);
 
             $scheduleRow = DB::table('maintenance_schedules')->where('id', $scheduleId)->first();
             $this->assertNull($scheduleRow->last_generated_at);
@@ -434,9 +430,9 @@ PHP;
     }
 
     /**
-     * Issue #533: after the existing ticket is completed, a new one CAN be created.
+     * Issue #533: after the existing todo is completed, a new one CAN be created.
      */
-    public function test_creates_new_ticket_after_existing_is_completed(): void
+    public function test_creates_new_todo_after_existing_is_completed(): void
     {
         $unit = Unit::create(['name' => 'Ward E']);
         $schedule = MaintenanceSchedule::create([
@@ -449,10 +445,10 @@ PHP;
 
         // First run
         $this->artisan('maintenance:generate-due')->assertExitCode(0);
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
 
-        // Complete the existing ticket
-        Ticket::where('subject', 'Generator check')->update(['status' => 'completed']);
+        // Complete the existing todo
+        Todo::where('title', 'Generator check')->update(['is_completed' => true]);
 
         // Reset schedule — use DB directly to avoid Eloquent model caching issues
         DB::table('maintenance_schedules')
@@ -462,9 +458,9 @@ PHP;
                 'last_generated_at' => now()->subDay(),
             ]);
 
-        // Second run — should create a NEW ticket (old one is completed)
+        // Second run — should create a NEW todo (old one is completed)
         $this->artisan('maintenance:generate-due')->assertExitCode(0);
-        $this->assertDatabaseCount('tickets', 2);
+        $this->assertDatabaseCount('todos', 2);
     }
 
     /**
@@ -492,11 +488,11 @@ PHP;
 
         $this->artisan('maintenance:generate-due')
             ->expectsOutputToContain('Skipping 1 schedule(s) without a unit')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
-        $this->assertEquals('HVAC inspection', Ticket::first()->subject);
+        $this->assertDatabaseCount('todos', 1);
+        $this->assertEquals('HVAC inspection', Todo::first()->title);
 
         $valid->refresh();
         $this->assertNotNull($valid->last_generated_at);
@@ -536,11 +532,11 @@ PHP;
         $this->assertNull($orphaned->unit_id);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
-        $this->assertEquals('Kept schedule', Ticket::first()->subject);
+        $this->assertDatabaseCount('todos', 1);
+        $this->assertEquals('Kept schedule', Todo::first()->title);
 
         $kept->refresh();
         $this->assertNotNull($kept->last_generated_at);
@@ -570,18 +566,18 @@ PHP;
             'next_due_at' => now()->subDay(),
         ]);
 
-        Ticket::creating(function (Ticket $ticket) {
-            if ($ticket->subject === 'Exploding schedule') {
+        Todo::creating(function (Todo $todo) {
+            if ($todo->title === 'Exploding schedule') {
                 throw new \RuntimeException('boom');
             }
         });
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(1);
 
-        $this->assertDatabaseCount('tickets', 1);
-        $this->assertEquals('Good schedule', Ticket::first()->subject);
+        $this->assertDatabaseCount('todos', 1);
+        $this->assertEquals('Good schedule', Todo::first()->title);
 
         $good->refresh();
         $this->assertNotNull($good->last_generated_at);
@@ -592,17 +588,10 @@ PHP;
         $this->assertNull($bad->last_generated_at);
     }
 
-    /**
-     * Issue #954: this command is the only UNATTENDED priority writer in the
-     * app. Its output must land inside `Ticket::PRIORITIES` — the nightly job
-     * used to write `medium`, which the DB CHECK accepts but no bucket,
-     * chart, calendar map or validation rule reads, so every generated
-     * ticket was invisible to the reporting it exists for.
-     */
-    public function test_generated_ticket_priority_is_a_reported_bucket(): void
+    public function test_generated_todo_is_open_and_linked_to_schedule(): void
     {
         $unit = Unit::create(['name' => 'Ward F']);
-        MaintenanceSchedule::create([
+        $schedule = MaintenanceSchedule::create([
             'unit_id' => $unit->id,
             'title' => 'Priority contract check',
             'frequency' => 'monthly',
@@ -612,11 +601,10 @@ PHP;
 
         $this->artisan('maintenance:generate-due')->assertExitCode(0);
 
-        $ticket = Ticket::firstOrFail();
-        $this->assertContains($ticket->priority, Ticket::PRIORITIES);
-        // `normal` is the honest mapping: matters more than `low`, less than
-        // a person's `urgent` request — and it is a bucket every report has.
-        $this->assertSame('normal', $ticket->priority);
+        $todo = Todo::firstOrFail();
+        $this->assertFalse($todo->is_completed);
+        $this->assertSame($schedule->id, $todo->schedule_id);
+        $this->assertSame($unit->id, $todo->unit_id);
     }
 
     /**
@@ -637,7 +625,7 @@ PHP;
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
         $schedule->refresh();
@@ -680,7 +668,7 @@ PHP;
     /**
      * Issue #1640: two schedules with the same title in the same unit are two
      * independent schedules. The guard must key on the schedule that produced
-     * the ticket, not on its content, or the second schedule is silently
+     * the todo, not on its content, or the second schedule is silently
      * starved every cycle while its `next_due_at` still advances.
      */
     public function test_two_same_title_schedules_in_same_unit_both_generate(): void
@@ -702,24 +690,24 @@ PHP;
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 2 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 2 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 2);
+        $this->assertDatabaseCount('todos', 2);
 
         $this->assertEqualsCanonicalizing(
             [$scheduleA->id, $scheduleB->id],
-            Ticket::all()->pluck('schedule_id')->all(),
+            Todo::all()->pluck('schedule_id')->all(),
         );
     }
 
     /**
-     * Issue #1640 (legacy fallback): a ticket written before the identity
-     * column existed carries `schedule_id = null`. The unit/subject fallback
+     * Issue #1640 (legacy fallback): a todo written before the identity
+     * column existed carries `schedule_id = null`. The unit/title fallback
      * must still stop the same cycle from producing a duplicate — the fallback
      * is a permanent safety net, not dead code.
      */
-    public function test_legacy_ticket_without_schedule_id_still_blocks_regeneration(): void
+    public function test_legacy_todo_without_schedule_id_still_blocks_regeneration(): void
     {
         $unit = Unit::create(['name' => 'Ward O']);
         $schedule = MaintenanceSchedule::create([
@@ -730,21 +718,19 @@ PHP;
             'next_due_at' => now()->subDay(),
         ]);
 
-        Ticket::create([
-            'ticket_code' => 'T-LEGACY01',
-            'subject' => 'Legacy check',
-            'content' => 'Pre-migration ticket',
-            'priority' => 'normal',
-            'status' => 'created',
+        Todo::create([
+            'title' => 'Legacy check',
+            'start_at' => now(),
+            'is_completed' => false,
             'unit_id' => $unit->id,
             // `schedule_id` intentionally left null: a pre-migration row.
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 0 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 0 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
 
         $schedule->refresh();
         $this->assertNotNull($schedule->last_generated_at);
@@ -775,23 +761,23 @@ PHP;
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 2 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 2 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 2);
+        $this->assertDatabaseCount('todos', 2);
         $this->assertEqualsCanonicalizing(
             [$scheduleA->id, $scheduleB->id],
-            Ticket::all()->pluck('schedule_id')->all(),
+            Todo::all()->pluck('schedule_id')->all(),
         );
     }
 
     /**
-     * Issue #2147 (owner decision): yesterday's open ticket does NOT block
+     * Issue #2147 (owner decision): yesterday's open todo does NOT block
      * today's occurrence. With the old flat 24h window a daily schedule fired
-     * only every other day — the 03:00 ticket from D was still inside the
+     * only every other day — the 03:00 todo from D was still inside the
      * window at D+1 03:00.
      */
-    public function test_daily_cadence_creates_a_ticket_each_day_despite_yesterdays_open_ticket(): void
+    public function test_daily_cadence_creates_a_todo_each_day_despite_yesterdays_open_todo(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-03-10 03:00:00'));
 
@@ -805,32 +791,32 @@ PHP;
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
         $schedule->refresh();
         $this->assertSame('2026-03-11 03:00:00', $schedule->next_due_at?->toDateTimeString());
 
-        // Day 2: the day-1 ticket is still open, 24h old.
+        // Day 2: the day-1 todo is still open, 24h old.
         Carbon::setTestNow(Carbon::parse('2026-03-11 03:00:00'));
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 2);
-        $this->assertSame(2, Ticket::query()->where('status', '!=', 'completed')->count());
+        $this->assertDatabaseCount('todos', 2);
+        $this->assertSame(2, Todo::query()->where('is_completed', false)->count());
 
         $schedule->refresh();
         $this->assertSame('2026-03-12 03:00:00', $schedule->next_due_at?->toDateTimeString());
     }
 
     /**
-     * Issue #2147: weekly cadence yields exactly one ticket per week — the
+     * Issue #2147: weekly cadence yields exactly one todo per week — the
      * anchor + window logic applies uniformly, it does not double up.
      */
-    public function test_weekly_cadence_creates_one_ticket_per_week(): void
+    public function test_weekly_cadence_creates_one_todo_per_week(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-03-02 03:00:00'));
 
@@ -844,27 +830,27 @@ PHP;
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
         $schedule->refresh();
         $this->assertSame('2026-03-09 03:00:00', $schedule->next_due_at?->toDateTimeString());
 
-        // A run later the same week finds nothing due — one ticket per week.
+        // A run later the same week finds nothing due — one todo per week.
         Carbon::setTestNow(Carbon::parse('2026-03-04 03:00:00'));
         $this->artisan('maintenance:generate-due')
             ->expectsOutputToContain('Found 0 maintenance schedule(s) due')
             ->assertExitCode(0);
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
 
-        // Next week's occurrence still produces its own ticket.
+        // Next week's occurrence still produces its own todo.
         Carbon::setTestNow(Carbon::parse('2026-03-09 03:00:00'));
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 2);
+        $this->assertDatabaseCount('todos', 2);
         $schedule->refresh();
         $this->assertSame('2026-03-16 03:00:00', $schedule->next_due_at?->toDateTimeString());
     }
@@ -895,10 +881,10 @@ PHP;
         Carbon::setTestNow(Carbon::parse('2026-03-11 03:00:01'));
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 2);
+        $this->assertDatabaseCount('todos', 2);
         $schedule->refresh();
         $this->assertSame('2026-03-12 03:00:00', $schedule->next_due_at?->toDateTimeString());
     }
@@ -921,10 +907,10 @@ PHP;
         ]);
 
         $this->artisan('maintenance:generate-due')
-            ->expectsOutputToContain('Created 1 maintenance ticket(s)')
+            ->expectsOutputToContain('Created 1 maintenance todo(s)')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('todos', 1);
         $schedule->refresh();
         $this->assertSame('2026-03-16 03:00:00', $schedule->next_due_at?->toDateTimeString());
     }

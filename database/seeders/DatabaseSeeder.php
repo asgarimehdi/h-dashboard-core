@@ -50,7 +50,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call([
-            UnitCapabilitySeeder::class,
             UserUnitSeeder::class,
             PermissionSeeder::class,
             RoleSeeder::class,
@@ -73,11 +72,6 @@ class DatabaseSeeder extends Seeder
         if (ActivityLogSeeder::isAllowed()) {
             $this->call(ActivityLogSeeder::class);
         }
-
-        if (TicketSeeder::isAllowed()) {
-            $this->call(TicketSeeder::class);
-        }
-
 
         $this->call([
             PersonUserSeeder::class,

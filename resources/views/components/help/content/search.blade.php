@@ -5,7 +5,7 @@
             جستجوی کلی
         </h4>
         <p class="text-sm text-base-content/70 leading-relaxed">
-            در این صفحه می‌توانید در تمام محتوای سیستم جستجو کنید: تیکت‌ها، کاربران، واحدها و وظایف.
+            در این صفحه می‌توانید در تمام محتوای سیستم جستجو کنید: کاربران، واحدها و وظایف.
         </p>
     </div>
 
@@ -19,14 +19,6 @@
             <li>• نتایج به صورت خودکار و زنده نمایش داده می‌شوند</li>
             <li>• می‌توانید روی هر نتیجه کلیک کنید تا به صفحه مربوطه بروید</li>
         </ul>
-    </div>
-
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-ticket" class="w-5 h-5 text-secondary" />
-            تیکت‌ها
-        </h4>
-        <p class="text-sm text-base-content/70">جستجو در عنوان و کد تیکت‌ها. با کلیک به صفحه صندوق ورودی هدایت می‌شوید.</p>
     </div>
 
     <div class="border-t border-base-200 pt-6">
