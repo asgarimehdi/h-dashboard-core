@@ -544,7 +544,7 @@ return new class extends Component
         // Issue #2111: `region_id`/`province_id` are client-settable and the
         // value that actually lands comes from `determineRegionId()`, so the
         // region is an authorization boundary, not just an `exists` rule — a
-        // unit filed into a region the caller cannot see pollutes the disease
+        // unit filed into a region the caller cannot see pollutes the geographic
         // aggregates and the exported county column. `RegionScope` is the ONE
         // definition, shared with Api\UnitController (FQCN on purpose: a `use`
         // import would shift this anonymous class and break its line-keyed
@@ -695,7 +695,7 @@ return new class extends Component
         // #2330: bump only AFTER the transaction committed, so a rolled-back
         // population write never invalidates the map cache for nothing.
         if ($populationChanged) {
-            app(\App\Services\CacheInvalidationServiceInterface::class)->increment('disease_maps');
+            app(\App\Services\CacheInvalidationServiceInterface::class)->increment('gis');
         }
 
         app(\App\Services\AccessService::class)->clearAllCaches();
@@ -725,7 +725,7 @@ return new class extends Component
         // #2330 (audit #2266 F6): delegated to the shared service, which
         // upserts atomically on the `(unit_id, year)` unique index — a
         // concurrent first-population save no longer dies with 23505. The
-        // cache bump for `disease_maps` lives in `saveUnit()` after commit:
+        // cache bump for `gis` lives in `saveUnit()` after commit:
         // `UnitPopulation` has no model events, and a rolled-back write must
         // not invalidate the map cache.
         return app(\App\Services\UnitPopulationService::class)->sync(
@@ -866,7 +866,6 @@ return new class extends Component
         $labels = [
             'children' => 'زیرمجموعه',
             'tickets' => 'تیکت',
-            'disease_cases' => 'پرونده بیماری',
             'populations' => 'ردیف جمعیت',
             'persons' => 'پرسنل',
             'todos' => 'وظیفه',

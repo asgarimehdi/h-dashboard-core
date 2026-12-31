@@ -841,7 +841,7 @@ class RestoreService
      * Bump every registered cache namespace once.
      *
      * A restore is a whole-DB replacement: namespaces with no model hook
-     * (`report_tickets`, `calendar`, `global_search`, the disease maps, …)
+     * (`report_tickets`, `calendar`, `global_search`, the GIS caches, …)
      * are stale too. Over-invalidation is harmless; under-invalidation is the
      * bug (#1776). {@see PruneStaleCache::NAMESPACES} is the single source of
      * truth.

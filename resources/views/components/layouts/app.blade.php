@@ -37,14 +37,11 @@
          with `@assets` (also from #1182 — see below). FullCalendar v7 is the
          one exception: it is a Vite dynamic chunk imported from the eager
          module instead (#2081 — v7 ships ESM only):
-           maps/route, maps/route2  -> leaflet core + routing-machine
            units/map                -> leaflet core + leaflet.draw
-           map/map-dashboard, maps/county, maps/unit, maps/point,
-           reports/map-no-boundary  -> leaflet core        (8 Leaflet pages total)
+           reports/map-no-boundary  -> leaflet core
            activity-log/index, reports/advanced, reports/todos,
-           tickets/inbox, tickets/monitoring, todo/todo, map/map-dashboard,
-           disease/create, disease/index, disease/patients
-                                    -> jalalidatepicker   (10 date pages total)
+           tickets/inbox, tickets/monitoring, todo/todo
+                                    -> jalalidatepicker
          Two rules for whoever moves the next library:
          1. It goes on the HOST page, never inside `maps/map.blade.php` — the
             child's asset arrives with the child, after the page's Alpine
@@ -54,7 +51,7 @@
             completes a `wire:navigate` swap. A pushed tag lands at the end of
             <body>, and on navigate Livewire morphs the body and runs Alpine
             BEFORE evaluating those scripts — measured as `L is not defined` and
-            a blank map on /dashboard -> /maps/county (#028, #1182).
+            a blank map on navigation to a map page (#028, #1182).
             FullCalendar's v7 chunk is the one other allowed shape: a dynamic
             `import()` from `todo-calendar.js` (#2081), which keeps its ~313 KB
             off the eager bundle.
@@ -286,29 +283,6 @@
                     @endcanany
                 </x-menu-sub>
                 @endcanany
-
-                {{-- بیماری‌ها (#1246) — گیت منو و گیت هر چهار روت یکی است:
-                     `role_or_permission:manage_diseases`. --}}
-                @can('manage_diseases')
-                <x-menu-sub title="بیماری‌ها" icon="o-heart">
-                    <x-menu-item title="ثبت کیس" icon="o-plus-circle" link="/disease/create" wire:navigate />
-                    <x-menu-item title="لیست کیس‌ها" icon="o-list-bullet" link="/disease" :exact="true" wire:navigate />
-                    <x-menu-item title="بیماران" icon="o-user-group" link="/disease/patients" wire:navigate />
-                    <x-menu-item title="مدیریت بیماری‌ها" icon="o-cog-6-tooth" link="/disease/manage" wire:navigate />
-                </x-menu-sub>
-                @endcan
-
-                {{-- کار با نقشه --}}
-                @can('map')
-                <x-menu-sub title="کار با نقشه" icon="o-map">
-                    <x-menu-item title="داشبورد GIS" icon="o-chart-bar" link="/map" wire:navigate />
-                    <x-menu-item title="نقشه واحدها" icon="o-building-library" link="/maps/unit" wire:navigate />
-                    <x-menu-item title="مسیر" icon="o-map" link="/maps/route" wire:navigate />
-                    <x-menu-item title="یافتن مسیر" icon="o-magnifying-glass-circle" link="/maps/route2" wire:navigate />
-                    <x-menu-item title="شهرستان‌ها" icon="o-map-pin" link="/maps/county" wire:navigate />
-                    <x-menu-item title="نقشه نقاط" icon="o-map" link="/maps/point" wire:navigate />
-                </x-menu-sub>
-                @endcan
 
                 {{-- ابزارهای مدیریتی — گیت گروه = اجتماع گیت‌های آیتم‌هاست، ولی هر
                      آیتم گیتِ همان روت خودش را نگه می‌دارد تا هیچ آیتمِ بی‌دسترسی

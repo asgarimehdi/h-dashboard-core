@@ -8,7 +8,6 @@ import { setupPageScripts } from './page-scripts';
 import { setupReportCharts } from './report-charts';
 import { setupTodoCalendar } from './todo-calendar';
 import { setupDashboardCharts } from './dashboard-charts';
-import { registerMapDashboard } from './map-dashboard';
 import { setupMapLayers } from './map-layers';
 import { registerAuthBanner } from './api-fetch';
 import { setupScopeGuard } from './scope-guard';
@@ -33,7 +32,6 @@ document.addEventListener('alpine:init', () => {
   registerMapHost(window.Alpine);
   registerAppComponents(window.Alpine);
   registerMaryComponents(window.Alpine);
-  registerMapDashboard(window.Alpine);
   // The store must exist before host-page setup subscribes to it;
   // this handler runs after registration, unlike a standalone
   // livewire:init listener, whose ordering vs alpine:init is not

@@ -55,7 +55,7 @@ class Ticket extends Model
      * `high` included) but every UI bucket, aggregation and validation rule
      * understands only these three — so this constant, not the DB, is the
      * vocabulary. The nightly `maintenance:generate-due` writer, the API
-     * rules and the map-dashboard filter all read it; a value outside it is
+     * rules all read it; a value outside it is
      * storable but reportable by nothing.
      *
      * @var array<int, string>

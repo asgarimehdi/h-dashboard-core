@@ -225,7 +225,7 @@
     border-right-color: var(--color-base-100);
 }
 
-/* ---------- leaflet-routing-machine (maps/route, maps/route2) ---------- */
+/* ---------- leaflet-routing-machine (reusable routing infra) ---------- */
 .leaflet-container.leaflet-container .leaflet-routing-container,
 .leaflet-container.leaflet-container .leaflet-routing-error {
     background-color: var(--color-base-100);
@@ -365,7 +365,7 @@
 .leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-edit-edit.leaflet-disabled { --draw-icon-pos: -210px -1px; }
 .leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-edit-remove.leaflet-disabled { --draw-icon-pos: -240px -2px; }
 
-/* ---------- maps/point filter panel (was a whole-panel invert hack) ---------- */
+/* ---------- map filter panel ---------- */
 .controls-panel {
     padding: 15px;
     background-color: color-mix(in oklab, var(--color-base-100) 88%, transparent);
@@ -398,212 +398,7 @@
     }
 }
 
-/* ---------- /map disease map theme (#2446, #2450) ----------
-   The map mirrors the global app theme into #map-container[data-map-theme]
-   (set by map-dashboard.js from `data-theme`, or the OS preference fallback
-   when no app theme is set). These scoped tokens keep the map surfaces,
-   Leaflet controls and heat overlays readable in both theme poles. */
-#map-container[data-map-theme="light"] {
-    color-scheme: light;
-    --map-surface: #ffffff;
-    --map-surface-muted: #f1f5f9;
-    --map-text: #0f172a;
-    --map-text-muted: #475569;
-    --map-border: #cbd5e1;
-    --map-accent: #2563eb;
-    --map-accent-content: #ffffff;
-    --map-overlay-bg: rgba(255, 255, 255, 0.94);
-    --map-boundary: #334155;
-    --map-anchor-fill: #ffffff;
-    --map-anchor-stroke: #1e293b;
-    --map-neutral-fill: #9ca3af;
-    --map-neutral-soft: #cbd5e1;
-    --map-neutral-stroke: #475569;
-    --map-tile-filter: saturate(0.42) brightness(1.06) contrast(0.86);
-    --map-tile-opacity: 0.82;
-}
-
-#map-container[data-map-theme="dark"] {
-    color-scheme: dark;
-    --map-surface: #0f172a;
-    --map-surface-muted: #1e293b;
-    --map-text: #f1f5f9;
-    --map-text-muted: #94a3b8;
-    --map-border: #334155;
-    --map-accent: #60a5fa;
-    --map-accent-content: #0b1220;
-    --map-overlay-bg: rgba(15, 23, 42, 0.92);
-    --map-boundary: #cbd5e1;
-    --map-anchor-fill: #0f172a;
-    --map-anchor-stroke: #f8fafc;
-    --map-neutral-fill: #64748b;
-    --map-neutral-soft: #94a3b8;
-    --map-neutral-stroke: #e2e8f0;
-    --map-tile-filter: invert(0.92) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.45);
-    --map-tile-opacity: 0.78;
-}
-
-/* Deterministic tile treatment on /map: higher specificity than both the
-   shared dark `.leaflet-layer` inversion and the old `.map-tiles` rule. */
-#map-container[data-map-theme] .leaflet-container .leaflet-layer,
-#map-container[data-map-theme] .leaflet-container .map-tiles {
-    filter: var(--map-tile-filter);
-    opacity: var(--map-tile-opacity);
-}
-
-/* Overlay surfaces: toolbar, legend and state cards follow the same resolved
-   app theme as the tiles and controls. */
-#map-container[data-map-theme] {
-    color: var(--map-text);
-}
-
-#map-container[data-map-theme] .map-panel,
-#map-container[data-map-theme] .map-legend-card,
-#map-container[data-map-theme] .map-state-card {
-    background-color: var(--map-overlay-bg);
-    color: var(--map-text);
-    border: 1px solid var(--map-border);
-    backdrop-filter: blur(8px);
-}
-
-#map-container[data-map-theme] .map-panel .btn,
-#map-container[data-map-theme] .map-panel .select,
-#map-container[data-map-theme] .map-panel .input {
-    background-color: var(--map-surface) !important;
-    border-color: var(--map-border) !important;
-    color: var(--map-text) !important;
-}
-
-#map-container[data-map-theme] .map-panel .btn-ghost {
-    background-color: transparent !important;
-}
-
-/* daisyUI 5 marks `.btn` background with `!important` and resolves it from
-   `--btn-bg`; override both the variable and the property inside the resolved
-   map theme so active pills use the scoped map accent token. */
-#map-container[data-map-theme] .map-panel .btn-primary,
-#map-container[data-map-theme] .map-panel .join-item[aria-pressed="true"] {
-    --btn-color: var(--map-accent);
-    --btn-fg: var(--map-accent-content);
-    --btn-bg: var(--map-accent);
-    --btn-border: var(--map-accent);
-    background-color: var(--map-accent) !important;
-    border-color: var(--map-accent) !important;
-    color: var(--map-accent-content) !important;
-}
-
-#map-container[data-map-theme] .map-panel .btn:hover,
-#map-container[data-map-theme] .map-panel .select:hover {
-    border-color: var(--map-accent);
-}
-
-#map-container[data-map-theme] .map-muted {
-    color: var(--map-text-muted);
-}
-
-#map-container[data-map-theme] .map-divider {
-    border-top: 1px solid var(--map-border);
-}
-
-#map-container[data-map-theme] .map-chip {
-    background-color: var(--map-surface-muted);
-    border: 1px solid var(--map-border);
-    border-radius: 0.75rem;
-    color: var(--map-text);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.5rem;
-}
-
-/* Leaflet controls, popups and attribution use the scoped map theme tokens. */
-#map-container[data-map-theme] .leaflet-container {
-    background-color: var(--map-surface);
-    color: var(--map-text);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-bar,
-#map-container[data-map-theme] .leaflet-container .leaflet-control-layers,
-#map-container[data-map-theme] .leaflet-container .leaflet-control-layers-expanded {
-    border-color: var(--map-border);
-    background-color: var(--map-surface);
-    color: var(--map-text);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-bar a,
-#map-container[data-map-theme] .leaflet-container .leaflet-control-layers-toggle {
-    background-color: var(--map-surface);
-    border-bottom-color: var(--map-border);
-    color: var(--map-text);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-bar a:hover,
-#map-container[data-map-theme] .leaflet-container .leaflet-bar a:focus {
-    background-color: var(--map-surface-muted);
-    color: var(--map-text);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-control-attribution {
-    background-color: color-mix(in oklab, var(--map-surface) 88%, transparent);
-    color: var(--map-text-muted);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-control-attribution a {
-    color: var(--map-accent);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-control-scale-line {
-    background-color: color-mix(in oklab, var(--map-surface) 85%, transparent);
-    border-color: var(--map-text);
-    color: var(--map-text);
-}
-
-#map-container[data-map-theme] .leaflet-container .leaflet-popup-content-wrapper,
-#map-container[data-map-theme] .leaflet-container .leaflet-popup-tip,
-#map-container[data-map-theme] .leaflet-container .leaflet-tooltip {
-    background-color: var(--map-surface);
-    color: var(--map-text);
-    border-color: var(--map-surface);
-}
-
-#map-container[data-map-theme] .leaflet-container a.leaflet-popup-close-button {
-    color: var(--map-text-muted);
-}
-
-#map-container[data-map-theme] .leaflet-container a.leaflet-popup-close-button:hover,
-#map-container[data-map-theme] .leaflet-container a.leaflet-popup-close-button:focus {
-    color: var(--map-text);
-}
-
-/* Boundaries and neutral unit anchors are theme-tinted without re-rendering. */
-#map-container[data-map-theme] .disease-region-shape {
-    stroke: var(--map-boundary);
-}
-
-#map-container[data-map-theme] .disease-region-shape.disease-region-suppressed {
-    stroke: var(--map-neutral-stroke);
-}
-
-#map-container[data-map-theme] .disease-heat-anchor {
-    fill: var(--map-anchor-fill);
-    fill-opacity: 0.55;
-    stroke: var(--map-anchor-stroke);
-    stroke-width: 1.5px;
-}
-
-#map-container[data-map-theme] .disease-unit-suppressed {
-    fill: var(--map-neutral-fill);
-    fill-opacity: 0.85;
-    stroke: var(--map-neutral-stroke);
-}
-
-#map-container[data-map-theme] .disease-unit-zero {
-    fill: var(--map-neutral-soft);
-    fill-opacity: 0.75;
-    stroke: var(--map-neutral-stroke);
-}
-
-/* ---------- jalalidatepicker (todo modal, /map, disease/report filters) ---------- */
+/* ---------- jalalidatepicker (todo modal, report filters) ---------- */
 html jdp-container {
     background-color: var(--color-base-100);
     color: var(--color-base-content);

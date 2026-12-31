@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GisRequest;
 use App\Http\Requests\UnitScopedRequest;
-use App\Models\Ticket;
 use App\Models\Unit;
 use App\Services\CacheInvalidationServiceInterface;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +14,6 @@ class GisController extends Controller
 {
     public function __construct(
         protected CacheInvalidationServiceInterface $cache
-    ) {}
 
     /**
      * Apply bbox spatial filter using lat/lng columns (works without geom column).
@@ -59,7 +57,7 @@ class GisController extends Controller
 
     /**
      * Build a cache key for GIS endpoints via the unified service.
-     * Uses the shared 'gis' namespace (incremented on person changes)
+     * Uses the shared 'gis' namespace (incremented on hardware/person changes)
      * and includes the endpoint in extra data for per-endpoint separation.
      * Sorts accessibleIds to ensure consistent cache keys regardless of DB result order.
      */
@@ -119,136 +117,6 @@ class GisController extends Controller
             'type' => 'FeatureCollection',
             'features' => $features,
         ]);
-    }
-
-    /**
-     * Get tickets as GeoJSON FeatureCollection with unit location.
-     * Query params: bbox, priority, status
-     */
-    public function tickets(GisRequest $request): JsonResponse
-    {
-        $accessibleIds = $request->accessibleIds();
-        $bbox = $this->normalizedBbox($request);
-        $extra = $request->ticketsKeySegment();
-        $cacheKey = $this->gisCacheKey('tickets', $accessibleIds, $bbox, $extra);
-
-        $features = Cache::remember($cacheKey, now()->addMinutes(60), function () use ($accessibleIds, $request, $extra) {
-            // Only the columns the GeoJSON feature serializes are hydrated — the
-            // ticket body (`content`) is never selected. Any new `properties`
-            // field must be added here AND in the map below.
-            $query = Ticket::query()
-                ->with('unit:id,name,lat,lng')
-                ->select(
-                    'tickets.id',
-                    'tickets.ticket_code',
-                    'tickets.subject',
-                    'tickets.priority',
-                    'tickets.status',
-                    'tickets.unit_id',
-                )
-                ->whereIn('unit_id', $accessibleIds)
-                ->whereHas('unit', function ($q) use ($request) {
-                    $q->whereNotNull('lat')->whereNotNull('lng');
-                    $this->applyBbox($q, $request);
-                });
-
-            if (isset($extra['priority'])) {
-                $query->where('priority', $extra['priority']);
-            }
-            if (isset($extra['status'])) {
-                $query->where('status', $extra['status']);
-            }
-
-            $tickets = $query->orderBy('tickets.id')->limit(1000)->get();
-
-            return $tickets->map(function ($ticket) {
-                $unit = $ticket->unit;
-
-                return [
-                    'type' => 'Feature',
-                    'id' => $ticket->id,
-                    'geometry' => $unit ? [
-                        'type' => 'Point',
-                        'coordinates' => [(float) $unit->lng, (float) $unit->lat],
-                    ] : null,
-                    'properties' => [
-                        'id' => $ticket->id,
-                        'ticket_code' => $ticket->ticket_code,
-                        'title' => $ticket->subject,
-                        'priority' => $ticket->priority,
-                        'status' => $ticket->status,
-                        'unit' => $unit ? [
-                            'id' => $unit->id,
-                            'name' => $unit->name,
-                        ] : null,
-                    ],
-                ];
-            })->values()->all();
-        });
-
-        return response()->json([
-            'type' => 'FeatureCollection',
-            'features' => $features,
-        ]);
-    }
-
-    /**
-     * Get summary stats for current viewport.
-     * Query params: bbox
-     *
-     * Permission-gated (#2469): `open_tickets` requires
-     * `view_assigned_tickets` or `view_all_tickets`. Callers without the
-     * permission receive `null` for that field (not a 403), and `units`
-     * stays available to every `map` holder.
-     */
-    public function stats(GisRequest $request): JsonResponse
-    {
-        $accessibleIds = $request->accessibleIds();
-        $bbox = $this->normalizedBbox($request);
-        $cacheKey = $this->gisCacheKey('stats', $accessibleIds, $bbox);
-
-        $data = Cache::remember($cacheKey, now()->addMinutes(60), function () use ($accessibleIds, $request) {
-            // Build bbox conditions once and reuse across both counts (#402)
-            $bboxConditions = [];
-            if (($box = $request->bboxOrNull()) !== null) {
-                $bboxConditions = [
-                    ['units.lat', '>=', $box['minLat']],
-                    ['units.lat', '<=', $box['maxLat']],
-                    ['units.lng', '>=', $box['minLon']],
-                    ['units.lng', '<=', $box['maxLon']],
-                ];
-            }
-
-            // Units count (in bbox)
-            $unitsCount = Unit::whereIn('id', $accessibleIds)
-                ->whereNotNull('lat')->whereNotNull('lng')
-                ->when($bboxConditions, fn ($q) => $q->where($bboxConditions))
-                ->count();
-
-            // Open tickets count (in bbox via unit) — direct JOIN instead of whereHas (#402)
-            // #1728: "open" is Ticket::openSql()'s predicate — rejected is closed.
-            $ticketsCount = Ticket::join('units', 'tickets.unit_id', '=', 'units.id')
-                ->whereIn('tickets.unit_id', $accessibleIds)
-                ->open()
-                ->whereNotNull('units.lat')->whereNotNull('units.lng')
-                ->when($bboxConditions, fn ($q) => $q->where($bboxConditions))
-                ->count();
-
-            return [
-                'units' => $unitsCount,
-                'open_tickets' => $ticketsCount,
-            ];
-        });
-
-        // #2469: filter after Cache::remember so permission flags never enter
-        // the cache key and a shared scope+bbox entry cannot leak counts across
-        // callers. Suppressed fields stay present as null for a stable shape.
-        $user = $request->user();
-        $canViewTickets = $user?->canAny(['view_assigned_tickets', 'view_all_tickets']) ?? false;
-
-        $data['open_tickets'] = $canViewTickets ? $data['open_tickets'] : null;
-
-        return response()->json($data);
     }
 
     /**

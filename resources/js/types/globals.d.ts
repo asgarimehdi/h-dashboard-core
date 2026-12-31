@@ -132,8 +132,5 @@ interface Window {
     /** map-layers.js: boundary-editor bridge called from Blade `onclick`. */
     _mapGeojson?: string | null;
     _drawnItems?: any;
-    toggleGeoJson?: (regionId: number | string) => void;
-    toggleGeoJsonOn?: (unitId: number | string) => void;
-    toggleGeoJsonOff?: (unitId: number | string) => void;
     saveMapBoundary?: () => void;
 }

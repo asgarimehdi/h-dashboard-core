@@ -34,8 +34,6 @@
  */
 
 let globalListenersRegistered = false;
-let morphHookRegistered = false;
-const patientWatchersRegistered = new Set();
 
 /** @param {Element} element */
 function componentFor(element) {
@@ -61,28 +59,6 @@ function startJdpWatch() {
   return true;
 }
 
-// Disease index + create (#1182): every date input carries
-// `data-jdp-model` naming its Livewire property.
-/** @param {boolean} jdpReady */
-function initDiseaseJdp(jdpReady) {
-  if (!jdpReady) {
-    return;
-  }
-  /** @type {NodeListOf<HTMLInputElement>} */
-  (document.querySelectorAll('[data-jdp][data-jdp-model]')).forEach((input) => {
-    if (!input.dataset.jdpBound) {
-      input.dataset.jdpBound = '1';
-      input.addEventListener('jdp:change', (event) => {
-        componentFor(input)?.set(input.dataset.jdpModel, /** @type {HTMLInputElement} */ (event.target).value);
-      });
-    }
-    const value = componentFor(input)?.get(input.dataset.jdpModel);
-    if (value !== undefined && value !== null) {
-      input.value = value;
-    }
-  });
-}
-
 // Activity log: two fixed date inputs.
 /** @param {boolean} jdpReady */
 function initActivityLogJdp(jdpReady) {
@@ -105,39 +81,6 @@ function initActivityLogJdp(jdpReady) {
       });
     }
   });
-}
-
-// Disease patients: single birth-date input, mirrored both ways.
-/** @param {boolean} jdpReady */
-function initPatientJdp(jdpReady) {
-  if (!jdpReady) {
-    return;
-  }
-  const input = /** @type {HTMLInputElement | null} */ (document.getElementById('patient_birth_date'));
-  if (!input) {
-    return;
-  }
-  if (!input.dataset.jdpBound) {
-    input.dataset.jdpBound = '1';
-    input.addEventListener('jdp:change', (event) => {
-      componentFor(input)?.set('birth_date_jalali', /** @type {HTMLInputElement} */ (event.target).value);
-    });
-  }
-  const component = componentFor(input);
-  input.value = component?.get('birth_date_jalali') ?? '';
-  if (component) {
-    const id = input.closest('[wire\\:id]')?.getAttribute('wire:id');
-    if (id && !patientWatchersRegistered.has(id)) {
-      patientWatchersRegistered.add(id);
-      component.$watch?.('formOpen', () => initPatientJdp(startJdpWatch()));
-      component.$watch?.('birth_date_jalali', (value) => {
-        const el = /** @type {HTMLInputElement | null} */ (document.getElementById('patient_birth_date'));
-        if (el) {
-          el.value = value ?? '';
-        }
-      });
-    }
-  }
 }
 
 function registerGlobalListeners() {
@@ -184,18 +127,11 @@ export function setupPageScripts() {
     return;
   }
   registerGlobalListeners();
-  if (!morphHookRegistered) {
-    morphHookRegistered = true;
-    // Disease index + create re-init the datepickers after morphs.
-    window.Livewire.hook('morphed', () => initDiseaseJdp(startJdpWatch()));
-  }
   // One startWatch per run: the library call is global, and the
-  // three inits below share it (each is a no-op on pages without
+  // init below shares it (each is a no-op on pages without
   // its inputs).
   const jdpReady = startJdpWatch();
-  initDiseaseJdp(jdpReady);
   initActivityLogJdp(jdpReady);
-  initPatientJdp(jdpReady);
 }
 
 document.addEventListener('livewire:init', setupPageScripts);

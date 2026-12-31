@@ -11,7 +11,7 @@ use RuntimeException;
  * Two facts live here:
  *
  * 1. WHICH tables are in scope — every business table plus the Spatie
- *    role/permission tables (33 total). System tables (`cache`, `sessions`,
+ *    role/permission tables (29 total). System tables (`cache`, `sessions`,
  *    `jobs`, …), API tokens (`personal_access_tokens`) and the PostGIS ledger
  *    are NOT in it. Issue #2270 adds the five Spatie tables after the audit
  *    found that a restore lost every role/permission grant.
@@ -26,7 +26,7 @@ use RuntimeException;
 class TableRegistry
 {
     /**
-     * The 33 backed-up tables, in a stable declaration order.
+     * The 29 backed-up tables, in a stable declaration order.
      *
      * The Spatie tables are part of the business backup since #2270: roles,
      * permissions and their pivots are the source of truth for authorization
@@ -41,16 +41,12 @@ class TableRegistry
         'attachments',
         'boundaries',
         'daily_reports',
-        'disease_cases',
-        'disease_field_defs',
-        'diseases',
         'estekhdams',
         'maintenance_schedules',
         'model_has_permissions',
         'model_has_roles',
         'notifications',
         'permissions',
-        'patients',
         'persons',
         'radifs',
         'regions',

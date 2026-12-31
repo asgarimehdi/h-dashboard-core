@@ -41,9 +41,7 @@ class Region extends Model
         static::updated($bump);
         static::deleted($bump);
 
-        // Issue #1437: region NAMES are also cached under the maps namespace
-        // (maps/county county:regions_with_boundaries, maps/unit
-        // unit_map:regions + county_boundaries, maps/point point_map:regions).
+        // Issue #1437: region NAMES are also cached under the maps namespace.
         // created/deleted always change those lists; a plain updated does so
         // only when the name itself changed. Inside an updated listener,
         // wasChanged('name') reads the changes snapshot syncChanges() took

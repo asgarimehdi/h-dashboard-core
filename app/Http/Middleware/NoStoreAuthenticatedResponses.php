@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * #2074 — an authenticated `web` response may carry PII in server-rendered
- * HTML (owner names, national codes, patient data), so it must not be stored
+ * HTML (owner names, national codes, personnel data), so it must not be stored
  * by the browser or by an intermediary proxy.
  *
  * Scope is deliberately the authenticated web group only:

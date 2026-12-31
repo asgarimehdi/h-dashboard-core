@@ -145,7 +145,7 @@ class UnitController extends Controller
         }
 
         // Issue #2111: `units.region_id` is an authorization boundary, not just
-        // an FK — the disease aggregates and the exported county column group by
+        // an FK — the geographic aggregates and the exported county column group by
         // it, so a unit must not be filed into a region the caller cannot see.
         // `RegionScope` is the same predicate the Livewire form uses, and `null`
         // ("no region") is always allowed.

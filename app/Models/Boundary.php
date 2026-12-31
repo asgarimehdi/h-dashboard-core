@@ -27,7 +27,7 @@ class Boundary extends Model
     protected static function booted(): void
     {
         // Boundary rows are the map geometry: any write must roll the `maps`
-        // namespace (maps/county and maps/unit cache the region polygons).
+        // namespace (cached region polygons must not outlive a boundary write).
         $bump = fn () => app(CacheInvalidationServiceInterface::class)->increment('maps');
 
         static::saved($bump);

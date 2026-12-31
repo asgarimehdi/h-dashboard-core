@@ -34,7 +34,6 @@ return [
         'search',
         'profile',
         'hr-dashboard',
-        'disease',
         'maintenance',
         'org-chart',
         'select-context',

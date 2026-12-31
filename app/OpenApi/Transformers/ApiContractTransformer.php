@@ -50,8 +50,8 @@ final class ApiContractTransformer implements DocumentTransformer
      *
      * Every GIS action type-hints the same `GisRequest`, so Scramble emits the
      * union of that request's validation rules on all of them. The controller
-     * only reads a subset per action: `units`/`stats` filter by `bbox` only,
-     * `tickets` adds `priority`/`status`, and `clusters` uses `zoom`+`bbox`.
+     * only reads a subset per action: `units` filters by `bbox` only and
+     * `clusters` uses `zoom`+`bbox`.
      * The shared request
      * keeps validating the union at runtime (unchanged); the documented
      * contract lists exactly the parameters that change the response.
@@ -60,8 +60,6 @@ final class ApiContractTransformer implements DocumentTransformer
      */
     private const GIS_QUERY_PARAMETERS = [
         'gis/units' => ['bbox'],
-        'gis/tickets' => ['bbox', 'priority', 'status'],
-        'gis/stats' => ['bbox'],
         'gis/clusters' => ['bbox', 'zoom'],
     ];
 
@@ -119,7 +117,7 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var list<string>
      */
     private const GIS_BBOX_PATHS = [
-        'gis/units', 'gis/tickets', 'gis/stats', 'gis/clusters', 'gis/disease-map',
+        'gis/units', 'gis/clusters',
     ];
 
     /**
@@ -235,7 +233,7 @@ final class ApiContractTransformer implements DocumentTransformer
 
         // The raw model schemas are replaced by the projected response
         // schemas below; drop them so no unreachable schema lingers.
-        foreach (['Disease', 'Person', 'Unit'] as $rawSchema) {
+        foreach (['Person', 'Unit'] as $rawSchema) {
             if ($components->hasSchema($rawSchema)) {
                 $components->removeSchema($rawSchema);
             }
@@ -315,13 +313,6 @@ final class ApiContractTransformer implements DocumentTransformer
      */
     private function registerProjectedSchemas(Components $components): void
     {
-        $disease = (new ObjectType)
-            ->addProperty('id', new IntegerType)
-            ->addProperty('name_fa', new StringType)
-            ->addProperty('slug', new StringType)
-            ->setRequired(['id', 'name_fa', 'slug']);
-        $components->addSchema('DiseaseSummary', Schema::fromType($disease));
-
         $components->addSchema('PersonSummary', Schema::fromType($this->personSummaryType()));
         $components->addSchema('PersonProfile', Schema::fromType($this->personProfileType()));
         $components->addSchema('UnitSummary', Schema::fromType($this->unitSummaryType()));
@@ -628,7 +619,6 @@ final class ApiContractTransformer implements DocumentTransformer
         $normalized = ltrim($path, '/');
 
         $map = match (true) {
-            $normalized === 'gis/diseases' => ['Disease' => 'DiseaseSummary'],
             $normalized === 'hr/personnel', $normalized === 'hr/personnel/{n_code}' => ['Person' => 'PersonSummary'],
             $normalized === 'persons', $normalized === 'persons/{person}' => ['Person' => 'PersonProfile'],
             $normalized === 'units', $normalized === 'units/{unit}' => ['Unit' => 'UnitSummary'],
@@ -888,11 +878,6 @@ final class ApiContractTransformer implements DocumentTransformer
             }
         }
 
-        if ($key === 'gis/disease-map') {
-            foreach ($this->queryParameters($operation, 'zoom') as $parameter) {
-                $this->setIntegerBoundsAndDefault($parameter, 0, 22, 0);
-            }
-        }
 
         if ($key === 'notifications') {
             foreach ($this->queryParameters($operation, 'cursor') as $parameter) {

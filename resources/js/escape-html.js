@@ -4,7 +4,7 @@
  *
  * Leaflet's `bindPopup(string)` parses the string as HTML, so any
  * user-controlled field must pass through here first (issue #1920). The
- * implementation mirrors `map-dashboard.js`'s `escapeHtml`: assigning to
+ * implementation: assigning to
  * `textContent` and reading `innerHTML` back escapes `&`, `<` and `>` without
  * double-escaping.
  *

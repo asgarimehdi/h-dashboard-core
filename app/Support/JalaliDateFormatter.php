@@ -13,7 +13,7 @@ use Throwable;
  * used to call `Jalalian::fromCarbon(...)` and then `format('Y/m/d')` inline
  * calls `format()` instead, passing its own format string and its own empty
  * value — the per-site contract (a dash in Blade, `null` in the API, `''` in a
- * CSV, a raw fallback in the disease form) stays with the caller and is never
+ * CSV, a raw fallback in a form) stays with the caller and is never
  * normalised here.
  *
  * `Jalalian::fromCarbon()` is typed against a concrete `Carbon\Carbon`, so an

@@ -9,10 +9,9 @@ use Illuminate\Contracts\Validation\ValidationRule;
 /**
  * Iranian national code (کد ملی) — the checksum the spec §3.4 asks for.
  *
- * One implementation for both write paths (#1243 patient registry, #1244 case
- * form). `isValid()` is the lookup/CTA primitive; `validate()` is the form
+ * `isValid()` is the lookup/CTA primitive; `validate()` is the form
  * rule. Persian/Arabic-Indic digits are folded first so a code typed on a
- * Persian keyboard is the same value as the Latin one stored in `patients`.
+ * Persian keyboard is the same value as the Latin one stored.
  *
  * The stored value keeps its leading zeros: the column is `string(10)`, and
  * `0013542419` is a real code, so nothing here casts to int.

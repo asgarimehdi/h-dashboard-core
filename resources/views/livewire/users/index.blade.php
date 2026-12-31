@@ -679,7 +679,7 @@ return new class extends Component
                 // (`auth/changepassword`) already does. Guarded on an
                 // actually-changed password: a plain profile/role edit must not log
                 // the user's devices out. Every token dies (including
-                // `map-dashboard`) so both password-change paths stay in lockstep —
+                // map pages) so both password-change paths stay in lockstep —
                 // see `docs/agents/api-auth.md`. A role/permission edit that
                 // actually changes the API ability set revokes them too (#1823
                 // below); a privilege-neutral edit still keeps them alive.

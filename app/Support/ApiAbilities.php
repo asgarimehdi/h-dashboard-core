@@ -39,7 +39,7 @@ final class ApiAbilities
      * @var array<string, list<string>>
      */
     public const MAP = [
-        'organization' => ['units:read', 'units:write'],
+        'organization' => ['units:read', 'units:write', 'gis:read'],
         'view_assigned_tickets' => ['tickets:read'],
         'view_all_tickets' => ['tickets:read'],
         'create_ticket' => ['tickets:write'],
@@ -49,7 +49,6 @@ final class ApiAbilities
         'calendar' => ['todos:read', 'todos:write'],
         'view_hr_dashboard' => ['hr:read'],
         'manage_org_chart' => ['hr:read'],
-        'map' => ['gis:read'],
     ];
 
     /**
@@ -67,7 +66,6 @@ final class ApiAbilities
         'manage_users' => 'User administration is web-only; no /api route exposes it.',
         'manage_roles' => 'Role/permission administration is web-only; no /api route exposes it.',
         'manage_maintenance' => 'Maintenance scheduling is web-only; no /api route consumes this permission.',
-        'manage_diseases' => 'Disease administration is web-only; the disease map API is read-only gis:read + map.',
     ];
 
     /**

@@ -13,12 +13,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * unit to".
  *
  * `units.region_id` is an authorization boundary, not just a foreign key:
- * disease aggregates (`DiseaseAggregationService`, `DiseaseMapService`) and the
- * exported county column group by it, so a unit written into a region the
- * caller cannot see silently pollutes org-wide numbers. Before this class the
- * predicate had three separate spellings — the province dropdown
- * (`units.index::counties()`), the read-side map (`maps.unit`), and *nowhere*
- * on write.
+ * geographic aggregates and the exported county column group by it, so a
+ * unit written into a region the caller cannot see silently pollutes
+ * org-wide numbers.
  *
  * The rule (owner decision on #2111) is DATA-DERIVED: the allowed set is the
  * set of regions the caller's accessible units already sit in. The alternative

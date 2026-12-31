@@ -39,8 +39,8 @@ class AccessibleMenuItem extends MenuItem
      * maryUI's own implementation is
      * `! $this->exact && $this->link != '/' && Str::startsWith($route, $link)`
      * (vendor/robsontenorio/mary .../MenuItem.php:73). A string prefix is not a
-     * path prefix: `/map` "starts" `/maps/point`, and `/maps/route` "starts"
-     * `/maps/route2`, so two or three items were highlighted at once.
+     * path prefix, so sibling items sharing a string prefix were highlighted
+     * at once.
      *
      * Two more rules the vendor version cannot express:
      *
@@ -50,7 +50,7 @@ class AccessibleMenuItem extends MenuItem
      *    link could never match anyway; saying so explicitly keeps one page =
      *    one highlighted link instead of relying on that accident.
      * 2. The query string of the CURRENT request is ignored. Livewire keeps page
-     *    state in the URL (`#[Url]` on ⚡inbox / ⚡monitoring / map-dashboard), so
+     *    state in the URL (`#[Url]` on ⚡inbox / ⚡monitoring), so
      *    matching the full URL would blank the highlight on `/users?page=2`.
      *
      * `exact` therefore means, in this component: match this path only, never a

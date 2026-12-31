@@ -7,7 +7,7 @@ namespace App\Traits;
  * 1..100 window the API enforces through `App\Rules\PerPage` (#894/#909).
  *
  * Why a clamp and not a 422: the web UI has no validation channel for a
- * property write, and the repo's reference behaviour (`disease/index`) already
+ * property write, and the reference behaviour already
  * clamps silently. `paginate()` cannot be trusted to police itself — on this
  * Laravel version a `0` silently falls back to `Model::$perPage` (15, not the
  * component's own default) and a negative value is dropped by
@@ -26,7 +26,7 @@ trait ClampsPageSize
     /**
      * Livewire hook: normalise the state (so the MaryUI per-page select always
      * matches a real option) and start a new result set (issue #1024's
-     * contract, already implemented by `disease/index`).
+     * contract).
      *
      * `mixed` on purpose — the select posts strings and the property is int.
      */

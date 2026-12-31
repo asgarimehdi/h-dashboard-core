@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\DiseaseMapController;
 use App\Http\Controllers\Api\GisController;
 use App\Http\Controllers\Api\HrAnalyticsController;
 use App\Http\Controllers\Api\HrStatsController;
@@ -645,32 +644,11 @@ Route::middleware(['auth:sanctum', 'throttle:api-user'])->group(function () {
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     });
 
-    // GIS / Map API routes — ability:gis:read (Issue #690), gated on the
-    // `map` permission (the same permission that mints `gis:read`).
-    //
-    // #1743: this group is no longer a uniform gate — the tickets DATA
-    // endpoint also requires the permission that already guards the same
-    // data elsewhere. #2469: `/stats` keeps its route gate for the map unit
-    // count, but its `open_tickets` field is gated inside the controller by
-    // the ticket permissions (null when the caller lacks them) — it is not
-    // a harmless aggregate for `map`-only callers.
-    Route::prefix('gis')->middleware(['ability:gis:read', 'role_or_permission:map'])->group(function () {
+    // GIS API routes — reusable unit GeoJSON/cluster surface over the
+    // preserved geographic data, gated on `organization` (the permission
+    // that mints `gis:read`) plus the token ability.
+    Route::prefix('gis')->middleware(['ability:gis:read', 'role_or_permission:organization'])->group(function () {
         Route::get('/units', [GisController::class, 'units'])->name('api.gis.units');
-
-        // #1743: the tickets DATA endpoint carries the same permission the
-        // app already enforces for the identical data everywhere else
-        // (`/api/tickets`). Nested middleware is AND, so `gis:read` + `map`
-        // still apply on top.
-        Route::get('/tickets', [GisController::class, 'tickets'])
-            ->middleware('role_or_permission:view_assigned_tickets|view_all_tickets')
-            ->name('api.gis.tickets');
-        Route::get('/stats', [GisController::class, 'stats'])->name('api.gis.stats');
         Route::get('/clusters', [GisController::class, 'clusters'])->name('api.gis.clusters');
-
-        // Disease layer (issue #1245) — same gate as the rest of the group:
-        // `gis:read` + `map`. Read-only aggregates, no `manage_diseases`.
-        Route::get('/diseases', [DiseaseMapController::class, 'diseases'])->name('api.gis.diseases');
-        Route::get('/disease-stats', [DiseaseMapController::class, 'stats'])->name('api.gis.disease-stats');
-        Route::get('/disease-map', [DiseaseMapController::class, 'map'])->name('api.gis.disease-map');
     });
 });

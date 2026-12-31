@@ -1705,7 +1705,7 @@ class UnitsImport extends AbstractImportPipeline implements ToCollection, WithCu
     {
         $cache = app(CacheInvalidationServiceInterface::class);
 
-        foreach (['report_units', 'unit_hierarchy', 'gis', 'hr_stats', 'disease_maps'] as $namespace) {
+        foreach (['report_units', 'unit_hierarchy', 'gis', 'hr_stats'] as $namespace) {
             $cache->increment($namespace);
         }
     }

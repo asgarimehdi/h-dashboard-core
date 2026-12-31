@@ -626,7 +626,7 @@ return new class extends Component
 
     {{-- Issue #1352 / #1496: the progress-fill widths are data-driven. They are
          set via object `:style` (CSSOM, CSP-exempt — same precedent as
-         map-dashboard) instead of a nonce'd `<style>` block: the nonce does
+         map pages) instead of a nonce'd `<style>` block: the nonce does
          not survive wire:navigate (the head-merge parses the new page with
          DOMParser, which strips it), so the block violated `style-src-elem`
          with a per-run hash. Do not move the widths back into `<style>`. --}}

@@ -1105,7 +1105,7 @@ class TicketController extends Controller
 
             // activity_logs has no FK to subject_id, so this row outlives the
             // ticket and its cascaded comments/attachments/task_activities.
-            // Same order as DiseaseCaseService::delete(). The locked row now
+            // The locked row now
             // carries unit_id, so the audit records the current unit.
             ActivityLogService::log(
                 'deleted',

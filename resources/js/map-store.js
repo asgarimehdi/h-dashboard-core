@@ -6,7 +6,7 @@
  * SPA navigation left the PREVIOUS page's instance in place. Host pages waited
  * for "window.map exists", which a detached instance satisfies — they bound
  * their layers to a map that `initMap()` then replaced and wiped. Measured 0/6
- * marker renders when /maps/point was reached by clicking the sidebar.
+ * marker renders when a map page was reached by clicking the sidebar.
  *
  * This store gives the instance an owner and a lifecycle:
  *   configure(opts) → the map component publishes its tile/view config
