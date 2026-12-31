@@ -1,0 +1,3193 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method App\\Console\\Commands\\NormalizePersianText\:\:handle\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Console/Commands/NormalizePersianText.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 2
+			path: app/Console/Commands/NormalizePersianText.php
+
+		-
+			message: '#^Method App\\Exports\\HardwareAuditsExport\:\:__construct\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Exports/HardwareAuditsExport.php
+
+		-
+			message: '#^Property App\\Exports\\HardwareAuditsExport\:\:\$query with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Exports/HardwareAuditsExport.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>n_code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Exports/HardwareAuditsExport.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Exports/HardwareAuditsExport.php
+
+		-
+			message: '#^Method App\\Exports\\HardwareExport\:\:__construct\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Method App\\Exports\\HardwareExport\:\:__construct\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Method App\\Exports\\HardwareExport\:\:resolveValue\(\) has parameter \$hardware with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Property App\\Exports\\HardwareExport\:\:\$columnDefs type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Property App\\Exports\\HardwareExport\:\:\$columns type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Property App\\Exports\\HardwareExport\:\:\$query with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Exports/HardwareExport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$f_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$l_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_lat\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_lng\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Hardware\:\:\$unit_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\GisController\:\:applyBbox\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\GisController\:\:applyBbox\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\GisController\:\:applyBboxAliased\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\GisController\:\:applyBboxAliased\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\GisController\:\:gisCacheKey\(\) has parameter \$accessibleIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\GisController\:\:gisCacheKey\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Hardware\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Parameter \#3 \$callback of static method Illuminate\\Cache\\Repository\:\:remember\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Hardware\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, array\<string, array\<int\|string, mixed\>\|bool\|int\|string\>\|int\|string\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, array\<string, array\<int\|string, mixed\>\|bool\|int\|string\>\|int\|string\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Return type of call to static method Illuminate\\Cache\\Repository\:\:remember\(\) contains unresolvable type\.$#'
+			identifier: staticMethod.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 2
+			path: app/Http/Controllers/Api/GisController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:buildDiffSummary\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/HardwareAuditController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:buildDiffSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/HardwareAuditController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:export\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Api/HardwareAuditController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareAuditController\:\:transformAudit\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/HardwareAuditController.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Api/HardwareAuditController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareController\:\:index\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/HardwareController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareController\:\:transformHardware\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/HardwareController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Unit\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/HardwareController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\HardwareExportController\:\:export\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Api/HardwareExportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$has_children\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/OrgChartController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$personnel_count\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/OrgChartController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Unit\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/OrgChartController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Unit\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Api/OrgChartController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Todo\:\:\$completed\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Todo\:\:\$overdue\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Todo\:\:\$pending\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Unit\:\:\$with_boundary\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ReportController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\TicketCommentController\:\:notifyMentions\(\) has parameter \$mentions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/TicketCommentController.php
+
+		-
+			message: '#^Relation ''activities'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Api/TicketController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Api/TodoController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\TrafficController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Api/TrafficController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\UnitController\:\:index\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Api/UnitController.php
+
+		-
+			message: '#^Instanceof between Illuminate\\Filesystem\\FilesystemAdapter and Illuminate\\Filesystem\\FilesystemAdapter will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/TicketAttachmentController.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\UnitScopedRequest\:\:accessibleIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/UnitScopedRequest.php
+
+		-
+			message: '#^Property App\\Http\\Requests\\UnitScopedRequest\:\:\$accessibleIds type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/UnitScopedRequest.php
+
+		-
+			message: '#^Method App\\Imports\\AbstractImportPipeline\:\:clean\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Method App\\Imports\\AbstractImportPipeline\:\:setAccessibleUnitIds\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Method App\\Imports\\AbstractImportPipeline\:\:setSelectedActions\(\) has parameter \$actions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Property App\\Imports\\AbstractImportPipeline\:\:\$accessibleUnitIds type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Property App\\Imports\\AbstractImportPipeline\:\:\$existingRecords type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Property App\\Imports\\AbstractImportPipeline\:\:\$importResults type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Property App\\Imports\\AbstractImportPipeline\:\:\$selectedActions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/AbstractImportPipeline.php
+
+		-
+			message: '#^Method App\\Imports\\HardwareImport\:\:parseDate\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Imports/HardwareImport.php
+
+		-
+			message: '#^Property App\\Imports\\HardwareImport\:\:\$existingPersons type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/HardwareImport.php
+
+		-
+			message: '#^Method App\\Imports\\PersonImport\:\:validateRelatedModels\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/PersonImport.php
+
+		-
+			message: '#^Property App\\Imports\\PersonImport\:\:\$estekhdams type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/PersonImport.php
+
+		-
+			message: '#^Property App\\Imports\\PersonImport\:\:\$radifs type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/PersonImport.php
+
+		-
+			message: '#^Property App\\Imports\\PersonImport\:\:\$semats type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/PersonImport.php
+
+		-
+			message: '#^Property App\\Imports\\PersonImport\:\:\$tahsils type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/PersonImport.php
+
+		-
+			message: '#^Property App\\Imports\\PersonImport\:\:\$units type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Imports/PersonImport.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLog has PHPDoc tag @property for property \$new_values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLog has PHPDoc tag @property for property \$old_values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Method App\\Models\\ActivityLog\:\:subject\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\MorphTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Method App\\Models\\ActivityLog\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLogArchive has PHPDoc tag @property for property \$new_values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLogArchive.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLogArchive has PHPDoc tag @property for property \$old_values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLogArchive.php
+
+		-
+			message: '#^Method App\\Models\\ActivityLogArchive\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ActivityLogArchive.php
+
+		-
+			message: '#^Method App\\Models\\Attachment\:\:ticket\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Attachment.php
+
+		-
+			message: '#^Method App\\Models\\Attachment\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Attachment.php
+
+		-
+			message: '#^Method App\\Models\\Boundary\:\:getGeojsonAttribute\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Boundary.php
+
+		-
+			message: '#^Method App\\Models\\Boundary\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasOne does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Boundary.php
+
+		-
+			message: '#^Class App\\Models\\DailyReport has PHPDoc tag @property for property \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/DailyReport.php
+
+		-
+			message: '#^Method App\\Models\\DailyReport\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/DailyReport.php
+
+		-
+			message: '#^Method App\\Models\\Estekhdam\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Estekhdam.php
+
+		-
+			message: '#^Class App\\Models\\Hardware uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Hardware.php
+
+		-
+			message: '#^Method App\\Models\\Hardware\:\:audits\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Hardware.php
+
+		-
+			message: '#^Method App\\Models\\Hardware\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Hardware.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Models/Hardware.php
+
+		-
+			message: '#^Method App\\Models\\HardwareAudit\:\:hardware\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/HardwareAudit.php
+
+		-
+			message: '#^Method App\\Models\\HardwareAudit\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/HardwareAudit.php
+
+		-
+			message: '#^Method App\\Models\\MaintenanceSchedule\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/MaintenanceSchedule.php
+
+		-
+			message: '#^Method App\\Models\\Notification\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Notification.php
+
+		-
+			message: '#^Class App\\Models\\Person uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:estekhdam\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:name\(\) return type with generic class Illuminate\\Database\\Eloquent\\Casts\\Attribute does not specify its types\: TGet, TSet$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:radif\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:scopeAccessible\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:scopeAccessible\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:semat\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:tahsil\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Person\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasOne does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Models/Person.php
+
+		-
+			message: '#^Method App\\Models\\Radif\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Radif.php
+
+		-
+			message: '#^Method App\\Models\\Region\:\:boundary\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Region.php
+
+		-
+			message: '#^Method App\\Models\\Region\:\:children\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Region.php
+
+		-
+			message: '#^Method App\\Models\\Region\:\:parent\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Region.php
+
+		-
+			message: '#^Method App\\Models\\Region\:\:units\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Region.php
+
+		-
+			message: '#^Method App\\Models\\Semat\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Semat.php
+
+		-
+			message: '#^Method App\\Models\\Tahsil\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Tahsil.php
+
+		-
+			message: '#^Method App\\Models\\TaskActivity\:\:attachments\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TaskActivity.php
+
+		-
+			message: '#^Method App\\Models\\TaskActivity\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TaskActivity.php
+
+		-
+			message: '#^Class App\\Models\\Ticket has PHPDoc tag @property\-read for property \$waiting_duration with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:activities\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:assignee\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:attachments\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:canBeCompleted\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:comments\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:getStatusNameAttribute\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:getWaitingDurationAttribute\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:scopeAccessible\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:scopeAccessible\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:task\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\Ticket\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^PHPDoc tag @property\-read for property App\\Models\\Ticket\:\:\$activities contains generic class Illuminate\\Database\\Eloquent\\Collection but does not specify its types\: TKey, TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^PHPDoc tag @property\-read for property App\\Models\\Ticket\:\:\$attachments contains generic class Illuminate\\Database\\Eloquent\\Collection but does not specify its types\: TKey, TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^PHPDoc tag @property\-read for property App\\Models\\Ticket\:\:\$comments contains generic class Illuminate\\Database\\Eloquent\\Collection but does not specify its types\: TKey, TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Ticket.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:children\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:parent\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeRoot\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeRoot\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeSystem\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeSystem\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeUser\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeUser\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeWithReactionCounts\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:scopeWithReactionCounts\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:ticket\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketComment\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TicketComment.php
+
+		-
+			message: '#^Method App\\Models\\TicketCommentReaction\:\:comment\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TicketCommentReaction.php
+
+		-
+			message: '#^Method App\\Models\\TicketCommentReaction\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TicketCommentReaction.php
+
+		-
+			message: '#^Class App\\Models\\Todo uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Todo.php
+
+		-
+			message: '#^Method App\\Models\\Todo\:\:scopeAccessible\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Todo.php
+
+		-
+			message: '#^Method App\\Models\\Todo\:\:scopeAccessible\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Todo.php
+
+		-
+			message: '#^Method App\\Models\\Todo\:\:tickets\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Todo.php
+
+		-
+			message: '#^Method App\\Models\\Todo\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Todo.php
+
+		-
+			message: '#^Method App\\Models\\Todo\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Todo.php
+
+		-
+			message: '#^Class App\\Models\\Unit uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:ancestorIds\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:ancestorQuery\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:ancestorQuery\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:assignedUsers\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:boundary\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:children\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:descendantIds\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:parent\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:recursiveDescendantQuery\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:recursiveDescendantQuery\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:region\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeContainingPoint\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeContainingPoint\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeIntersectsBoundary\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeIntersectsBoundary\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeNearby\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeNearby\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeSubtree\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeSubtree\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeWithPersonnelCount\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeWithPersonnelCount\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeWithinBounds\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeWithinBounds\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeWithinDistance\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:scopeWithinDistance\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:tickets\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:todos\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\Unit\:\:unitType\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Unit.php
+
+		-
+			message: '#^Method App\\Models\\UnitType\:\:allowedParentTypes\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UnitType.php
+
+		-
+			message: '#^Method App\\Models\\UnitTypeRelationship\:\:allowedParentUnitType\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UnitTypeRelationship.php
+
+		-
+			message: '#^Method App\\Models\\UnitTypeRelationship\:\:childUnitType\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UnitTypeRelationship.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$f_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$l_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Class App\\Models\\User uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:getUnitNameAttribute\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:name\(\) return type with generic class Illuminate\\Database\\Eloquent\\Casts\\Attribute does not specify its types\: TGet, TSet$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:person\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:unit\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Property App\\Models\\User\:\:\$guard_name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Class App\\Models\\ZabbixDevice uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ZabbixDevice.php
+
+		-
+			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:getChangedFields\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Observers/HardwareAuditObserver.php
+
+		-
+			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:recordAudit\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Observers/HardwareAuditObserver.php
+
+		-
+			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:recordBulkAudit\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Observers/HardwareAuditObserver.php
+
+		-
+			message: '#^Method App\\Observers\\HardwareAuditObserver\:\:recordRollbackAudit\(\) has parameter \$rollbackChanges with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Observers/HardwareAuditObserver.php
+
+		-
+			message: '#^Method App\\Services\\ActivityLogService\:\:log\(\) has parameter \$newValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ActivityLogService.php
+
+		-
+			message: '#^Method App\\Services\\ActivityLogService\:\:log\(\) has parameter \$oldValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ActivityLogService.php
+
+		-
+			message: '#^Method App\\Services\\ActivityLogService\:\:updated\(\) has parameter \$newValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ActivityLogService.php
+
+		-
+			message: '#^Method App\\Services\\ActivityLogService\:\:updated\(\) has parameter \$oldValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ActivityLogService.php
+
+		-
+			message: '#^Unable to resolve the template type TCacheValue in call to static method Illuminate\\Cache\\Repository\:\:remember\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Services/CacheInvalidationService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DiseaseCase\:\:\$cases\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Disease/DiseaseAggregationService.php
+
+		-
+			message: '#^Method App\\Services\\HardwareBulkAuditWriter\:\:batchInsertAudits\(\) has parameter \$hardwares with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Services/HardwareBulkAuditWriter.php
+
+		-
+			message: '#^Method App\\Services\\HardwareBulkAuditWriter\:\:batchInsertAudits\(\) has parameter \$staticChanges with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/HardwareBulkAuditWriter.php
+
+		-
+			message: '#^Method App\\Services\\NotificationService\:\:send\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/NotificationService.php
+
+		-
+			message: '#^Method App\\Services\\UnitTreeService\:\:childrenOfMany\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, App\\Models\\Unit\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Unit\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/UnitTreeService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:getInterfaceTraffic\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:getInterfaceTraffic\(\) has parameter \$duration with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:getInterfaceTraffic\(\) has parameter \$itemId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:getLatestValues\(\) has parameter \$itemIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:getLatestValues\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:request\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:request\(\) has parameter \$method with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Method App\\Services\\ZabbixService\:\:request\(\) has parameter \$params with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Services/ZabbixService.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Traits/HardwareIndexHelpers.php
+
+		-
+			message: '#^Property App\\Models\\HardwareAudit\:\:\$changes \(array\<string, mixed\>\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: app/Traits/HardwareIndexHelpers.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: app/Traits/HardwareIndexHelpers.php
+
+		-
+			message: '#^Method Database\\Seeders\\HardwareHistorySeeder\:\:actorNcodes\(\) has parameter \$records with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/HardwareHistorySeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\HardwareHistorySeeder\:\:actorNcodes\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/HardwareHistorySeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\HealthHouseBoundarySeeder\:\:getBoundaries\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/HealthHouseBoundarySeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\PersonUserFromDeviceSeeder\:\:resolveUnitPath\(\) has parameter \$path with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/PersonUserFromDeviceSeeder.php
+
+		-
+			message: '#^Property Database\\Seeders\\PersonUserFromDeviceSeeder\:\:\$radifCache type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/PersonUserFromDeviceSeeder.php
+
+		-
+			message: '#^Property Database\\Seeders\\PersonUserFromDeviceSeeder\:\:\$sematCache type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/PersonUserFromDeviceSeeder.php
+
+		-
+			message: '#^Property Database\\Seeders\\PersonUserFromDeviceSeeder\:\:\$unitCache type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/PersonUserFromDeviceSeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\PersonsTableSeeder\:\:run\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: database/seeders/PersonsTableSeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\TicketSeeder\:\:createActivities\(\) has parameter \$unit with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: database/seeders/TicketSeeder.php
+
+		-
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int\<1, 50\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: database/seeders/TicketSeeder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>f_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: database/seeders/TicketSeeder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>l_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: database/seeders/TicketSeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\UsersTableSeeder\:\:run\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: database/seeders/UsersTableSeeder.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/activity\-log/index\.blade\.php\:13\:\:getAccessibleUserIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/activity-log/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/activity\-log/index\.blade\.php\:13\:\:getTypeStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/activity-log/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/activity\-log/index\.blade\.php\:13\:\:logs\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/activity-log/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/activity\-log/index\.blade\.php\:13\:\:showDetail\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/activity-log/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/activity\-log/index\.blade\.php\:13\:\:\$typeStats type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/activity-log/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/auth/changepassword\.blade\.php\:8\:\:rules\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/auth/changepassword.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/auth/login\.blade\.php\:13\:\:login\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/auth/login.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/auth/login\.blade\.php\:13\:\:mount\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/auth/login.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/auth/login\.blade\.php\:13\:\:\$layout has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/auth/login.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/dashboard\.blade\.php\:16\:\:getRecentActivitiesProperty\(\) return type with generic class Illuminate\\Database\\Eloquent\\Collection does not specify its types\: TKey, TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/dashboard\.blade\.php\:16\:\:getTicketChartDataProperty\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/dashboard\.blade\.php\:16\:\:getTicketStatusDataProperty\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:previewPage\(\) should return Illuminate\\Pagination\\LengthAwarePaginator\<int, array\<string, mixed\>\> but returns Illuminate\\Pagination\\LengthAwarePaginator\<int, non\-empty\-array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:updatedCompareKey\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$compareKey has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$file has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$importConfirmed has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$importResults has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$messages has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$rules has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$selectedAction has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/import\-hardware/import\-hardware\.blade\.php\:9\:\:\$showPreview has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/hardware/import-hardware/import-hardware.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:applyOrgScope\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:applyOrgScope\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:editHardware\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:hardwares\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:updatedNCode\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$hardwaresCache with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$history type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$personResults type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$selected type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hardware/index\.blade\.php\:21\:\:\$visibleCols type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Unit\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: resources/views/livewire/hardware/index.blade.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Person\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 5
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Person\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 5
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hr/dashboard\.blade\.php\:8\:\:\$byEstekhdam type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hr/dashboard\.blade\.php\:8\:\:\$byRadif type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hr/dashboard\.blade\.php\:8\:\:\$bySemat type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hr/dashboard\.blade\.php\:8\:\:\$byTahsil type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hr/dashboard\.blade\.php\:8\:\:\$byUnit type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/hr/dashboard\.blade\.php\:8\:\:\$vacancies type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Person\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 5
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 5
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: resources/views/livewire/hr/dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$inItemId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/it/network-traffic-chart.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$initialDuration with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/it/network-traffic-chart.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$outItemId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/it/network-traffic-chart.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/it/network\-traffic\-chart\.blade\.php\:5\:\:mount\(\) has parameter \$title with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/it/network-traffic-chart.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:editEstekhdam\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/kargozini/estekhdam.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:estekhdams\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/kargozini/estekhdam.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/estekhdam.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/estekhdam.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:\$name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/estekhdam.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/estekhdam\.blade\.php\:11\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/estekhdam.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:previewPage\(\) should return Illuminate\\Pagination\\LengthAwarePaginator\<int, array\<string, mixed\>\> but returns Illuminate\\Pagination\\LengthAwarePaginator\<int, non\-empty\-array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:updatedCompareKey\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$compareKey has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$file has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$importConfirmed has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$importResults has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$messages has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$rules has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$selectedAction has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/import\-persons/import\-persons\.blade\.php\:9\:\:\$showPreview has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/import-persons/import-persons.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:editPerson\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:persons\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$e_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$f_name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$filter_e_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$filter_r_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$filter_s_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$filter_t_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$filter_u_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$l_name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$n_code has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$r_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$s_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$t_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/person\.blade\.php\:28\:\:\$u_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/person.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/radif\.blade\.php\:11\:\:editRadif\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/kargozini/radif.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/radif\.blade\.php\:11\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/radif.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/radif\.blade\.php\:11\:\:radifs\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/kargozini/radif.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/radif\.blade\.php\:11\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/radif.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/radif\.blade\.php\:11\:\:\$name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/radif.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/radif\.blade\.php\:11\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/radif.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/semat\.blade\.php\:11\:\:editSemat\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/kargozini/semat.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/semat\.blade\.php\:11\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/semat.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/semat\.blade\.php\:11\:\:semats\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/kargozini/semat.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/semat\.blade\.php\:11\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/semat.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/semat\.blade\.php\:11\:\:\$name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/semat.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/semat\.blade\.php\:11\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/semat.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/tahsil\.blade\.php\:11\:\:editTahsil\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/kargozini/tahsil.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/tahsil\.blade\.php\:11\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/tahsil.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/tahsil\.blade\.php\:11\:\:tahsils\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/kargozini/tahsil.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/kargozini/tahsil\.blade\.php\:11\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/tahsil.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/tahsil\.blade\.php\:11\:\:\$name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/kargozini/tahsil.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/kargozini/tahsil\.blade\.php\:11\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/kargozini/tahsil.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/maintenance/index\.blade\.php\:15\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maintenance/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/maintenance/index\.blade\.php\:15\:\:schedules\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/maintenance/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/maintenance/index\.blade\.php\:15\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maintenance/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maintenance/index\.blade\.php\:15\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maintenance/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:loadUnitDetails\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:loadUnitDetails\(\) has parameter \$unitId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:mount\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:onLayerToggled\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:onLayerToggled\(\) has parameter \$layer with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:onMapMoved\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:onMapMoved\(\) has parameter \$data with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:onUnitSelected\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:onUnitSelected\(\) has parameter \$unitId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:\$bbox has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:\$layers has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:\$listeners has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:\$mapCenterLat has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:\$mapCenterLng has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/map/map\-dashboard\.blade\.php\:5\:\:\$mapZoom has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/map/map-dashboard.blade.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Region\:\:\$geojson\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/maps/county.blade.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Region\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: resources/views/livewire/maps/county.blade.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Region\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: resources/views/livewire/maps/county.blade.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Region\:\:\$geojson\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:resolveSubTypeIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Region\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:filter\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$centerTypes has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$regions has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$selectedCenterTypes type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$selectedRegions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$selectedSubTypes type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$subTypes has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/maps/unit\.blade\.php\:10\:\:\$units has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Region\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: resources/views/livewire/maps/unit.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/notifications/bell\.blade\.php\:7\:\:markAsRead\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/notifications/bell.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/notifications/bell\.blade\.php\:7\:\:\$notifications has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/notifications/bell.blade.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Spatie\\Permission\\Models\\Permission\>\|Spatie\\Permission\\Models\\Permission\:\:\$label\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/permissions/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/permissions/index\.blade\.php\:11\:\:editPermission\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/permissions/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/permissions/index\.blade\.php\:11\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/permissions/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/permissions/index\.blade\.php\:11\:\:permissions\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/permissions/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/permissions/index\.blade\.php\:11\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/permissions/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/permissions/index\.blade\.php\:11\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/permissions/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/profile/index\.blade\.php\:12\:\:getUserActivitiesProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/profile/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/profile/index\.blade\.php\:12\:\:getUserTicketsProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/profile/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/profile/index\.blade\.php\:12\:\:getUserTodosProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/profile/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/profile/index\.blade\.php\:12\:\:\$user has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/profile/index.blade.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Person\:\:\$count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Todo\:\:\$count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Access to an undefined property Livewire\\Component@anonymous/resources/views/livewire/reports/advanced\.blade\.php\:22\:\:\$reportData\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/advanced\.blade\.php\:22\:\:chartPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/advanced\.blade\.php\:22\:\:childUnits\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/advanced\.blade\.php\:22\:\:grandChildUnits\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/advanced\.blade\.php\:22\:\:reportData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Unable to resolve the template type TMapWithKeysValue in call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Person\>\:\:mapWithKeys\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Unable to resolve the template type TMapWithKeysValue in call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Todo\>\:\:mapWithKeys\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Variable \$descendantIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: resources/views/livewire/reports/advanced.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/map\-no\-boundary\.blade\.php\:8\:\:chartPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/reports/map-no-boundary.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/map\-no\-boundary\.blade\.php\:8\:\:getAllUnitsProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/map-no-boundary.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/map\-no\-boundary\.blade\.php\:8\:\:getUnitsWithoutBoundary\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/map-no-boundary.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/reports/map\-no\-boundary\.blade\.php\:8\:\:\$units has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/reports/map-no-boundary.blade.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: resources/views/livewire/reports/map-no-boundary.blade.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/persons\.blade\.php\:11\:\:chartPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/persons\.blade\.php\:11\:\:getAccessibleUnitsProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/reports/persons\.blade\.php\:11\:\:\$estekhdams has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/reports/persons\.blade\.php\:11\:\:\$semats has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/reports/persons\.blade\.php\:11\:\:\$tahsils has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: resources/views/livewire/reports/persons.blade.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: resources/views/livewire/reports/todos.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/todos\.blade\.php\:13\:\:chartPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/reports/todos.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/todos\.blade\.php\:13\:\:getAccessibleUnitsProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/todos.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/units\.blade\.php\:11\:\:chartPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/reports/units.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/reports/units\.blade\.php\:11\:\:getUnitTypesProperty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/reports/units.blade.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: resources/views/livewire/reports/units.blade.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Spatie\\Permission\\Models\\Role\>\|Spatie\\Permission\\Models\\Role\:\:\$label\.$#'
+			identifier: property.notFound
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:editRole\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:roles\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:\$allPermissions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:\$headers type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:\$permissions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/roles/index\.blade\.php\:14\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/roles/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/search/index\.blade\.php\:14\:\:\$results type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/search/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/select\-context\.blade\.php\:6\:\:mount\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/select-context.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/select\-context\.blade\.php\:6\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/select-context.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/ticket\-comments\.blade\.php\:13\:\:\$listeners has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/tickets/ticket-comments.blade.php
+
+		-
+			message: '#^Expression "new class extends \\Livewire\\Component…" on a separate line does not do anything\.$#'
+			identifier: expr.resultUnused
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡create\.blade\.php\:17\:\:removeFile\(\) has parameter \$index with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡create\.blade\.php\:17\:\:selectUnit\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡create\.blade\.php\:17\:\:selectUnit\(\) has parameter \$name with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡create\.blade\.php\:17\:\:\$files type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡create\.blade\.php\:17\:\:\$todos has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡create\.blade\.php\:17\:\:\$units type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tickets/⚡create.blade.php
+
+		-
+			message: '#^Expression "new class extends \\Livewire\\Component…" on a separate line does not do anything\.$#'
+			identifier: expr.resultUnused
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:acceptTicket\(\) has parameter \$ticketId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:openBulkModal\(\) has parameter \$action with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:openCommentsFor\(\) has parameter \$ticketId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:openCompletionModal\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:rejectTicket\(\) has parameter \$ticketId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:removeFile\(\) has parameter \$index with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:selectTargetUnit\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:setTab\(\) has parameter \$tab with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:showTicket\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:submitAction\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:switchView\(\) has parameter \$mode with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:tickets\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:toggleTicketSelection\(\) has parameter \$ticketId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:updateFilter\(\) has parameter \$statusFilter with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:updateFilter\(\) has parameter \$viewMode with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:\$completionFiles type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:\$selectedTickets type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡inbox\.blade\.php\:22\:\:\$units type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Relation ''activities'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: resources/views/livewire/tickets/⚡inbox.blade.php
+
+		-
+			message: '#^Expression "new class extends \\Livewire\\Component…" on a separate line does not do anything\.$#'
+			identifier: expr.resultUnused
+			count: 1
+			path: resources/views/livewire/tickets/⚡monitoring.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡monitoring\.blade\.php\:17\:\:selectUnitForFilter\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡monitoring.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡monitoring\.blade\.php\:17\:\:showTicket\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/tickets/⚡monitoring.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡monitoring\.blade\.php\:17\:\:tickets\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/tickets/⚡monitoring.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tickets/⚡monitoring\.blade\.php\:17\:\:\$filterUnits type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tickets/⚡monitoring.blade.php
+
+		-
+			message: '#^Relation ''activities'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: resources/views/livewire/tickets/⚡monitoring.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:closeModal\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:editEvent\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:getEvents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:openCreateModal\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:openCreateModal\(\) has parameter \$end with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:openCreateModal\(\) has parameter \$start with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:openModal\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:\$end_at has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:\$end_date_picker has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:\$end_time_picker has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:\$start_at has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:\$start_date_picker has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/todo/todo\.blade\.php\:14\:\:\$start_time_picker has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/todo/todo.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/tools/tools\.blade\.php\:12\:\:\$stats type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/tools/tools.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/chart\.blade\.php\:11\:\:expandFirstNLevels\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/units/chart.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/chart\.blade\.php\:11\:\:toggle\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/chart.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/chart\.blade\.php\:11\:\:\$expanded type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/units/chart.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/chart\.blade\.php\:11\:\:\$rootUnits has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/chart.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/chart\.blade\.php\:11\:\:\$selectedUnit has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/chart.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:previewPage\(\) should return Illuminate\\Pagination\\LengthAwarePaginator\<int, array\<string, mixed\>\> but returns Illuminate\\Pagination\\LengthAwarePaginator\<int, non\-empty\-array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:updatedCompareKey\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$compareKey has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$file has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$importConfirmed has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$importResults has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$messages has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$rules has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$selectedAction has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/import\-units/import\-units\.blade\.php\:9\:\:\$showPreview has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/import-units/import-units.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:determineRegionId\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:editUnit\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:getAllowedUnitTypes\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:toggleTicketCapability\(\) has parameter \$unitId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:units\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:updatedProvinceId\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:updatedRegionId\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:updatedUnitTypeId\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$description has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$fixedRegionId has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$name has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$parent_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$province_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$region_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$unit_type_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$userRegionId has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$userUnitId has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$userUnitLevel has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/index\.blade\.php\:18\:\:\$userUnitTypeId has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/units/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/units/map\.blade\.php\:10\:\:saveBoundary\(\) has parameter \$geojsonData with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/units/map.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/units/map\.blade\.php\:10\:\:\$unit type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/units/map.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:edit\(\) has parameter \$userId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:restore\(\) has parameter \$userId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:selectPerson\(\) has parameter \$n_code with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:users\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:with\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$allPermissions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$allRoles type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$editing_user_id has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$expanded type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$n_code has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$password has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$person_search has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$role_ids type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$sortBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$unit_ids type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/users/index\.blade\.php\:18\:\:\$user_permissions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: resources/views/livewire/users/index.blade.php
+
+		-
+			message: '#^Instanceof between Laravel\\Sanctum\\PersonalAccessToken and Laravel\\Sanctum\\PersonalAccessToken will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 2
+			path: routes/api.php

@@ -1,0 +1,54 @@
+services:
+
+  # --- PostGIS ---
+  postgis:
+    image: postgis/postgis:16-3.4
+#    pull_policy: never
+    container_name: h-dashboard-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+    # networks:
+    #   - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      interval: 5s
+      retries: 10
+
+  # --- Redis ---
+  redis:
+    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+ #   pull_policy: never
+    container_name: h-dashboard-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-256mb}
+      - --maxmemory-policy
+      - volatile-lru
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # Optional admin UIs (pgAdmin, phpRedisAdmin) live in
+  # docker-compose-pgsql-tools.yml behind the explicit `tools` profile.
+# networks:
+#   app-network:
+#     driver: bridge
+volumes:
+  postgis_data:
+  redis_data:
