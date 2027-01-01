@@ -126,9 +126,10 @@ class ApiLoginRevocationConcurrencyTest extends TestCase
             $this->assertSame(200, $status, $body);
             $json = json_decode($body, true);
 
-            // `notifications:*` is always minted; the organization abilities
-            // came from the permission removed before the lock and must be gone.
-            $this->assertSame(['notifications:read', 'notifications:write'], $json['abilities']);
+            // No ability is unconditional; the organization abilities came
+            // from the permission removed before the lock and must be gone,
+            // leaving an empty set.
+            $this->assertSame([], $json['abilities']);
 
             $row = DB::table('personal_access_tokens')
                 ->where('tokenable_type', User::class)
@@ -139,7 +140,7 @@ class ApiLoginRevocationConcurrencyTest extends TestCase
 
             $this->assertNotNull($row);
             $this->assertSame(
-                ['notifications:read', 'notifications:write'],
+                [],
                 json_decode($row->abilities, true),
                 'The minted token must carry the post-lock ability set.',
             );
@@ -402,7 +403,6 @@ PHP;
             ->where('model_id', $user->id)
             ->delete();
         DB::table('user_units')->where('user_id', $user->id)->delete();
-        DB::table('notifications')->where('user_id', $user->id)->delete();
 
         User::withTrashed()->find($user->id)?->forceDelete();
         $fixture['person']->delete();

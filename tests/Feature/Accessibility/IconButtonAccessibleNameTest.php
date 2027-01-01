@@ -125,52 +125,6 @@ class IconButtonAccessibleNameTest extends TestCase
         $this->assertSame([], $empty, "دکمه‌هایی با نامِ خالی:\n".implode("\n", $empty));
     }
 
-    public function test_the_notification_bell_button_exposes_a_name(): void
-    {
-        // زنگ اعلان یک `<button>` ساده است، نه `x-button`، پس اسکنر بالا آن را نمی‌بیند.
-        $path = resource_path('views/livewire/notifications/bell.blade.php');
-        $source = $this->stripBladeComments(file_get_contents($path));
-
-        $this->assertSame(
-            1,
-            count(array_filter(
-                $this->tags($source, 'button'),
-                fn (array $tag): bool => str_contains($tag[1], 'wire:click="toggleDropdown"')
-            )),
-            'باید دقیقاً یک دکمهٔ toggleDropdown در زنگ اعلان باشد.'
-        );
-
-        $bell = array_values(array_filter(
-            $this->tags($source, 'button'),
-            fn (array $tag): bool => str_contains($tag[1], 'wire:click="toggleDropdown"')
-        ))[0][1];
-
-        $this->assertMatchesRegularExpression(
-            '/\baria-label\s*=\s*"[^"]+"/',
-            $bell,
-            'دکمهٔ زنگ اعلان باید aria-label داشته باشد.'
-        );
-    }
-
-    public function test_the_notification_bell_hides_its_unread_badge_from_the_accessible_name(): void
-    {
-        // شمارنده فقط تزئینی است: عددش داخل `aria-label` دکمه آمده، پس اگر دوباره
-        // خوانده شود صفحه‌خوان عدد را دوبار می‌شنود.
-        $path = resource_path('views/livewire/notifications/bell.blade.php');
-        $source = $this->stripBladeComments(file_get_contents($path));
-
-        $this->assertMatchesRegularExpression(
-            '/<span\s+aria-hidden="true"[^>]*>\s*\{\{\s*\$unreadCount/',
-            $source,
-            'نشان شمارندهٔ خوانده‌نشدهها باید aria-hidden باشد.'
-        );
-    }
-
-    /**
-     * دکمه‌های icon-onlyِ بدون نام در یک فایل.
-     *
-     * @return array<int, array{0: int, 1: string}>
-     */
     private function unnamedIconButtons(string $path): array
     {
         $source = $this->stripBladeComments(file_get_contents($path));

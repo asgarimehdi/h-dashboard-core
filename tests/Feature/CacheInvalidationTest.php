@@ -112,28 +112,28 @@ it('defers the second bump until the outermost explicit transaction commits', fu
 
 it('does not double bump when DB::afterCommit executes synchronously', function () {
     $service = app(CacheInvalidationService::class);
-    Cache::set('notifications_version', 10);
+    Cache::set('activity_log_version', 10);
 
     DB::afterCommit(function () use ($service) {
-        $service->increment('notifications');
+        $service->increment('activity_log');
     });
 
-    expect($service->getVersion('notifications'))->toBe(11);
+    expect($service->getVersion('activity_log'))->toBe(11);
 });
 
 it('does not double bump when a DB::afterCommit callback increments the service', function () {
     $service = app(CacheInvalidationService::class);
-    Cache::set('notifications_version', 10);
+    Cache::set('activity_log_version', 10);
 
     DB::transaction(function () use ($service) {
         DB::afterCommit(function () use ($service) {
-            $service->increment('notifications');
+            $service->increment('activity_log');
         });
 
-        expect($service->getVersion('notifications'))->toBe(10);
+        expect($service->getVersion('activity_log'))->toBe(10);
     });
 
-    expect($service->getVersion('notifications'))->toBe(11);
+    expect($service->getVersion('activity_log'))->toBe(11);
 });
 
 it('flushes a repeated batch increment once immediately and once after commit', function () {

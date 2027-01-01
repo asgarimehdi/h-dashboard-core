@@ -8,7 +8,7 @@
 
 ## E2E Testing (Playwright)
 
-**49 spec files** in `tests/e2e/` (`find tests/e2e -name '*.spec.ts' | wc -l`) — **48 on an ordinary PR**, because `theme/sweep-35.spec.ts` is ignored unless `SWEEP_35=1` (`playwright.config.ts:21`). For the test total run `npx playwright test --list` under a live e2e env — a static `test(` grep undercounts loop-generated suites, and the list needs the run-state env, so no absolute test count is recorded here. Covers auth, navigation, RBAC, CRUD for users/personnel/units, reports, GIS maps, dashboard, settings, search, activity log, tools, org chart, notifications and backup.
+**44 spec files** in `tests/e2e/` (`find tests/e2e -name '*.spec.ts' | wc -l`) — **43 on an ordinary PR**, because `theme/sweep-35.spec.ts` is ignored unless `SWEEP_35=1` (`playwright.config.ts:21`). For the test total run `npx playwright test --list` under a live e2e env — a static `test(` grep undercounts loop-generated suites, and the list needs the run-state env, so no absolute test count is recorded here. Covers auth, navigation, RBAC, CRUD for users/personnel/units, reports, GIS maps, dashboard, settings, search, activity log, tools, org chart and backup.
 
 > CI runs the suite in the `e2e-1`/`e2e-2`/`e2e-3` shards of `.github/workflows/test.yml` — **blocking since #867** (the old informational ramp and its counter history are recorded in the job comments).
 
@@ -79,7 +79,7 @@ Playwright only transpiles the specs — it never type-checks them — so a type
 - `logout(page)` — submits the real `<form action="/logout">`
 - `waitForLivewire(page)` — waits for a matching Livewire update response (hashed endpoint: `/livewire-<hash>/update` — **not** a literal `/livewire/update`; matching the literal string never fires and the wait times out). `page.waitForResponse` only sees requests that start after it is armed, so call it **before** the interaction and await it after: `const update = waitForLivewire(page); await action(); await update;`
 - `waitForSearchResults(page, selector)` — waits for Livewire debounced results
-- `waitForToast(page, text?)` — waits for toast notification
+- `waitForToast(page, text?)` — waits for a toast message
 - `TEST_USER` / `ROLE_ACCOUNTS` — credentials from env vars
 
 ### Config highlights

@@ -106,7 +106,7 @@ async function openSettled(page: Page, path: string): Promise<void> {
 
 /** The pages the issue names as representative, plus the layout chrome. */
 const PAGES: { path: string; why: string }[] = [
-  { path: '/dashboard', why: 'layout chrome: bell, theme toggle, logout, change-context' },
+  { path: '/dashboard', why: 'layout chrome: theme toggle, logout, change-context' },
   { path: '/users', why: 'edit / restore / deactivate user' },
   { path: '/permissions', why: 'create / edit / delete permission' },
   { path: '/roles', why: 'create / edit / delete role' },
@@ -138,19 +138,6 @@ test.describe('accessible names on action controls (#956)', () => {
       ).toEqual([]);
     });
   }
-
-  test('the notification bell announces its unread count', async ({ page }) => {
-    await openSettled(page, '/dashboard');
-
-    const bell = page.getByRole('button', { name: /اعلان‌ها/ });
-
-    await expect(bell).toHaveCount(1);
-
-    // The count lives in the accessible name, so the badge span must not also be
-    // announced — otherwise a screen reader reads the number twice.
-    const name = await bell.getAttribute('aria-label');
-    expect(name).toContain('اعلان‌ها');
-  });
 
   test('a destructive control is distinguishable from an editing one', async ({ page }) => {
     // The concrete harm the issue describes: "a screen reader cannot tell an

@@ -139,7 +139,7 @@ search, select-context, three maps views, two IT charts). They are the first
 candidates when a read-path bug ships; they are **not** in the owner's
 write/auth risk list, which is why #2048 does not add decorative tests to them.
 
-### The 55 component classes
+### The component classes
 
 | Component | Public methods | Attributed refs | Behavioural tests |
 |---|---:|---:|---:|
@@ -165,7 +165,6 @@ write/auth risk list, which is why #2048 does not add decorative tests to them.
 | `maps.route` | 1 | 8 | 0 |
 | `maps.route2` | 2 | 7 | 0 |
 | `maps.unit` | 6 | 23 | 6 |
-| `notifications.bell` | 5 | 9 | 3 |
 | `permissions.index` | 9 | 17 | 13 |
 | `profile.index` | 4 | 12 | 0 |
 | `reports.advanced` | 11 | 32 | 1 |

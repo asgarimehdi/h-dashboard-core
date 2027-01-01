@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\PruneStaleCache;
-use App\Jobs\CleanNotificationsJob;
 use App\Models\ActivityLog;
-use App\Models\Notification;
 use App\Models\Person;
 use App\Models\Region;
 use App\Models\Unit;
@@ -18,7 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Tests\Support\Concerns\InteractsWithTestSetup;
@@ -27,7 +24,7 @@ use Tests\TestCase;
 #[CoversNothing]
 
 /**
- * Issue #1348 — the seven unversioned Cache::remember sites migrate to
+ * Issue #1348 — the unversioned Cache::remember sites migrate to
  * versioned remember() reads, and every writer bumps the namespace it
  * feeds. Behavioural rule per site: after an effective write, the next
  * read serves fresh data.
@@ -56,7 +53,7 @@ class CacheVersionMigration1348Test extends TestCase
 
     public function test_new_namespaces_are_registered(): void
     {
-        foreach (['activity_log', 'report_no_boundary', 'unit_types', 'tools_stats', 'notifications'] as $namespace) {
+        foreach (['activity_log', 'report_no_boundary', 'unit_types', 'tools_stats'] as $namespace) {
             $this->assertContains($namespace, PruneStaleCache::NAMESPACES);
         }
     }
@@ -149,31 +146,6 @@ class CacheVersionMigration1348Test extends TestCase
         $this->assertSame($before, $this->version('maps'));
     }
 
-    public function test_notification_writes_bump_notifications_and_tools_stats(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $this->actingAs($user);
-
-        $beforeNotifications = $this->version('notifications');
-        $beforeTools = $this->version('tools_stats');
-
-        $notification = Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'Hello',
-        ]);
-        $this->assertSame($beforeNotifications + 1, $this->version('notifications'));
-        $this->assertSame($beforeTools + 1, $this->version('tools_stats'));
-
-        // Query-builder path: no model event, explicit bump only.
-        Notification::markAllAsRead();
-        $this->assertSame($beforeNotifications + 2, $this->version('notifications'));
-
-        // Instance update fires the `updated` hook.
-        $notification->markAsRead();
-        $this->assertSame($beforeNotifications + 3, $this->version('notifications'));
-    }
-
     public function test_user_create_and_delete_bump_activity_log(): void
     {
         ['unit' => $unit] = $this->createUserWithUnit();
@@ -220,32 +192,6 @@ class CacheVersionMigration1348Test extends TestCase
         ActivityLog::create(['user_id' => $user->id, 'type' => 'login', 'description' => 'test']);
 
         $this->assertSame($beforeActivity + 1, $this->version('activity_log'));
-        $this->assertSame($beforeTools + 1, $this->version('tools_stats'));
-    }
-
-    public function test_clean_notifications_job_bumps_both_namespaces(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-
-        // Query-builder insert: no model event, so only the job's explicit
-        // bump may move the versions.
-        DB::table('notifications')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'Old',
-            'is_read' => false,
-            'created_at' => now()->subDays(8),
-            'updated_at' => now()->subDays(8),
-        ]);
-
-        $beforeNotifications = $this->version('notifications');
-        $beforeTools = $this->version('tools_stats');
-
-        $deleted = (new CleanNotificationsJob(days: 7))->handle();
-
-        $this->assertSame(1, $deleted);
-        $this->assertSame($beforeNotifications + 1, $this->version('notifications'));
         $this->assertSame($beforeTools + 1, $this->version('tools_stats'));
     }
 
@@ -416,56 +362,5 @@ class CacheVersionMigration1348Test extends TestCase
             $initial + 2,
             Livewire::test('tools.tools')->get('stats')['total_activities']
         );
-    }
-
-    // -----------------------------------------------------------
-    // Site 7: notifications bell (1-minute TTL)
-    // -----------------------------------------------------------
-
-    public function test_bell_shows_new_notification_after_send(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $this->actingAs($user);
-
-        Livewire::test('notifications.bell')
-            ->assertSet('unreadCount', 0);
-
-        Notification::create(['user_id' => $user->id, 'type' => 'test', 'title' => 'Hello']);
-
-        Livewire::test('notifications.bell')
-            ->assertSet('unreadCount', 1);
-    }
-
-    public function test_bell_ttl_is_one_minute(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $this->actingAs($user);
-
-        Livewire::test('notifications.bell')
-            ->assertSet('unreadCount', 0);
-
-        // Query-builder insert: no bump, so the cached read must stay stale
-        // until the TTL lapses.
-        DB::table('notifications')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'Hello',
-            'is_read' => false,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        Livewire::test('notifications.bell')
-            ->assertSet('unreadCount', 0);
-
-        try {
-            Carbon::setTestNow(now()->addMinutes(2));
-
-            Livewire::test('notifications.bell')
-                ->assertSet('unreadCount', 1);
-        } finally {
-            Carbon::setTestNow();
-        }
     }
 }

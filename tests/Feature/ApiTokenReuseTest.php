@@ -44,7 +44,7 @@ class ApiTokenReuseTest extends TestCase
      * @param  array<int, string>  $abilities
      * @return array{plain: string, id: int}
      */
-    private function agedToken(User $user, int $ageMinutes, array $abilities = ['notifications:read']): array
+    private function agedToken(User $user, int $ageMinutes, array $abilities = ['persons:read']): array
     {
         $new = $user->createToken('flutter-app', $abilities, now()->addMinutes(1440));
 
@@ -146,7 +146,7 @@ class ApiTokenReuseTest extends TestCase
         $new = $this->apiPost('/api/token/refresh', [], $old)->assertOk()->json('token');
 
         // A different login session for the same user: same user, other family.
-        $otherLogin = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $otherLogin = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
         $otherFamily = $this->familyOf((int) $otherLogin->accessToken->id);
 
         $this->assertNotSame($family, $otherFamily);
@@ -225,7 +225,7 @@ class ApiTokenReuseTest extends TestCase
         ['plain' => $old] = $this->agedToken($victim, 1380);
         $this->apiPost('/api/token/refresh', [], $old)->assertOk();
 
-        $bystanderToken = $bystander->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $bystanderToken = $bystander->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         $this->apiGet('/api/user', $old)->assertUnauthorized();
 
@@ -255,8 +255,8 @@ class ApiTokenReuseTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithUnit();
 
-        $first = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
-        $second = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $first = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
+        $second = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         Log::spy();
 
@@ -288,7 +288,7 @@ class ApiTokenReuseTest extends TestCase
         $rotatedNew = $this->apiPost('/api/token/refresh', [], $aged)->assertOk()->json('token');
 
         // A second independent active token fills the cap.
-        $second = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $second = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         $this->assertSame(2, $this->activeCount($user));
         $this->assertSame(3, DB::table('personal_access_tokens')->where('tokenable_id', $user->id)->count());
@@ -318,7 +318,7 @@ class ApiTokenReuseTest extends TestCase
 
         ['user' => $user] = $this->createUserWithUnit();
 
-        $expired = $user->createToken('flutter-app', ['notifications:read']);
+        $expired = $user->createToken('flutter-app', ['persons:read']);
         DB::table('personal_access_tokens')->where('id', $expired->accessToken->id)->update([
             'created_at' => now()->subHours(25),
             'expires_at' => now()->subHour(),

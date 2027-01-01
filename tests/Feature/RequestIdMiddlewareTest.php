@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\RequestId;
-use App\Jobs\CleanNotificationsJob;
+use App\Jobs\ArchiveActivityLogsJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
@@ -93,7 +93,7 @@ class RequestIdMiddlewareTest extends TestCase
     {
         Context::add('request_id', 'corr-123');
 
-        dispatch(new CleanNotificationsJob)->onConnection('database');
+        dispatch(new ArchiveActivityLogsJob)->onConnection('database');
 
         $payload = json_decode((string) DB::table('jobs')->latest('id')->value('payload'), true);
 

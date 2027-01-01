@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Notification;
 use App\Models\UnitType;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -87,7 +86,6 @@ class ApiAbilityTest extends TestCase
             'units:read', 'units:write',
             'persons:read', 'persons:write',
             'hr:read',
-            'notifications:read', 'notifications:write',
             'gis:read',
             'reports:read',
         ];
@@ -99,7 +97,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_units_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['notifications:read']);
+        $token = $this->createTokenWithAbilities(['gis:read']);
         $this->apiGet('/api/units', $token)->assertForbidden();
     }
 
@@ -142,7 +140,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_persons_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['notifications:read']);
+        $token = $this->createTokenWithAbilities(['gis:read']);
         $this->apiGet('/api/persons', $token)->assertForbidden();
     }
 
@@ -164,7 +162,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_hr_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['notifications:read'], ['view_hr_dashboard']);
+        $token = $this->createTokenWithAbilities(['gis:read'], ['view_hr_dashboard']);
         $this->apiGet('/api/hr/stats', $token)->assertForbidden();
     }
 
@@ -186,7 +184,7 @@ class ApiAbilityTest extends TestCase
 
     public function test_reports_read_denied_without_ability(): void
     {
-        $token = $this->createTokenWithAbilities(['notifications:read']);
+        $token = $this->createTokenWithAbilities(['gis:read']);
         $this->apiGet('/api/reports/units', $token)->assertForbidden();
     }
 
@@ -196,84 +194,17 @@ class ApiAbilityTest extends TestCase
         $this->apiGet('/api/reports/units', $token)->assertOk();
     }
 
-    // ──────────────────────────────────────────────
-    // Notifications
-    // ──────────────────────────────────────────────
-
-    public function test_notifications_read_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['units:read']);
-        $this->apiGet('/api/notifications', $token)->assertForbidden();
-    }
-
-    public function test_notifications_read_allowed_with_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['notifications:read']);
-        $this->apiGet('/api/notifications', $token)->assertOk();
-    }
-
     /**
-     * Issue #1002: mutations are gated behind their own `notifications:write`
-     * ability, so a read-only token keeps its 200s on the two GETs and gets
-     * a 403 on both POSTs — the endpoint group stays bifurcated like persons
-     * already is.
+     * No ability is unconditional: a plain user's minted token carries an
+     * empty ability set (abilities come from permissions only).
      */
-    public function test_notifications_read_only_token_denied_on_writes(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $notification = Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'Test',
-            'body' => 'Body',
-            'is_read' => false,
-        ]);
-
-        $token = $user->createToken('test-token', ['notifications:read'])->plainTextToken;
-
-        $this->apiGet('/api/notifications', $token)->assertOk();
-        $this->apiGet('/api/notifications/unread-count', $token)->assertOk();
-        $this->apiPost("/api/notifications/{$notification->id}/read", [], $token)->assertForbidden();
-        $this->apiPost('/api/notifications/read-all', [], $token)->assertForbidden();
-
-        // The security claim is data-shaped: a read-only token must not be able
-        // to flip unread-state, so the row stays unread in the database.
-        $notification->refresh();
-        $this->assertFalse($notification->is_read);
-        $this->assertDatabaseHas('notifications', ['id' => $notification->id, 'is_read' => false]);
-    }
-
-    public function test_notifications_write_ability_grants_full_access(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $notification = Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'Test',
-            'body' => 'Body',
-            'is_read' => false,
-        ]);
-
-        $token = $user->createToken('test-token', ['notifications:read', 'notifications:write'])->plainTextToken;
-
-        $this->apiGet('/api/notifications', $token)->assertOk();
-        $this->apiGet('/api/notifications/unread-count', $token)->assertOk();
-        $this->apiPost("/api/notifications/{$notification->id}/read", [], $token)->assertOk();
-        $this->apiPost('/api/notifications/read-all', [], $token)->assertOk();
-    }
-
-    /**
-     * Issue #1002: the mint path must carry both notification abilities for
-     * every user so the new POST gate cannot silently 403 standard clients.
-     */
-    public function test_login_token_mints_notifications_read_and_write(): void
+    public function test_login_token_mints_no_unconditional_abilities(): void
     {
         ['user' => $user] = $this->createUserWithUnit();
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
-        $this->assertContains('notifications:read', $abilities);
-        $this->assertContains('notifications:write', $abilities);
+        $this->assertSame([], $abilities);
     }
 
     // ──────────────────────────────────────────────
@@ -347,7 +278,6 @@ class ApiAbilityTest extends TestCase
         $this->apiGet('/api/hr/stats', $token)->assertOk();
         $this->apiGet('/api/hr/org-chart', $token)->assertOk();
         $this->apiGet('/api/reports/units', $token)->assertOk();
-        $this->apiGet('/api/notifications', $token)->assertOk();
         $this->apiGet('/api/gis/units', $token)->assertOk();
         $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
@@ -371,7 +301,6 @@ class ApiAbilityTest extends TestCase
         $this->apiGet('/api/hr/stats', $token)->assertOk();
         $this->apiGet('/api/hr/org-chart', $token)->assertOk();
         $this->apiGet('/api/reports/units', $token)->assertOk();
-        $this->apiGet('/api/notifications', $token)->assertOk();
         $this->apiGet('/api/gis/units', $token)->assertOk();
         $this->apiGet('/api/gis/clusters', $token)->assertOk();
     }
@@ -423,8 +352,7 @@ class ApiAbilityTest extends TestCase
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
-        $this->assertContains('notifications:read', $abilities);
-        $this->assertContains('notifications:write', $abilities);
+        $this->assertSame([], $abilities);
         $this->assertNotContains('reports:read', $abilities);
         $this->assertNotContains('persons:read', $abilities);
         $this->assertNotContains('units:read', $abilities);
@@ -440,8 +368,7 @@ class ApiAbilityTest extends TestCase
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
-        $this->assertContains('notifications:read', $abilities);
-        $this->assertContains('notifications:write', $abilities);
+        $this->assertSame([], $abilities);
         $this->assertNotContains('units:read', $abilities);
         $this->assertNotContains('persons:read', $abilities);
         $this->assertNotContains('reports:read', $abilities);
@@ -484,7 +411,6 @@ class ApiAbilityTest extends TestCase
             'units:read', 'units:write',
             'persons:read', 'persons:write',
             'hr:read',
-            'notifications:read', 'notifications:write',
             'gis:read',
             'reports:read',
         ];

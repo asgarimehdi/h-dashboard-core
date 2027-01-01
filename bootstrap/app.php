@@ -170,7 +170,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // setTrustedProxies(['0.0.0.0/0', '::/0'], …) — every address on the
         // internet became a trusted proxy, so a client-supplied
         // X-Forwarded-Host/-Proto/-Port/-Prefix became the root of every
-        // generated absolute URL (notification rows, paginator `links`,
+        // generated absolute URL (paginator `links`,
         // asset(), and the guest redirect all inherit it).
         //
         // The default is now null — trust nothing — which is correct for the

@@ -265,12 +265,6 @@ parameters:
 			path: app/Models/Estekhdam.php
 
 		-
-			message: '#^Method App\\Models\\Notification\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Models/Notification.php
-
-		-
 			message: '#^Class App\\Models\\Person uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
 			identifier: missingType.generics
 			count: 1
@@ -647,12 +641,6 @@ parameters:
 			identifier: argument.templateType
 			count: 1
 			path: app/Services/CacheInvalidationService.php
-
-		-
-			message: '#^Method App\\Services\\NotificationService\:\:send\(\) has parameter \$data with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Services/NotificationService.php
 
 		-
 			message: '#^Method App\\Services\\UnitTreeService\:\:childrenOfMany\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, App\\Models\\Unit\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Unit\>\>\.$#'
@@ -1145,18 +1133,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: resources/views/livewire/kargozini/tahsil.blade.php
-
-		-
-			message: '#^Method Livewire\\Component@anonymous/resources/views/livewire/notifications/bell\.blade\.php\:7\:\:markAsRead\(\) has parameter \$id with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: resources/views/livewire/notifications/bell.blade.php
-
-		-
-			message: '#^Property Livewire\\Component@anonymous/resources/views/livewire/notifications/bell\.blade\.php\:7\:\:\$notifications has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: resources/views/livewire/notifications/bell.blade.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Spatie\\Permission\\Models\\Permission\>\|Spatie\\Permission\\Models\\Permission\:\:\$label\.$#'

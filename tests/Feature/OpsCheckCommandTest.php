@@ -1,9 +1,7 @@
 <?php
 
 use App\Models\BackupRun;
-use App\Models\Notification;
 use App\Models\SchedulerHeartbeat;
-use App\Models\User;
 use App\Services\Monitoring\MonitoringChecker;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,17 +14,14 @@ use Tests\TestCase;
 
 /**
  * Issue #2333 — config/monitoring.php thresholds must be evaluated by an
- * in-repo scheduled command, alerts must reach the existing log/notification
- * channels, and every run must leave scheduler-heartbeat evidence behind.
+ * in-repo scheduled command, alerts must reach the existing log
+ * channel, and every run must leave scheduler-heartbeat evidence behind.
  */
 uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class);
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     $this->seedLookupTables();
-
-    $this->admin = User::factory()->create();
-    $this->admin->assignRole('admin');
 
     // Baseline: every check off so a test only exercises what it enables.
     config()->set('monitoring.failed_jobs.enabled', false);
@@ -59,11 +54,9 @@ test('a healthy run exits 0 and writes the scheduler heartbeat row', function ()
         ->and($heartbeat->last_run_at)->not->toBeNull()
         ->and($heartbeat->last_status)->toBe('ok')
         ->and($heartbeat->alerts_count)->toBe(0);
-
-    expect(Notification::query()->count())->toBe(0);
 });
 
-test('failed jobs inside the configured window emit a log and admin notification', function () {
+test('failed jobs inside the configured window emit a critical log alert', function () {
     config()->set('monitoring.failed_jobs.enabled', true);
     config()->set('monitoring.failed_jobs.threshold', 2);
     config()->set('monitoring.failed_jobs.window_minutes', 15);
@@ -79,17 +72,9 @@ test('failed jobs inside the configured window emit a log and admin notification
     expect($exitCode)->toBe(1);
 
     Log::shouldHaveReceived('error')
-        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'failed_jobs')
+        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'failed_jobs'
+            && ($context['severity'] ?? null) === 'critical')
         ->atLeast()->once();
-
-    $notification = Notification::query()
-        ->where('user_id', $this->admin->id)
-        ->where('type', 'monitoring_alert')
-        ->get()
-        ->first(fn (Notification $row): bool => ($row->data['check'] ?? null) === 'failed_jobs');
-
-    expect($notification)->not->toBeNull()
-        ->and($notification->data['severity'])->toBe('critical');
 
     $heartbeat = SchedulerHeartbeat::query()->where('task', 'ops:check')->first();
 
@@ -115,17 +100,10 @@ test('a stale successful backup triggers a backup alert', function () {
 
     Log::shouldHaveReceived('error')
         ->withArgs(fn (string $message, array $context = []): bool => str_contains($message, 'backup')
-            && ($context['check'] ?? null) === 'backup')
+            && ($context['check'] ?? null) === 'backup'
+            && ($context['severity'] ?? null) === 'critical')
         ->atLeast()->once();
 
-    $notification = Notification::query()
-        ->where('user_id', $this->admin->id)
-        ->where('type', 'monitoring_alert')
-        ->get()
-        ->first(fn (Notification $row): bool => ($row->data['check'] ?? null) === 'backup');
-
-    expect($notification)->not->toBeNull()
-        ->and($notification->data['severity'])->toBe('critical');
 });
 
 test('a recent successful backup keeps the backup check quiet', function () {
@@ -141,7 +119,8 @@ test('a recent successful backup keeps the backup check quiet', function () {
 
     $this->artisan('ops:check')->assertExitCode(0);
 
-    expect(Notification::query()->count())->toBe(0);
+    Log::shouldNotHaveReceived('error');
+    Log::shouldNotHaveReceived('warning');
 });
 
 test('no successful backup recorded triggers a backup alert', function () {
@@ -153,11 +132,10 @@ test('no successful backup recorded triggers a backup alert', function () {
 
     expect($exitCode)->toBe(1);
 
-    expect(Notification::query()
-        ->where('user_id', $this->admin->id)
-        ->get()
-        ->contains(fn (Notification $row): bool => ($row->data['check'] ?? null) === 'backup'))
-        ->toBeTrue();
+    Log::shouldHaveReceived('error')
+        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'backup'
+            && ($context['severity'] ?? null) === 'critical')
+        ->atLeast()->once();
 });
 
 test('disk warning uses the configured warn threshold without failing the command', function () {
@@ -180,16 +158,10 @@ test('disk warning uses the configured warn threshold without failing the comman
     expect($exitCode)->toBe(0);
 
     Log::shouldHaveReceived('warning')
-        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'disk')
+        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'disk'
+            && ($context['severity'] ?? null) === 'warning')
         ->atLeast()->once();
 
-    $notification = Notification::query()
-        ->where('user_id', $this->admin->id)
-        ->get()
-        ->first(fn (Notification $row): bool => ($row->data['check'] ?? null) === 'disk');
-
-    expect($notification)->not->toBeNull()
-        ->and($notification->data['severity'])->toBe('warning');
 });
 
 test('disk usage at the critical threshold exits 1', function () {
@@ -209,12 +181,10 @@ test('disk usage at the critical threshold exits 1', function () {
 
     expect(Artisan::call('ops:check'))->toBe(1);
 
-    $notification = Notification::query()
-        ->where('user_id', $this->admin->id)
-        ->get()
-        ->first(fn (Notification $row): bool => ($row->data['check'] ?? null) === 'disk');
-
-    expect($notification->data['severity'])->toBe('critical');
+    Log::shouldHaveReceived('error')
+        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'disk'
+            && ($context['severity'] ?? null) === 'critical')
+        ->atLeast()->once();
 });
 
 test('certificate expiry uses warn and critical thresholds', function () {
@@ -235,13 +205,10 @@ test('certificate expiry uses warn and critical thresholds', function () {
 
     expect(Artisan::call('ops:check'))->toBe(1);
 
-    $notification = Notification::query()
-        ->where('user_id', $this->admin->id)
-        ->get()
-        ->first(fn (Notification $row): bool => ($row->data['check'] ?? null) === 'certificate');
-
-    expect($notification)->not->toBeNull()
-        ->and($notification->data['severity'])->toBe('critical');
+    Log::shouldHaveReceived('error')
+        ->withArgs(fn (string $message, array $context = []): bool => ($context['check'] ?? null) === 'certificate'
+            && ($context['severity'] ?? null) === 'critical')
+        ->atLeast()->once();
 });
 
 test('a stale scheduler heartbeat triggers an alert and is refreshed', function () {

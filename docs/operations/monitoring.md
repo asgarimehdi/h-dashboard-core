@@ -68,13 +68,10 @@ Set the matching variables in `.env`, then rebuild the cached config
 
 `php artisan ops:check` is registered in the scheduler every five minutes
 (`bootstrap/app.php`) and needs no external service, secret or outbound
-notification webhook. On each run it evaluates every enabled threshold, then:
+outbound webhook. On each run it evaluates every enabled threshold, then:
 
 - **logs** each alert through `Log` (`error` for critical, `warning` for
   warning) with `check` and `severity` context;
-- **records** each alert as a Bell notification (`type = monitoring_alert`)
-  for every user with the `admin` role via `NotificationService::send`, with a
-  per-check/per-day dedupe key so a persistent condition does not spam the bell;
 - **writes the scheduler heartbeat row** in `scheduler_heartbeats`
   (`task = ops:check`, `last_run_at`, `last_status = ok|warning|alert`,
   `alerts_count`). If the previous row is older than
@@ -82,8 +79,9 @@ notification webhook. On each run it evaluates every enabled threshold, then:
   `scheduler_heartbeat` alert before refreshing it;
 - exits **1** when at least one critical alert was emitted, **0** otherwise.
 
-The log + bell-record channel is the default delivery because choosing an
-external paging provider is an owner decision; wire an external channel to the
+The log is the only built-in delivery channel (stage 8 removed the admin
+bell; alerts are log-only) because choosing an external paging provider is an
+owner decision; wire an external channel to the
 `ops:check` exit status or the `ops:check alert:` log line if one is later
 approved. The check also runs from a manual `php artisan ops:check` and is
 covered by `tests/Feature/OpsCheckCommandTest.php`.

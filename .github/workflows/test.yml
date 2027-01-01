@@ -1140,8 +1140,7 @@ jobs:
     # Gate 2 (#1352, decision الف): a SEPARATE, BLOCKING job — no
     # `continue-on-error` override.
     # (The `e2e-*` jobs are blocking too since #867.) It runs
-    # tests/e2e/security/csp.spec.ts and
-    # tests/e2e/settings/browser-notifications.spec.ts with CSP_ENFORCING=true:
+    # tests/e2e/security/csp.spec.ts with CSP_ENFORCING=true:
     # the specs detect enforcing mode from the `content-security-policy`
     # header and demand zero enforced violations.
     # Flipping the whole suite to enforcing is the rollout step (Finding F1),
@@ -1254,14 +1253,14 @@ jobs:
         # spec change.
         run: |
           set -o pipefail
-          bash scripts/e2e-test.sh tests/e2e/security/csp.spec.ts tests/e2e/settings/browser-notifications.spec.ts --timeout=120000 --reporter=list 2>&1 | tee csp-gate-list.log
+          bash scripts/e2e-test.sh tests/e2e/security/csp.spec.ts --timeout=120000 --reporter=list 2>&1 | tee csp-gate-list.log
 
       - name: Assert the gate specs really executed
         run: |
           EXECUTED=$(grep -cE '✓|✔|passed \(' csp-gate-list.log || true)
           echo "csp gate executed-test lines: ${EXECUTED}"
           grep -qE '[0-9]+ passed' csp-gate-list.log
-          grep -q 'tests/e2e/settings/browser-notifications.spec.ts' csp-gate-list.log
+          grep -q 'tests/e2e/security/csp.spec.ts' csp-gate-list.log
           test "${EXECUTED}" -gt 0
           if grep -q '✘' csp-gate-list.log; then echo "CSP gate: failing tests present in csp-gate-list.log"; exit 1; fi
 

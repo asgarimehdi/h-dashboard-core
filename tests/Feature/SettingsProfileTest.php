@@ -39,14 +39,12 @@ class SettingsProfileTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithUnit();
         $user->update(['settings' => [
-            'browser_notifications' => true,
             'dashboard_refresh' => 30,
             'compact_mode' => true,
         ]]);
         $this->actingAs($user);
 
         Livewire::test('settings.index')
-            ->assertSet('browserNotifications', true)
             ->assertSet('dashboardRefresh', 30)
             ->assertSet('compactMode', true);
     }
@@ -57,7 +55,6 @@ class SettingsProfileTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test('settings.index')
-            ->assertSet('browserNotifications', false)
             ->assertSet('dashboardRefresh', 0)
             ->assertSet('compactMode', false);
     }
@@ -68,13 +65,11 @@ class SettingsProfileTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test('settings.index')
-            ->set('browserNotifications', true)
             ->set('dashboardRefresh', 60)
             ->set('compactMode', true)
             ->call('save');
 
         $user->refresh();
-        $this->assertEquals(true, $user->settings['browser_notifications']);
         $this->assertEquals(60, $user->settings['dashboard_refresh']);
         $this->assertEquals(true, $user->settings['compact_mode']);
     }

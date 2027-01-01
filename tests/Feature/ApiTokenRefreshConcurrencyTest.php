@@ -154,7 +154,7 @@ flush();
 usleep(1_500_000);
 
 $pdo->prepare('insert into personal_access_tokens (tokenable_type, tokenable_id, name, token, abilities, created_at, updated_at, expires_at, family_id) values (?, ?, ?, ?, ?, now(), now(), ?, gen_random_uuid())')
-    ->execute([$argv[7], $argv[8], 'flutter-app', hash('sha256', random_bytes(32)), '["notifications:read"]', date('Y-m-d H:i:s', time() + 86400)]);
+    ->execute([$argv[7], $argv[8], 'flutter-app', hash('sha256', random_bytes(32)), '["persons:read"]', date('Y-m-d H:i:s', time() + 86400)]);
 $pdo->prepare('update personal_access_tokens set rotated_at = now(), revoked_at = now(), updated_at = now() where id = ?')->execute([$argv[6]]);
 $pdo->commit();
 PHP;
@@ -226,10 +226,10 @@ PHP;
 
         // A live token in the same family (what a successful rotation leaves)
         // and a live token in another login family that MUST survive.
-        $sibling = $fixture['user']->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $sibling = $fixture['user']->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
         DB::table('personal_access_tokens')->where('id', $sibling->accessToken->id)->update(['family_id' => $family]);
 
-        $bystander = $fixture['user']->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $bystander = $fixture['user']->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         // The fixture token is now the consumed, soft-revoked row.
         DB::table('personal_access_tokens')->where('id', $fixture['tokenId'])->update([
@@ -312,10 +312,10 @@ PHP;
 
         // B is the live member a successful rotation left in the family; the
         // bystander is another login family of the same user that must survive.
-        $live = $fixture['user']->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $live = $fixture['user']->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
         DB::table('personal_access_tokens')->where('id', $live->accessToken->id)->update(['family_id' => $family]);
 
-        $bystander = $fixture['user']->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $bystander = $fixture['user']->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         // A is consumed but still inside its 24h window, which is what makes
         // Sanctum hand it to the callback as reuse rather than expiry.
@@ -399,7 +399,7 @@ PHP;
         $user = User::factory()->create(['n_code' => $person->n_code]);
         $user->units()->attach($unit->id, ['role' => 'staff', 'is_primary' => true]);
 
-        $new = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $new = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         DB::table('personal_access_tokens')->where('id', $new->accessToken->id)->update([
             'created_at' => now()->subMinutes(1380),
@@ -556,7 +556,7 @@ $pdo->prepare('insert into personal_access_tokens (tokenable_type, tokenable_id,
         (int) $argv[6],
         'flutter-app',
         hash('sha256', random_bytes(32)),
-        '["notifications:read"]',
+        '["persons:read"]',
         date('Y-m-d H:i:s', time() + 86400),
         $argv[9],
     ]);
@@ -681,7 +681,6 @@ PHP;
             ->where('model_id', $user->id)
             ->delete();
         DB::table('user_units')->where('user_id', $user->id)->delete();
-        DB::table('notifications')->where('user_id', $user->id)->delete();
 
         $user->forceDelete();
         $fixture['person']->delete();

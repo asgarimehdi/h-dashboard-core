@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Notification;
+use App\Models\ActivityLog;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -33,18 +33,18 @@ class ActorLabelTest extends TestCase
         $this->assertSame(ActorLabel::SYSTEM, ActorLabel::for(null));
     }
 
-    public function test_a_soft_deleted_user_is_labelled_inactive_on_the_model_and_via_the_notification_relation(): void
+    public function test_a_soft_deleted_user_is_labelled_inactive_on_the_model_and_via_the_activity_log_relation(): void
     {
         ['user' => $user] = $this->createActorWithName('صادق', 'بیگلر');
-        $notification = Notification::factory()->create(['user_id' => $user->id]);
+        $log = ActivityLog::create(['user_id' => $user->id, 'type' => 'test', 'description' => 'تست']);
 
         $user->delete();
 
         $this->assertSame(ActorLabel::INACTIVE_USER, ActorLabel::for($user));
 
-        $loaded = Notification::query()
+        $loaded = ActivityLog::query()
             ->with(['user' => fn ($query) => ActorLabel::eagerLoadActor($query)])
-            ->findOrFail($notification->id);
+            ->findOrFail($log->id);
 
         $this->assertNotNull($loaded->user);
         $this->assertSame(ActorLabel::INACTIVE_USER, ActorLabel::for($loaded->user));
@@ -53,11 +53,11 @@ class ActorLabelTest extends TestCase
     public function test_an_active_user_with_a_person_renders_the_trimmed_full_name_from_the_eager_load(): void
     {
         ['user' => $user] = $this->createActorWithName('صادق', 'بیگلر');
-        $notification = Notification::factory()->create(['user_id' => $user->id]);
+        $log = ActivityLog::create(['user_id' => $user->id, 'type' => 'test', 'description' => 'تست']);
 
-        $loaded = Notification::query()
+        $loaded = ActivityLog::query()
             ->with(['user' => fn ($query) => ActorLabel::eagerLoadActor($query)])
-            ->findOrFail($notification->id);
+            ->findOrFail($log->id);
 
         $this->assertNotNull($loaded->user);
         $this->assertNotNull(
@@ -125,13 +125,13 @@ class ActorLabelTest extends TestCase
     public function test_the_eager_load_keeps_a_soft_deleted_user_resolvable(): void
     {
         ['user' => $user] = $this->createActorWithName('صادق', 'بیگلر');
-        $notification = Notification::factory()->create(['user_id' => $user->id]);
+        $log = ActivityLog::create(['user_id' => $user->id, 'type' => 'test', 'description' => 'تست']);
 
         $user->delete();
 
-        $loaded = Notification::query()
+        $loaded = ActivityLog::query()
             ->with(['user' => fn ($query) => ActorLabel::eagerLoadActor($query)])
-            ->findOrFail($notification->id);
+            ->findOrFail($log->id);
 
         $this->assertNotNull($loaded->user);
         $this->assertTrue($loaded->user->trashed());
@@ -141,11 +141,11 @@ class ActorLabelTest extends TestCase
     public function test_a_plain_eager_load_drops_the_soft_deleted_user(): void
     {
         ['user' => $user] = $this->createActorWithName('صادق', 'بیگلر');
-        $notification = Notification::factory()->create(['user_id' => $user->id]);
+        $log = ActivityLog::create(['user_id' => $user->id, 'type' => 'test', 'description' => 'تست']);
 
         $user->delete();
 
-        $loaded = Notification::query()->with('user')->findOrFail($notification->id);
+        $loaded = ActivityLog::query()->with('user')->findOrFail($log->id);
 
         $this->assertNull(
             $loaded->user,

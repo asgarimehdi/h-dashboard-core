@@ -207,7 +207,7 @@ test('a rejected full restore rolls back the database session revocation', funct
     $archive = app(BackupService::class)->exportAll();
     $entries = $this->backupZipEntries($archive->path);
 
-    unset($entries['notifications.json']);
+    unset($entries['activity_logs.json']);
 
     $broken = $this->backupMakeZip(
         storage_path('app/private/backup/broken-sessions-'.Str::random(8).'.zip'),

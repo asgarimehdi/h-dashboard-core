@@ -150,7 +150,7 @@ class ApiLoginRefreshConcurrencyTest extends TestCase
 
         // One refreshable token (the live set starts below CAP): 23h old, so it
         // sits in the last hour of its 24h life and refresh accepts it.
-        $new = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(60));
+        $new = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(60));
 
         DB::table('personal_access_tokens')->where('id', $new->accessToken->id)->update([
             'created_at' => now()->subMinutes(1380),
@@ -346,7 +346,6 @@ PHP;
             ->where('model_id', $user->id)
             ->delete();
         DB::table('user_units')->where('user_id', $user->id)->delete();
-        DB::table('notifications')->where('user_id', $user->id)->delete();
 
         $user->forceDelete();
         $fixture['person']->delete();

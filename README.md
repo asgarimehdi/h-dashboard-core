@@ -1,6 +1,6 @@
 # h-dashboard-core
 
-> هستهٔ داشبورد سازمانی: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب آن‌ها، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS و نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، اعلان‌های عمومی، تم/رابط کاربری مشترک و پشتیبان‌گیری.
+> هستهٔ داشبورد سازمانی: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب آن‌ها، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS و نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، تم/رابط کاربری مشترک و پشتیبان‌گیری.
 
 [![Tests](https://github.com/asgarimehdi/h-dashboard-core/actions/workflows/test.yml/badge.svg)](https://github.com/asgarimehdi/h-dashboard-core/actions/workflows/test.yml)
 
@@ -8,9 +8,9 @@
 
 ### Overview
 
-h-dashboard-core is the core Laravel application extracted from h-dashboard. It keeps authentication and role-based access, organizational units and their hierarchy, GIS infrastructure (provinces/counties, boundaries, PostGIS and reusable maps), HR/personnel, generic notifications, the shared theme/UI, and backup/restore. Built with Livewire, MaryUI, and Tailwind CSS; Persian-first RTL UI with English translation (`lang/fa` + `lang/en`).
+h-dashboard-core is the core Laravel application extracted from h-dashboard. It keeps authentication and role-based access, organizational units and their hierarchy, GIS infrastructure (provinces/counties, boundaries, PostGIS and reusable maps), HR/personnel, the shared theme/UI, and backup/restore. Built with Livewire, MaryUI, and Tailwind CSS; Persian-first RTL UI with English translation (`lang/fa` + `lang/en`).
 
-**Removed functionality (not in core):** ticketing, diseases/patient registry, the GIS disease dashboard and heatmap, Zabbix monitoring, hardware inventory/audit/import, and todos/calendar (with the daily-reports chain). Their routes, models, migrations, seeders, permissions and UI were removed in stages 1–4 and 6; see [`docs/core-removal-plan.md`](docs/core-removal-plan.md).
+**Removed functionality (not in core):** ticketing, diseases/patient registry, the GIS disease dashboard and heatmap, Zabbix monitoring, hardware inventory/audit/import, todos/calendar (with the daily-reports chain), periodic maintenance, and generic notifications (in-app bell, notification API and browser notifications). Their routes, models, migrations, seeders, permissions and UI were removed in stages 1–4 and 6–8; see [`docs/core-removal-plan.md`](docs/core-removal-plan.md).
 
 ### Tech Stack
 
@@ -23,7 +23,7 @@ h-dashboard-core is the core Laravel application extracted from h-dashboard. It 
 | Auth | Laravel Sanctum (session for web, bearer tokens for API) |
 | Tests | Pest, Playwright (e2e), Vitest (JS) |
 
-The backup registry covers **21 application tables** (`app/Support/Backup/TableRegistry.php`): activity logs and archives, boundaries, employment/education/rank lookups, notifications, persons, regions, roles/permissions and their pivots, semats, unit populations, unit types and type relationships, units, user-unit assignments, and users.
+The backup registry covers **20 application tables** (`app/Support/Backup/TableRegistry.php`): activity logs and archives, boundaries, employment/education/rank lookups, persons, regions, roles/permissions and their pivots, semats, unit populations, unit types and type relationships, units, user-unit assignments, and users.
 
 ### Quick Start
 
@@ -76,11 +76,11 @@ See [AGENTS.md](AGENTS.md) for development guidelines and conventions, and [docs
 
 ### معرفی
 
-h-dashboard-core هستهٔ اپلیکیشن لاراولی جداشده از h-dashboard است: احراز هویت و کنترل دسترسی نقش‌محور، واحدهای سازمانی و سلسله‌مراتب، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS و نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، اعلان‌های عمومی، تم و رابط کاربری مشترک، و پشتیبان‌گیری/بازیابی. رابط کاربری فارسی‌محور و RTL است و ترجمهٔ انگلیسی هم دارد (`lang/fa` + `lang/en`).
+h-dashboard-core هستهٔ اپلیکیشن لاراولی جداشده از h-dashboard است: احراز هویت و کنترل دسترسی نقش‌محور، واحدهای سازمانی و سلسله‌مراتب، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS و نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، تم و رابط کاربری مشترک، و پشتیبان‌گیری/بازیابی. رابط کاربری فارسی‌محور و RTL است و ترجمهٔ انگلیسی هم دارد (`lang/fa` + `lang/en`).
 
-**قابلیت‌های حذف‌شده (در هسته نیستند):** تیکتینگ، بیماری‌ها/ثبت بیماران، داشبورد GIS بیماری و نقشهٔ حرارتی، پایش Zabbix و موجودی/ممیزی/ایمپورت سخت‌افزار. مسیرها، مدل‌ها، مایگریشن‌ها، سیدرها، مجوزها و رابط کاربری آن‌ها در مراحل ۱ تا ۴ حذف شدند؛ ببینید [`docs/core-removal-plan.md`](docs/core-removal-plan.md).
+**قابلیت‌های حذف‌شده (در هسته نیستند):** تیکتینگ، بیماری‌ها/ثبت بیماران، داشبورد GIS بیماری و نقشهٔ حرارتی، پایش Zabbix، موجودی/ممیزی/ایمپورت سخت‌افزار، کارها/تقویم (همراه زنجیرهٔ گزارش روزانه)، نگهداری دوره‌ای و اعلان‌های عمومی (زنگولهٔ درون‌برنامه‌ای، API اعلان و اعلان مرورگر). مسیرها، مدل‌ها، مایگریشن‌ها، سیدرها، مجوزها و رابط کاربری آن‌ها در مراحل ۱ تا ۴ و ۶ تا ۸ حذف شدند؛ ببینید [`docs/core-removal-plan.md`](docs/core-removal-plan.md).
 
-رجیستری پشتیبان‌گیری **۲۴ جدول کاربردی** را پوشش می‌دهد (`app/Support/Backup/TableRegistry.php`).
+رجیستری پشتیبان‌گیری **۲۰ جدول کاربردی** را پوشش می‌دهد (`app/Support/Backup/TableRegistry.php`).
 
 ### نصب و راه‌اندازی
 

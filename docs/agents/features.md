@@ -156,9 +156,8 @@ including days with no rows**.
 
 ## Settings Features
 
-Settings page (`/settings`), component `settings.index` — **5 persisted, user-configurable settings**, stored in `user.settings` as a JSON column:
+Settings page (`/settings`), component `settings.index` — **4 persisted, user-configurable settings**, stored in `user.settings` as a JSON column:
 
-- **Browser notifications** — `browser_notifications` (bool) toggle
 - **Auto-refresh** — `dashboard_refresh` (int, `0` = off) dashboard auto-refresh interval
 - **Compact mode** — `compact_mode` (bool) denser UI layout toggle
 - **Theme poles** (#1224, #1227) — `light_theme` / `dark_theme`, one daisyUI theme each, from
@@ -167,7 +166,7 @@ Settings page (`/settings`), component `settings.index` — **5 persisted, user-
   `save()` validates both against the family **before** writing and rewrites the whole array —
   a persisted key missing from that array is deleted on the next save.
 
-> **`EmailNotificationService` does not exist.** There is no email-notification setting and no such class — do not list one as a feature or wire a toggle to it. `showHelpModal` is a **transient component property** (help modal open/closed) and is deliberately **not** persisted by `save()`.
+> `showHelpModal` is a **transient component property** (help modal open/closed) and is deliberately **not** persisted by `save()`.
 
 **Enabling a daisyUI theme** touches five places that must agree (`ThemeFamilies` is the source of
 truth for the first three):
@@ -215,7 +214,6 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 | Job | Timeout | Tries | Purpose |
 |---|---|---|---|
 | `ArchiveActivityLogsJob` | 300s | 3 | Deletes activity logs older than N days |
-| `CleanNotificationsJob` | 300s | 3 | Deletes notifications older than N days |
 | `ImportPersonsJob` | 600s | 1 | Personnel XLSX import on `redis-reports`. Atomic-sheet, one-attempt, one-per-user, durable-run-row contract |
 | `ImportUnitsJob` | 600s | 1 | Units XLSX import on `redis-reports`. Atomic-sheet, one-attempt, one-per-user, durable-run-row contract; a root row still needs the admin ROLE (#1864) |
 
@@ -226,10 +224,6 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 
 **Person import `n_code` conflict contract (#2024):** a create that loses the `persons_n_code_unique` race between `loadExistingRecords()` and the bulk insert is written with `ON CONFLICT (n_code) DO NOTHING` + `RETURNING n_code`, so only that row is skipped (`skipped++`, one per-row `errors[]` entry with the sheet row number) and the rest of the sheet still commits — never a whole-sheet rollback. The conflict target is explicit: every other unique violation stays loud.
 
-
-> Gotcha: `NotificationService::send()` is the **static** primitive — it creates the in-app notification row and invalidates the recipient's bell cache. `SendNotificationJob` is only the queued per-recipient wrapper around it and has **no static `send()` of its own** (its surface is `__construct` / `handle` / `failed`). Read both before adding a second notification path. Cache invalidation is deferred with `DB::afterCommit` (#2305), so callers may write domain rows and notifications in one transaction and a rollback never bumps the bell version.
-
-> Gotcha: the optional `$dedupeKey` on `NotificationService::send()` is the **event identity, not a content hash** — retries/duplicates of one event pass the same key, different events pass different keys; a second send with the same `(user_id, dedupe_key)` returns the existing row (backed by the `notifications_user_dedupe_key_unique` index). `SendNotificationJob` falls back to `job:{queue uuid}`; comment notifications pass `mention:{comment}`, `reply:{reply}` and `reaction:{comment}:{reactor}:{reaction}` (#2305).
 
 ---
 
@@ -253,11 +247,11 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 
 **Lock expiry is explicit on the mutating commands (#1305)** — the `withoutOverlapping()` default of 1440 minutes is the entire interval of a daily run, so a crashed run would hold the lock right up to the next start. `data:archive` also takes `Cache::lock('command:data:archive', 6h)` inside `ArchiveOldRecords`, because the schedule lock is only read on the `Schedule::run()` path and a manual `php artisan data:archive` would otherwise race it. There is no `--force` flag: an emergency manual run releases the lock with `Cache::lock('command:data:archive', 1)->forceRelease()`.
 
-**Scheduled backups (#2056)** — `backup:create` writes a full archive into `storage/app/private/backup/scheduled/` and keeps the newest **14** (`BackupService::SCHEDULED_RETENTION`). Manual downloads keep the old directory and `backup:prune-archives`' `--days=1` leftover sweep; the sweep globs non-recursively, so the two sets can never delete each other. Only a **complete, readable** archive counts toward the fourteen — the exact `backup-{prefix}-{Ymd-His}-{8 random}.zip` name shape plus a `ZipArchive::CHECKCONS` open — because a killed run leaves staged `*.json.part` / `*.zip.part` files with the same `backup-` prefix and a newer mtime, which would otherwise evict a healthy archive. Those leftovers are swept by **age** after a six-hour grace window (`BackupService::LEFTOVER_GRACE_HOURS`, equal to the in-command lock TTL) instead of competing for a retention slot (#2071 review). Every attempt is recorded in `backup_runs` (deliberately **not** in `TableRegistry`); the backup page shows the newest row, and the second consecutive failure notifies admins through `NotificationService::send` with a dedupe key carrying the streak's first failure id, so a success resets the streak and a new streak may notify again. The archives are local only by default; the off-host copy contract below is opt-in through `config/backup.php` (#2270).
+**Scheduled backups (#2056)** — `backup:create` writes a full archive into `storage/app/private/backup/scheduled/` and keeps the newest **14** (`BackupService::SCHEDULED_RETENTION`). Manual downloads keep the old directory and `backup:prune-archives`' `--days=1` leftover sweep; the sweep globs non-recursively, so the two sets can never delete each other. Only a **complete, readable** archive counts toward the fourteen — the exact `backup-{prefix}-{Ymd-His}-{8 random}.zip` name shape plus a `ZipArchive::CHECKCONS` open — because a killed run leaves staged `*.json.part` / `*.zip.part` files with the same `backup-` prefix and a newer mtime, which would otherwise evict a healthy archive. Those leftovers are swept by **age** after a six-hour grace window (`BackupService::LEFTOVER_GRACE_HOURS`, equal to the in-command lock TTL) instead of competing for a retention slot (#2071 review). Every attempt is recorded in `backup_runs` (deliberately **not** in `TableRegistry`); the backup page shows the newest row; failures are **log-only** (stage 8 removed the admin bell), so the `backup_runs` row + log are the failure record and there is no in-app alert to acknowledge. The archives are local only by default; the off-host copy contract below is opt-in through `config/backup.php` (#2270).
 
-**Backup completeness & off-host copy (#2270)** — a full archive covers all **22** registered tables (see `app/Support/Backup/TableRegistry.php`)
+**Backup completeness & off-host copy (#2270)** — a full archive covers all **20** registered tables (see `app/Support/Backup/TableRegistry.php`)
 
-**Backup bookkeeping visibility (#2110)** — since #2082 a failed success-row insert and a failed prune only **log** and exit 0, and the scheduled run's output goes to `/dev/null`, so the log is invisible in practice. The backup page therefore derives the failure from the **disk** (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`, read-only, complete archives only): a settled archive older than the **15-minute** grace (`BOOKKEEPING_GRACE_MINUTES`, which covers the window where a run has written its archive but not yet its row) and newer than the newest `backup_runs` row shows «آرشیو ثبت‌نشده», and more than `SCHEDULED_RETENTION` complete archives shows that the prune fell behind. No DB row, no admin notification and no `/up` change — `/up` stays a boot check, and a notification would need the very DB write that just failed. `CreateBackup::recordSuccess()` also calls `report($e)` (a no-op without `SENTRY_LARAVEL_DSN`).
+**Backup bookkeeping visibility (#2110)** — since #2082 a failed success-row insert and a failed prune only **log** and exit 0, and the scheduled run's output goes to `/dev/null`, so the log is invisible in practice. The backup page therefore derives the failure from the **disk** (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`, read-only, complete archives only): a settled archive older than the **15-minute** grace (`BOOKKEEPING_GRACE_MINUTES`, which covers the window where a run has written its archive but not yet its row) and newer than the newest `backup_runs` row shows «آرشیو ثبت‌نشده», and more than `SCHEDULED_RETENTION` complete archives shows that the prune fell behind. No DB row and no `/up` change — `/up` stays a boot check, and an alert record would need the very DB write that just failed. `CreateBackup::recordSuccess()` also calls `report($e)` (a no-op without `SENTRY_LARAVEL_DSN`).
 
 
 > Full command details, parameters, and gotchas: `references/api-endpoints.md` (Scheduler & Console Commands).

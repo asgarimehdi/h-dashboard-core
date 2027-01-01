@@ -16,17 +16,17 @@ Scheduled tasks are registered in `bootstrap/app.php` via `->withSchedule(...)` 
 | `data:archive` | weekly (Mon 04:00), `->withoutOverlapping(120)` + in-command lock | `ArchiveOldRecords` | Moves old `activity_logs` (>12 months) into `activity_log_archives` |
 | `activity:prune-null-actor` | weekly (Tue 04:00), `->withoutOverlapping(120)` | `PruneNullActorActivityLogs` | Deletes only `user_id IS NULL` `activity_logs` rows older than 90 days (#1809) |
 | `backup:prune-archives` | daily 05:00, `->withoutOverlapping(60)` | `PruneBackupArchives` | Removes backup archives left behind by a killed worker (#1692) |
-| `backup:create` | daily 02:00, `->withoutOverlapping(120)` + in-command lock | `CreateBackup` | Writes one full scheduled archive to `storage/app/private/backup/scheduled/` (22 registered tables), copies to the configured off-host disk, keeps the newest 14, records the attempt in `backup_runs`, and notifies admins after two consecutive failures (#2056, #2270) |
+| `backup:create` | daily 02:00, `->withoutOverlapping(120)` + in-command lock | `CreateBackup` | Writes one full scheduled archive to `storage/app/private/backup/scheduled/` (20 registered tables), copies to the configured off-host disk, keeps the newest 14, and records the attempt in `backup_runs`; failures are log-only (#2056, #2270) |
 | `imports:prune-sheets` | daily 05:15, `->withoutOverlapping(60)` | `PruneImportSheets` | Removes failed import sheets older than `--days=7` (#1759) |
 | `sanctum:prune-expired` | daily 05:30, `->withoutOverlapping(60)` | `Laravel\Sanctum\Console\Commands\PruneExpired` | Deletes tokens the guard already rejects: `expires_at` more than 24h past, or `created_at` more than `expiration + 24h` (48h with the default 1440-minute lifetime) (#1820) |
 | `queue:prune-failed --hours=168` | daily 05:45, `->withoutOverlapping(60)` | `Illuminate\Queue\Console\PruneFailedJobsCommand` | Deletes `failed_jobs` rows older than 7 days (168h) so job payloads and exception text do not accumulate forever (#2348) |
-| `ops:check` | every 5 min, `->withoutOverlapping(5)` | `OpsCheck` | Evaluates `config/monitoring.php` thresholds, logs + notifies admins, writes `scheduler_heartbeats` (#2333) |
+| `ops:check` | every 5 min, `->withoutOverlapping(5)` | `OpsCheck` | Evaluates `config/monitoring.php` thresholds, logs alerts (log-only), writes `scheduler_heartbeats` (#2333) |
 
 
 **Implemented-command details (was placeholder before 2026-08-29):**
 
 - `data:archive` — chunks `activity_logs` older than `--months=12` (default), copies them to `activity_log_archives` (preserving `original_created_at`/`original_updated_at`) and deletes the originals. Supports `--dry-run`. Since #1305 it holds `Cache::lock('command:data:archive', 6h)` for the whole run: the schedule's `withoutOverlapping(120)` is only read on the `Schedule::run()` path, so a manual run would otherwise race a scheduled one and archive the same rows twice. A run that cannot take the lock warns, logs, and exits 0. Emergency manual runs release it with `Cache::lock('command:data:archive', 1)->forceRelease()` — there is deliberately no `--force` flag. Since #1696 `--months` must be an integer in `1..1200`; an invalid value (including a bare `--months`, which Symfony parses as `null`) exits 1 with a usage error **before** the lock is taken and before any query.
-- `backup:create` — writes one full archive into `storage/app/private/backup/scheduled/` via `BackupService::exportAll($directory)`, then keeps the newest 14 (`BackupService::SCHEDULED_RETENTION`). Holds `Cache::lock('command:backup:create', 6h)` for the whole run so a manual run cannot race the scheduled one (a run that cannot take the lock warns, logs, and exits 0). Every attempt writes a `backup_runs` row; the second consecutive failure notifies admins once per streak via `NotificationService::send` with a dedupe key built from the streak's first failure id. Supports `--dry-run`. The 05:00 leftover sweep globs the manual directory non-recursively, so it cannot delete these archives and scheduled retention cannot delete manual ones. Retention counts only complete, readable archives (exact name shape + `ZipArchive::CHECKCONS`); staged `*.part` files are excluded from the count and swept separately once older than `LEFTOVER_GRACE_HOURS` (6h, the lock's TTL). Since #2110 the backup page derives a read-only bookkeeping warning from the same directory (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`): a complete archive older than the 15-minute grace that is newer than the newest `backup_runs` row means the success row was lost, and more than 14 complete archives means the prune fell behind — both are log-only failures since #2082. `recordSuccess()` also calls `report($e)` (no-op without `SENTRY_LARAVEL_DSN`). Since #2270 a full archive carries all 22 registered tables, and every completed export is copied automatically to `backup.offhost.disk`/`backup.offhost.path` (`BACKUP_OFFHOST_DISK`/`BACKUP_OFFHOST_PATH`, empty disk = local only; credentials live in the disk's own env vars); a failed off-host copy throws so `backup:create` records a failure.
+- `backup:create` — writes one full archive into `storage/app/private/backup/scheduled/` via `BackupService::exportAll($directory)`, then keeps the newest 14 (`BackupService::SCHEDULED_RETENTION`). Holds `Cache::lock('command:backup:create', 6h)` for the whole run so a manual run cannot race the scheduled one (a run that cannot take the lock warns, logs, and exits 0). Every attempt writes a `backup_runs` row; failures are log-only (stage 8 removed the admin bell), so the row + log are the failure record. Supports `--dry-run`. The 05:00 leftover sweep globs the manual directory non-recursively, so it cannot delete these archives and scheduled retention cannot delete manual ones. Retention counts only complete, readable archives (exact name shape + `ZipArchive::CHECKCONS`); staged `*.part` files are excluded from the count and swept separately once older than `LEFTOVER_GRACE_HOURS` (6h, the lock's TTL). Since #2110 the backup page derives a read-only bookkeeping warning from the same directory (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`): a complete archive older than the 15-minute grace that is newer than the newest `backup_runs` row means the success row was lost, and more than 14 complete archives means the prune fell behind — both are log-only failures since #2082. `recordSuccess()` also calls `report($e)` (no-op without `SENTRY_LARAVEL_DSN`). Since #2270 a full archive carries all 20 registered tables, and every completed export is copied automatically to `backup.offhost.disk`/`backup.offhost.path` (`BACKUP_OFFHOST_DISK`/`BACKUP_OFFHOST_PATH`, empty disk = local only; credentials live in the disk's own env vars); a failed off-host copy throws so `backup:create` records a failure.
 
 > All app-owned scheduled commands except `cache:prune-stale` and `ops:check` accept `--dry-run` so CI/ops can preview without side effects; `sanctum:prune-expired` is Sanctum's command and `queue:prune-failed` is Laravel's, both taking `--hours` (default 24; the schedule pins 168 for failed jobs).
 
@@ -139,82 +139,6 @@ a hole in the chart.
 - **Cache:** analytics 5 minutes, org chart 10 minutes, both in the `hr_stats` namespace and keyed by the caller's scope hash (plus `months`/`initial_limit`/`subtree`). All scoped via `AccessService::accessibleUnitIds()`.
 
 Web pages: `/hr-dashboard` + `/hr/org-chart` (permission `view_hr_dashboard`).
-
-### Notifications (`/api/notifications`, issue #690, read/write split #1002)
-
-Four self-scoped endpoints: every query is filtered by the token holder's `user_id`, so another
-user's notification id is a **404**, never a 403. The auth contract (Sanctum + token abilities) is
-in `docs/agents/api-auth.md` → "API Token Abilities": reads ride `ability:notifications:read`, the
-two mutations ride their own `abilities:notifications:write` group.
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/notifications` | `?per_page=` accepts a strict positive integer, default **20**, maximum **100**; `0`, negatives, floats/decimals, exponent strings, booleans, arrays and malformed strings are **422** (`StrictInteger` + `PerPage(100)`, not a silent clamp). Without `since`/`cursor`: the caller's notifications, newest first (`created_at DESC`), paginated (`data` + `links` + `meta`), with `?page=N` / `?per_page=N`; `withQueryString()` keeps both in the links. With `?since=<ISO8601>`: only rows with `created_at >= since`, **ascending** (`created_at`, then `seq`), **at most `per_page` rows per poll** (default 20, max 100), response `data[]` + `meta.next_since` / `meta.next_cursor` / `meta.has_more` (no `links`). `?cursor=<positive int>` continues from `meta.next_cursor`; it wins over `since` and only returns rows with `seq > cursor` created at least 2 seconds ago. Laravel resource collection, so nothing calls `JsonResource::withoutWrapping()`. |
-| GET | `/api/notifications/unread-count` | `{"count": n}` — the caller's `is_read = false` rows, no envelope. Carries a strong `ETag` derived from the caller id + unread `count` + `MAX(created_at)`; a matching `If-None-Match` returns **304** with `Vary: Authorization`. The controller sets `Cache-Control: private, must-revalidate`, but the API-wide `NoStoreApiResponses` middleware applies after it, so the final header is `Cache-Control: private, no-store, max-age=0` for both the 200 and the 304. |
-| POST | `/api/notifications/{id}/read` | Marks one row read and stamps `read_at` → `{"success": true}`. Idempotent. An unknown id **or another user's id** → **404** (`where('user_id', …)->firstOrFail()`, not a 403). |
-| POST | `/api/notifications/read-all` | Marks every unread row of the caller read (`Notification::markAllAsRead()`, itself bound to `Auth::user()`) → `{"success": true}`. |
-
-List item shape (`NotificationResource`, 11 keys — `id` is a UUID string, `body`/`icon`/`color`/`url`/`data`/`read_at` are nullable):
-
-```json
-{
-  "data": [
-    {
-      "id": "9b2f0c1e-6a4d-4c3f-9d1a-0e7b5c2f8a11",
-      "title": "…",
-      "body": "…",
-      "icon": "o-bell",
-      "color": "text-info",
-      "is_read": false,
-      "read_at": null,
-      "created_at": "2026-12-02T08:00:00.000000Z"
-    }
-  ],
-  "links": {"first": "…?page=1", "last": "…?page=3", "prev": null, "next": "…?page=2"},
-  "meta": {"current_page": 1, "from": 1, "last_page": 3, "per_page": 20, "to": 20, "total": 47}
-}
-```
-
-`since` / `cursor` pagination (issues #2141, #2232):
-
-- **Format:** ISO8601 timestamp (any `strtotime`-parseable date), converted to the app timezone.
-  Invalid or future values → **422**. `cursor` is a strict positive integer (booleans, floats,
-  decimals, exponent strings, arrays and malformed strings → **422** on `cursor`).
-- **Inclusive `>=`:** `created_at` is second-precise, so rows sharing the boundary second are
-  returned again and the client dedupes by `id`. Same-second rows are ordered by `seq` (insertion
-  order), which is what lets `next_cursor` reach the rest of a same-second page.
-- **`meta.next_since`** is the newest `created_at` returned (or the request's `since` when nothing
-  matched); **`meta.has_more`** is true when a `per_page + 1`th row exists (the 21st at the default
-  page size). Advance the cursor only after the page is persisted.
-- **`meta.next_cursor` is the progress guarantee.** It is the `seq` of the last returned row — the
-  monotonic insertion order, not the random UUID and not a same-second timestamp. Send it back as
-  `?cursor=<next_cursor>` (alone, or with `since`) until `meta.has_more` is false. With 21 rows in
-  one second at the default page size this takes exactly two polls instead of looping on page 1.
-  An empty cursor page echoes the input cursor; an empty legacy page without a cursor returns
-  `null`.
-- **`cursor` wins over `since`:** when present, the filter is `seq > cursor` (ascending by `seq`)
-  and `since` no longer filters rows; it is kept only for the retention guard below. Cursor mode
-  also hides rows whose `created_at` is younger than **2 seconds**, so a transaction that took a
-  `seq` but has not committed yet cannot be overtaken by a later committed row. The residual
-  assumption is that a write transaction stays open for less than 2 seconds — true for this
-  codebase's single-statement notification inserts.
-- **Retention resync:** a `since` older than the **7-day retention** (`CleanNotificationsJob`) may
-  point at swept rows, and a `cursor` whose row no longer exists for the caller (swept, or never
-  theirs) cannot be replayed incrementally. Either case answers with a full resync — the normal
-  newest-first page 1 plus **`meta.resync: true`** — and the client resets its local copy. The
-  resync links drop both `since` and `cursor`.
-- **Backward compatible:** the parameters are optional, so a client that sends neither keeps the
-  pre-#2141 contract unchanged; a client that sends only `since` keeps the inclusive timestamp
-  path and ignores `next_cursor` if it wants.
-- **ETag does not free the rate-limit budget.** `throttle:api-user` (60/min per user) runs before
-  the controller, so a 304 spends a request exactly like a 200. Phase 1 is a payload optimisation
-  only; push (phase 2) is a separate issue.
-
-Errors: **401** without a token; **403** without the ability — including a **pre-split token**,
-which holds only `notifications:read` and gets 403 on both POST routes until it re-logs-in /
-re-mints (no migration code, by design); **404** from `{id}/read` for an unknown or foreign id;
-**422** for an invalid/future `since`, an invalid `cursor` or an invalid `per_page` (see the list
-row above). No request body is validated on any of the four.
 
 ### GIS Map Layers (`/api/gis/*`, issues #690, #895, #1743)
 
@@ -341,7 +265,7 @@ Blade:
 
 ### Performance (recent fixes pattern)
 
-- Cache hot queries with `Cache::remember(...)` (stats, notification bell, search, tools) and invalidate on writes
+- Cache hot queries with `Cache::remember(...)` (stats, search, tools) and invalidate on writes
 - Per-scope cache keys MUST hash the accessible-unit list through `App\Support\ScopeCacheKey::hash()` (#1179) — it normalizes the members to `int` and sorts them, so the key depends on the SET of units and not on the order the recursive CTE happened to return them. Hashing the raw list (`md5(implode(',', $ids))` / `md5(json_encode($ids))`) is a bug: the same scope can mint two keys and the shared cache entry is lost. `GisController::gisCacheKey()` is the one documented exception (it hashes with `strval` + `SORT_STRING`, and its keys must stay stable)
 - Eager-load relationships (`with('person.unit')`) in list queries
 - Limit API pagination to max 100 per page

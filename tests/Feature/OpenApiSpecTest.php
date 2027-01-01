@@ -20,7 +20,7 @@ use Tests\TestCase;
 class OpenApiSpecTest extends TestCase
 {
     /**
-     * The 7 preserved route groups.
+     * The 6 preserved route groups.
      *
      * @var list<string>
      */
@@ -30,7 +30,6 @@ class OpenApiSpecTest extends TestCase
         'reports',
         'persons',
         'hr',
-        'notifications',
         'gis',
     ];
 
@@ -176,7 +175,7 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame([], $missing, 'Undocumented /api routes: '.implode(', ', $missing));
     }
 
-    public function test_all_seven_route_groups_are_documented(): void
+    public function test_all_six_route_groups_are_documented(): void
     {
         $paths = array_map(fn (string $path): string => $this->normalizePath($path), array_keys($this->paths()));
 
@@ -186,7 +185,6 @@ class OpenApiSpecTest extends TestCase
             'reports' => fn (string $path): bool => str_starts_with($path, '/reports/'),
             'persons' => fn (string $path): bool => $path === '/persons' || str_starts_with($path, '/persons/'),
             'hr' => fn (string $path): bool => str_starts_with($path, '/hr/'),
-            'notifications' => fn (string $path): bool => str_starts_with($path, '/notifications'),
             'gis' => fn (string $path): bool => str_starts_with($path, '/gis/'),
         ];
 
@@ -271,11 +269,6 @@ class OpenApiSpecTest extends TestCase
         $gisUnits = $paths['/gis/units']['get'];
         $this->assertSame([['any' => ['gis:read']]], $gisUnits['x-required-abilities'] ?? null);
         $this->assertSame([['any' => ['organization']]], $gisUnits['x-required-permissions'] ?? null);
-
-        // Notifications carry no permission gate, only the token ability.
-        $notificationsRead = $paths['/notifications']['get'];
-        $this->assertSame([['any' => ['notifications:read']]], $notificationsRead['x-required-abilities'] ?? null);
-        $this->assertArrayNotHasKey('x-required-permissions', $notificationsRead);
 
         // persons writes: (kargozini|manage_personnel) AND manage_personnel.
         $personsWrite = $paths['/persons']['post'];
@@ -377,7 +370,6 @@ class OpenApiSpecTest extends TestCase
             '/hr/analytics/vacancy-trend' => ['months', 12],
             '/persons' => ['per_page', 20],
             '/units' => ['per_page', 15],
-            '/notifications' => ['per_page', 20],
         ];
 
         foreach ($expected as $path => [$name, $default]) {
@@ -388,12 +380,11 @@ class OpenApiSpecTest extends TestCase
             $this->assertSame($default, $parameter['schema']['default'] ?? null, "{$path} `{$name}` must document its default.");
         }
 
-        // All four Laravel-paginated list endpoints read `?page=` (#2335).
+        // All three Laravel-paginated list endpoints read `?page=` (#2335).
         $paginated = [
             '/hr/personnel',
             '/persons',
             '/units',
-            '/notifications',
         ];
 
         foreach ($paginated as $path) {
@@ -524,20 +515,6 @@ class OpenApiSpecTest extends TestCase
         }
         $this->assertGreaterThan(0, $throttled, 'Expected documented 429 responses.');
 
-        // Conditional request surface on unread-count: ETag/Vary on 200 and
-        // 304, and the If-None-Match request header.
-        $unread = $paths['/notifications/unread-count']['get'];
-        foreach (['200', '304'] as $status) {
-            $headers = $unread['responses'][$status]['headers'] ?? [];
-            $this->assertContains('ETag', array_keys($headers), "GET /notifications/unread-count {$status} must document ETag.");
-            $this->assertContains('Vary', array_keys($headers), "GET /notifications/unread-count {$status} must document Vary.");
-        }
-
-        $ifNoneMatch = $this->parameter($unread, 'header', 'If-None-Match');
-        $this->assertNotNull($ifNoneMatch, 'GET /notifications/unread-count must document the If-None-Match request header.');
-        $this->assertSame('string', $ifNoneMatch['schema']['type'] ?? null);
-        $this->assertNotSame('', $ifNoneMatch['description'] ?? '', 'If-None-Match needs a description.');
-
         // GeoJSON feature collections stay JSON with the correlation headers.
         $gis = $paths['/gis/units']['get']['responses']['200']['headers'] ?? [];
         $this->assertContains('X-Request-Id', array_keys($gis), 'GET /gis/units must document X-Request-Id.');
@@ -572,18 +549,6 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame(['string', 'null'], $unit['properties']['description']['type'] ?? null);
         $this->assertSame(['number', 'null'], $unit['properties']['lat']['type'] ?? null);
         $this->assertSame(['number', 'null'], $unit['properties']['lng']['type'] ?? null);
-
-        // NotificationResource: presentation fields and read_at are nullable.
-        $notification = $schemas['NotificationResource'] ?? [];
-        foreach (['icon', 'color', 'url', 'read_at'] as $field) {
-            $this->assertSame(
-                ['string', 'null'],
-                $notification['properties'][$field]['type'] ?? null,
-                "NotificationResource `{$field}` must document string|null.",
-            );
-            $this->assertContains($field, $notification['required'] ?? []);
-        }
-        $this->assertSame('boolean', $notification['properties']['is_read']['type'] ?? null);
 
         // GIS units payload: feature ids are integers at runtime.
         $gis = $paths['/gis/units']['get']['responses']['200']['content']['application/json']['schema']['properties']['features']['items'];
@@ -637,9 +602,6 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame(0, $clustersZoom['schema']['minimum'] ?? null);
         $this->assertSame(22, $clustersZoom['schema']['maximum'] ?? null);
 
-        $cursor = $this->queryParameter($paths['/notifications']['get'], 'cursor');
-        $this->assertSame(1, $cursor['schema']['minimum'] ?? null);
-
         foreach (['/hr/analytics/headcount-trend', '/hr/analytics/vacancy-trend'] as $path) {
             $months = $this->queryParameter($paths[$path]['get'], 'months');
             $this->assertSame(12, $months['schema']['default'] ?? null);
@@ -691,9 +653,6 @@ class OpenApiSpecTest extends TestCase
                     $this->assertSame('string', $schema['type'] ?? null, "{$label} must be a string.");
                     $this->assertSame(10, $schema['minLength'] ?? null, "{$label} n_code is exactly 10 characters.");
                     $this->assertSame(10, $schema['maxLength'] ?? null, "{$label} n_code is exactly 10 characters.");
-                } elseif ($name === 'id' && str_contains($path, '/notifications/')) {
-                    $this->assertSame('string', $schema['type'] ?? null);
-                    $this->assertSame('uuid', $schema['format'] ?? null, "{$label} is constrained by whereUuid.");
                 } else {
                     $this->fail("{$label} has no documented route constraint rule.");
                 }
@@ -793,27 +752,30 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame([], $withServiceUnavailable, 'No preserved operation documents a 503.');
     }
 
-    public function test_notification_unread_count_documents_the_bodyless_304_response(): void
+    /**
+     * The generic notifications surface is removed: no operation, ability,
+     * or resource schema for it may remain in the committed document.
+     */
+    public function test_no_notification_operations_or_schema_are_documented(): void
     {
-        $paths = $this->paths();
+        foreach (array_keys($this->paths()) as $path) {
+            $this->assertStringStartsNotWith('/notifications', $path, "Removed path {$path} is still documented.");
+        }
 
-        $responses = $paths['/notifications/unread-count']['get']['responses'] ?? [];
+        $schemas = $this->spec()['components']['schemas'] ?? [];
+        $this->assertArrayNotHasKey('NotificationResource', $schemas);
 
-        $this->assertArrayHasKey('304', $responses, 'GET /notifications/unread-count must document its 304 response.');
-
-        $notModified = $responses['304'];
-        $this->assertIsArray($notModified);
-        $this->assertArrayNotHasKey('content', $notModified, 'A 304 response carries no body.');
-        $this->assertNotSame('', $notModified['description'] ?? '', 'The 304 response needs a description.');
-
-        // 200 still documents the `count` payload the controller returns.
-        $this->assertSame(
-            'integer',
-            $responses['200']['content']['application/json']['schema']['properties']['count']['type'] ?? null,
-        );
-
-        // The paginated list endpoint is a different operation and never 304s.
-        $this->assertArrayNotHasKey('304', $paths['/notifications']['get']['responses'] ?? []);
+        foreach ($this->operations() as [$method, $path, $operation]) {
+            foreach ($operation['x-required-abilities'] ?? [] as $group) {
+                foreach (array_merge($group['any'] ?? [], $group['all'] ?? []) as $ability) {
+                    $this->assertStringStartsNotWith(
+                        'notifications:',
+                        (string) $ability,
+                        strtoupper($method)." {$path} still requires a notification ability.",
+                    );
+                }
+            }
+        }
     }
 
     public function test_gis_endpoints_document_only_the_query_parameters_they_apply(): void
@@ -919,8 +881,6 @@ class OpenApiSpecTest extends TestCase
             ['delete', '/units/{unit}', '200', null],
             ['post', '/units', '201', '#/components/schemas/UnitSummary'],
             ['put', '/persons/{person}', '200', '#/components/schemas/PersonProfile'],
-            ['post', '/notifications/{id}/read', '200', null],
-            ['post', '/notifications/read-all', '200', null],
         ];
 
         foreach ($success as [$method, $path, $status, $dataRef]) {
@@ -959,23 +919,23 @@ class OpenApiSpecTest extends TestCase
 
     /**
      * State-transition writes with no request body must not document one:
-     * the notification read markers act on the path (and the caller) alone.
+     * logout and token refresh act on the caller alone.
      */
     public function test_bodyless_transition_writes_document_no_request_body(): void
     {
         $paths = $this->paths();
 
         foreach ([
-            ['post', '/notifications/{id}/read'],
-            ['post', '/notifications/read-all'],
-        ] as [$method, $path]) {
+            ['post', '/logout', '204'],
+            ['post', '/token/refresh', '200'],
+        ] as [$method, $path, $status]) {
             $operation = $paths[$path][$method] ?? [];
             $this->assertArrayNotHasKey(
                 'requestBody',
                 $operation,
                 strtoupper($method)." {$path} takes no request body.",
             );
-            $this->assertArrayHasKey('200', $operation['responses'] ?? []);
+            $this->assertArrayHasKey($status, $operation['responses'] ?? []);
         }
     }
 

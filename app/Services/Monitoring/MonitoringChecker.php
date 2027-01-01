@@ -11,8 +11,8 @@ use Throwable;
 /**
  * Issue #2333 — evaluates `config/monitoring.php` thresholds in-repo.
  *
- * The checker only decides which alerts are active; delivery (log +
- * notification + heartbeat) belongs to the `ops:check` command. Every check
+ * The checker only decides which alerts are active; delivery (log and
+ * heartbeat) belongs to the `ops:check` command. Every check
  * is guarded so one broken dependency cannot hide the others.
  */
 class MonitoringChecker

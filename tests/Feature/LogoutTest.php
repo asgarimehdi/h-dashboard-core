@@ -105,6 +105,6 @@ class LogoutTest extends TestCase
         $this->withHeaders([
             'Authorization' => 'Bearer '.$mobile,
             'Accept' => 'application/json',
-        ])->getJson('/api/notifications')->assertOk();
+        ])->getJson('/api/me')->assertOk();
     }
 }

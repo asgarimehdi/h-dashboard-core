@@ -495,7 +495,7 @@ PHP;
         $user = User::factory()->create(['n_code' => $person->n_code]);
         $user->units()->attach($unit->id, ['role' => 'staff', 'is_primary' => true]);
 
-        $new = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $new = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         DB::table('personal_access_tokens')->where('id', $new->accessToken->id)->update([
             'created_at' => now()->subMinutes(1380),
@@ -533,7 +533,6 @@ PHP;
             ->where('model_id', $user->id)
             ->delete();
         DB::table('user_units')->where('user_id', $user->id)->delete();
-        DB::table('notifications')->where('user_id', $user->id)->delete();
 
         User::withTrashed()->find($user->id)?->forceDelete();
         $fixture['person']->delete();

@@ -21,7 +21,7 @@ uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class, Int
 /**
  * Seed a small but REAL graph: a unit tree, a person in a unit, a user
  * bound to that person and a unit population row, and the rows
- * that hang on them. The full restore has to empty all 21 tables and fill
+ * that hang on them. The full restore has to empty all 20 tables and fill
  * them again —
  * with the foreign keys switched on — so the graph is what proves the
  * ordering.
@@ -78,19 +78,6 @@ function seedBackupGraph(): array
         'updated_at' => now(),
     ]);
 
-    DB::table('notifications')->insert([
-        'id' => (string) Str::uuid(),
-        'user_id' => $user->id,
-        'type' => 'system_notice',
-        'title' => 'اعلان سیستم',
-        'body' => 'یک اعلان سیستمی ثبت شده است',
-        'icon' => 'o-bell',
-        'color' => 'text-info',
-        'is_read' => false,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-
     return [
         'unitType' => $unitType,
         'parentUnit' => $parentUnit,
@@ -110,7 +97,7 @@ test('a full backup restores every table without a foreign key error', function 
     $result = app(RestoreService::class)->restoreArchive($archive->path);
 
     expect($result->full)->toBeTrue();
-    expect($result->tables)->toHaveCount(21);
+    expect($result->tables)->toHaveCount(20);
 
     // Every table holds exactly what the file carried.
     foreach ($manifest['tables'] as $entry) {
@@ -122,7 +109,6 @@ test('a full backup restores every table without a foreign key error', function 
     expect(DB::table('persons')->where('n_code', '1234567890')->count())->toBe(1);
     expect(DB::table('unit_populations')->where('id', $graph['population']->id)->count())->toBe(1);
     expect(DB::table('user_units')->where('user_id', 1001)->count())->toBe(1);
-    expect(DB::table('notifications')->where('user_id', 1001)->count())->toBe(1);
     expect(DB::table('activity_logs')->where('user_id', 1001)->count())->toBe(1);
 });
 
@@ -154,7 +140,7 @@ test('an archive that carries only some tables is refused as a full backup', fun
     $entries = $this->backupZipEntries($archive->path);
 
     // Two tables make the archive a FULL backup — but a full backup has to
-    // carry all 21 of them. The name carries a random suffix: the backup
+    // carry all 20 of them. The name carries a random suffix: the backup
     // directory is shared by the parallel test workers, and a fixed name
     // would let one worker overwrite another one's archive.
     $partial = $this->backupMakeZip(
@@ -306,7 +292,7 @@ test('a full restore accepts an older manifest without per-table row counts', fu
     $result = app(RestoreService::class)->restoreArchive($legacy);
 
     expect($result->full)->toBeTrue();
-    expect($result->tables)->toHaveCount(21);
+    expect($result->tables)->toHaveCount(20);
     expect(DB::table('users')->where('id', 1001)->count())->toBe(1);
 });
 

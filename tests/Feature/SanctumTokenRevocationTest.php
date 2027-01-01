@@ -216,9 +216,9 @@ test('#1823: deleting a permission revokes role and direct holders, and only the
         ->and($directHolder->tokens()->count())->toBe(0)
         ->and($bystander->tokens()->count())->toBe(1);
 
-    $this->apiGet('/api/notifications', $roleToken)->assertUnauthorized();
-    $this->apiGet('/api/notifications', $directToken)->assertUnauthorized();
-    $this->apiGet('/api/notifications', $bystanderToken)->assertOk();
+    $this->apiGet('/api/me', $roleToken)->assertUnauthorized();
+    $this->apiGet('/api/me', $directToken)->assertUnauthorized();
+    $this->apiGet('/api/me', $bystanderToken)->assertOk();
 });
 
 test('#1823: renaming a permission revokes holders, a label-only edit does not', function () {
@@ -241,7 +241,7 @@ test('#1823: renaming a permission revokes holders, a label-only edit does not',
         ->assertHasNoErrors();
 
     expect($holder->tokens()->count())->toBe(1);
-    $this->apiGet('/api/notifications', $token)->assertOk();
+    $this->apiGet('/api/me', $token)->assertOk();
 
     // Name change: token abilities are derived from permission names.
     Livewire::actingAs($this->admin)->test('permissions/index')
@@ -252,7 +252,7 @@ test('#1823: renaming a permission revokes holders, a label-only edit does not',
 
     expect($organization->fresh()->name)->toBe('orgrenamed');
     expect($holder->tokens()->count())->toBe(0);
-    $this->apiGet('/api/notifications', $token)->assertUnauthorized();
+    $this->apiGet('/api/me', $token)->assertUnauthorized();
 });
 
 /**

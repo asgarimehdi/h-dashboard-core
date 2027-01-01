@@ -155,7 +155,6 @@ return [
         'completionFiles' => 'فایل‌های تکمیل',
         'archiveDays' => 'تعداد روز بایگانی',
         'activityDays' => 'تعداد روز فعالیت',
-        'notificationDays' => 'تعداد روز اعلان‌ها',
         'days' => 'تعداد روز',
         'email' => 'ایمیل',
         'latitude' => 'عرض جغرافیایی',

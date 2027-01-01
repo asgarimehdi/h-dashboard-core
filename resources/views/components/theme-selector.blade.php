@@ -17,6 +17,5 @@
     $darkTheme = \App\Support\ThemeFamilies::poleOrDefault($settings['dark_theme'] ?? null, 'dark');
 @endphp
 <div class="flex items-center gap-1">
-    <livewire:notifications.bell />
     <x-csp-theme-toggle darkTheme="{{ $darkTheme }}" lightTheme="{{ $lightTheme }}" />
 </div>

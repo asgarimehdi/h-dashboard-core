@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Notification;
+use App\Models\PersonalAccessToken;
 use App\Models\Unit;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,7 +37,7 @@ class ApiQueryExceptionMappingTest extends TestCase
 
         Route::middleware('api')->prefix('api/__test')->group(function () {
             Route::get('/binding/{unit}', fn (Unit $unit) => response()->json(['id' => $unit->id]));
-            Route::get('/binding-notification/{notification}', fn (Notification $notification) => response()->json(['id' => $notification->id]));
+            Route::get('/binding-uuid/{token:family_id}', fn (PersonalAccessToken $token) => response()->json(['id' => $token->id]));
             Route::get('/db-error', fn () => DB::select('select * from __missing_table__'));
         });
     }
@@ -63,8 +63,8 @@ class ApiQueryExceptionMappingTest extends TestCase
 
     public function test_invalid_uuid_binding_segment_returns_404(): void
     {
-        // `notifications.id` is a uuid; the same 22P02 applies.
-        $this->getJson('/api/__test/binding-notification/abc')->assertNotFound();
+        // `personal_access_tokens.family_id` is a uuid; the same 22P02 applies.
+        $this->getJson('/api/__test/binding-uuid/abc')->assertNotFound();
     }
 
     public function test_other_database_errors_still_return_500(): void

@@ -167,7 +167,7 @@ class ApiLoginConcurrencyTest extends TestCase
         // api-login budget is 5/min per account, and these tokens are what the
         // two real logins must prune correctly.
         for ($i = 0; $i < $preExistingTokens; $i++) {
-            $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+            $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
         }
 
         return [
@@ -313,7 +313,6 @@ PHP;
             ->where('model_id', $user->id)
             ->delete();
         DB::table('user_units')->where('user_id', $user->id)->delete();
-        DB::table('notifications')->where('user_id', $user->id)->delete();
 
         $user->forceDelete();
         $fixture['person']->delete();

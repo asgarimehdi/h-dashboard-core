@@ -3,8 +3,6 @@
 namespace Tests\Feature\Jobs;
 
 use App\Jobs\ArchiveActivityLogsJob;
-use App\Jobs\CleanNotificationsJob;
-use App\Jobs\SendNotificationJob;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Bus\Dispatcher;
@@ -67,44 +65,6 @@ class JobsTest extends TestCase
         $this->assertDatabaseMissing('activity_logs', ['description' => 'Old log']);
     }
 
-    // ── CleanNotificationsJob ─────────────────────────────────────────
-
-    public function test_clean_notifications_job_is_dispatched(): void
-    {
-        Queue::fake();
-
-        CleanNotificationsJob::dispatch(7);
-
-        Queue::assertPushed(CleanNotificationsJob::class, function ($job) {
-            return $job->days === 7;
-        });
-    }
-
-    public function test_clean_notifications_job_removes_old_notifications(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
-
-        $this->seedNotifications($user->id);
-
-        $this->assertEquals(2, \DB::table('notifications')->count());
-
-        $job = new CleanNotificationsJob(7, [$unit->id]);
-        $result = $job->handle();
-
-        $this->assertDatabaseMissing('notifications', ['title' => 'Old notification']);
-        $this->assertDatabaseHas('notifications', ['title' => 'Recent notification']);
-    }
-
-    public function test_clean_notifications_job_handles_empty_table(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
-
-        $job = new CleanNotificationsJob(7, [$unit->id]);
-        $result = $job->handle();
-
-        $this->assertEquals(0, $result);
-    }
-
     // ── Non-request-scoped execution (issue #836) ─────────────────────
     //
     // A queue worker and the scheduler have no authenticated user and no
@@ -127,42 +87,12 @@ class JobsTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['description' => 'Recent log']);
     }
 
-    public function test_clean_notifications_job_works_without_authenticated_user(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        Session::forget('current_unit_id');
-
-        $this->assertNull(auth()->user(), 'Precondition: no authenticated user.');
-
-        $this->seedNotifications($user->id);
-
-        $result = (new CleanNotificationsJob(7, []))->handle();
-
-        $this->assertEquals(1, $result);
-        $this->assertDatabaseMissing('notifications', ['title' => 'Old notification']);
-        $this->assertDatabaseHas('notifications', ['title' => 'Recent notification']);
-    }
-
     // ── Org-wide retention covers users without a usable unit (#1280) ──
     //
     // An org-wide run (empty $unitIds) is every live user. A person row with
     // u_id = null is legal in the schema (nullable FK, ON DELETE SET NULL),
-    // and such an account used to be skipped by both jobs. A scoped run must
-    // keep skipping it: the boundary is pinned by the two scoped tests.
-
-    public function test_clean_notifications_job_org_wide_cleans_user_without_unit(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $user->person->update(['u_id' => null]);
-
-        $this->seedNotifications($user->id);
-
-        $result = (new CleanNotificationsJob(7, []))->handle();
-
-        $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', ['title' => 'Old notification']);
-        $this->assertDatabaseHas('notifications', ['title' => 'Recent notification']);
-    }
+    // and such an account used to be skipped by the job. A scoped run must
+    // keep skipping it: the boundary is pinned by the scoped tests.
 
     public function test_archive_activity_logs_job_org_wide_cleans_user_without_unit(): void
     {
@@ -176,30 +106,6 @@ class JobsTest extends TestCase
         $this->assertSame(1, $result);
         $this->assertDatabaseMissing('activity_logs', ['description' => 'Old log']);
         $this->assertDatabaseHas('activity_logs', ['description' => 'Recent log']);
-    }
-
-    public function test_clean_notifications_job_scoped_leaves_user_without_unit_untouched(): void
-    {
-        ['user' => $inScope, 'unit' => $unit] = $this->createUserWithUnit();
-
-        $outOfScope = User::factory()->create();
-        $outOfScope->person->update(['u_id' => null]);
-
-        $this->seedNotifications($inScope->id);
-        $this->seedNotifications($outOfScope->id);
-
-        $result = (new CleanNotificationsJob(7, [$unit->id]))->handle();
-
-        $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', [
-            'user_id' => $inScope->id, 'title' => 'Old notification',
-        ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $outOfScope->id, 'title' => 'Old notification',
-        ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $outOfScope->id, 'title' => 'Recent notification',
-        ]);
     }
 
     public function test_archive_activity_logs_job_scoped_leaves_user_without_unit_untouched(): void
@@ -233,25 +139,6 @@ class JobsTest extends TestCase
     // `person.u_id` or a `user_units` membership row (any role, primary or
     // not) — the same union the Tools page counters use (#950).
 
-    public function test_clean_notifications_job_org_wide_cleans_soft_deleted_user(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit();
-        $this->seedNotifications($user->id);
-        $user->delete();
-
-        $this->assertSoftDeleted('users', ['id' => $user->id]);
-
-        $result = (new CleanNotificationsJob(7, []))->handle();
-
-        $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', [
-            'user_id' => $user->id, 'title' => 'Old notification',
-        ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $user->id, 'title' => 'Recent notification',
-        ]);
-    }
-
     public function test_archive_activity_logs_job_org_wide_cleans_soft_deleted_user(): void
     {
         ['user' => $user] = $this->createUserWithUnit();
@@ -268,23 +155,6 @@ class JobsTest extends TestCase
         ]);
         $this->assertDatabaseHas('activity_logs', [
             'user_id' => $user->id, 'description' => 'Recent log',
-        ]);
-    }
-
-    public function test_clean_notifications_job_scoped_cleans_user_units_member_with_null_person_unit(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
-        $user->person->update(['u_id' => null]);
-        $this->seedNotifications($user->id);
-
-        $result = (new CleanNotificationsJob(7, [$unit->id]))->handle();
-
-        $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', [
-            'user_id' => $user->id, 'title' => 'Old notification',
-        ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $user->id, 'title' => 'Recent notification',
         ]);
     }
 
@@ -310,16 +180,16 @@ class JobsTest extends TestCase
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
         $user->person->update(['u_id' => null]);
         $user->units()->updateExistingPivot($unit->id, ['role' => 'responsible', 'is_primary' => false]);
-        $this->seedNotifications($user->id);
+        $this->seedActivityLogs($user->id);
 
-        $result = (new CleanNotificationsJob(7, [$unit->id]))->handle();
+        $result = (new ArchiveActivityLogsJob(90, [$unit->id]))->handle();
 
         $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', [
-            'user_id' => $user->id, 'title' => 'Old notification',
+        $this->assertDatabaseMissing('activity_logs', [
+            'user_id' => $user->id, 'description' => 'Old log',
         ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $user->id, 'title' => 'Recent notification',
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $user->id, 'description' => 'Recent log',
         ]);
     }
 
@@ -328,39 +198,39 @@ class JobsTest extends TestCase
         ['user' => $inScope, 'unit' => $unitA] = $this->createUserWithUnit();
         ['user' => $outOfScope] = $this->createUserWithUnit();
 
-        $this->seedNotifications($inScope->id);
-        $this->seedNotifications($outOfScope->id);
+        $this->seedActivityLogs($inScope->id);
+        $this->seedActivityLogs($outOfScope->id);
 
-        $result = (new CleanNotificationsJob(7, [$unitA->id]))->handle();
+        $result = (new ArchiveActivityLogsJob(90, [$unitA->id]))->handle();
 
         $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', [
-            'user_id' => $inScope->id, 'title' => 'Old notification',
+        $this->assertDatabaseMissing('activity_logs', [
+            'user_id' => $inScope->id, 'description' => 'Old log',
         ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $outOfScope->id, 'title' => 'Old notification',
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $outOfScope->id, 'description' => 'Old log',
         ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $outOfScope->id, 'title' => 'Recent notification',
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $outOfScope->id, 'description' => 'Recent log',
         ]);
     }
 
     public function test_scoped_sweep_cleans_soft_deleted_member_of_the_unit(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
-        $this->seedNotifications($user->id);
+        $this->seedActivityLogs($user->id);
         $user->delete();
 
         $this->assertSoftDeleted('users', ['id' => $user->id]);
 
-        $result = (new CleanNotificationsJob(7, [$unit->id]))->handle();
+        $result = (new ArchiveActivityLogsJob(90, [$unit->id]))->handle();
 
         $this->assertSame(1, $result);
-        $this->assertDatabaseMissing('notifications', [
-            'user_id' => $user->id, 'title' => 'Old notification',
+        $this->assertDatabaseMissing('activity_logs', [
+            'user_id' => $user->id, 'description' => 'Old log',
         ]);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $user->id, 'title' => 'Recent notification',
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $user->id, 'description' => 'Recent log',
         ]);
     }
 
@@ -435,29 +305,26 @@ class JobsTest extends TestCase
     public function test_jobs_implement_should_queue(): void
     {
         $this->assertInstanceOf(ShouldQueue::class, new ArchiveActivityLogsJob);
-        $this->assertInstanceOf(ShouldQueue::class, new CleanNotificationsJob);
     }
 
     public function test_jobs_have_retry_configured(): void
     {
         $this->assertGreaterThan(0, (new ArchiveActivityLogsJob)->tries);
-        $this->assertGreaterThan(0, (new CleanNotificationsJob)->tries);
     }
 
     // ── Queue connection pinning (#1010) ──────────────────────────────
 
     /**
-     * The two jobs whose `$timeout` (300s/600s) is far above the 90 seconds
+     * The job whose `$timeout` is far above the 90 seconds
      * the default `redis` connection reserves a job for, paired with the
      * connection scoped to them in `config/queue.php`.
      *
-     * @return array<class-string, array{0: ArchiveActivityLogsJob|CleanNotificationsJob, 1: string}>
+     * @return array<class-string, array{0: ArchiveActivityLogsJob, 1: string}>
      */
     private function longRunningJobs(): array
     {
         return [
             ArchiveActivityLogsJob::class => [new ArchiveActivityLogsJob(90), 'redis-maintenance'],
-            CleanNotificationsJob::class => [new CleanNotificationsJob(7), 'redis-maintenance'],
         ];
     }
 
@@ -515,7 +382,7 @@ class JobsTest extends TestCase
         }
 
         $this->assertSame(
-            ['redis-maintenance', 'redis-maintenance'],
+            ['redis-maintenance'],
             $resolvedConnections
         );
     }
@@ -532,26 +399,6 @@ class JobsTest extends TestCase
 
         $this->assertSame($job, $job->onConnection('redis'));
         $this->assertSame('redis', $job->connection);
-    }
-
-    /**
-     * Guards the other direction: the short job is correct on the default
-     * connection (30s < 90s), so a future edit pinning it has to be deliberate
-     * rather than a copy of the pattern above.
-     */
-    public function test_short_jobs_are_not_pinned_to_a_long_running_connection(): void
-    {
-        $jobs = [
-            new SendNotificationJob(1, 'test', 'Test notification'),
-        ];
-
-        foreach ($jobs as $job) {
-            $this->assertSame(
-                [],
-                (new \ReflectionClass($job))->getAttributes(Connection::class),
-                $job::class.' declares a 30s timeout and must stay on the default connection.'
-            );
-        }
     }
 
     private function declaredQueueConnection(object $job): \UnitEnum|string|null
@@ -605,30 +452,6 @@ class JobsTest extends TestCase
                 'description' => 'System recent log',
                 'created_at' => now()->subDays(10),
                 'updated_at' => now()->subDays(10),
-            ],
-        ]);
-    }
-
-    private function seedNotifications(int $userId): void
-    {
-        \DB::table('notifications')->insert([
-            [
-                'id' => \Str::uuid()->toString(),
-                'user_id' => $userId,
-                'type' => 'test',
-                'title' => 'Old notification',
-                'body' => 'Body',
-                'created_at' => now()->subDays(10),
-                'updated_at' => now()->subDays(10),
-            ],
-            [
-                'id' => \Str::uuid()->toString(),
-                'user_id' => $userId,
-                'type' => 'test',
-                'title' => 'Recent notification',
-                'body' => 'Body',
-                'created_at' => now()->subDays(1),
-                'updated_at' => now()->subDays(1),
             ],
         ]);
     }

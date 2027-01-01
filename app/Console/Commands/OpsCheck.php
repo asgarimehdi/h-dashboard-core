@@ -3,9 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\SchedulerHeartbeat;
-use App\Models\User;
 use App\Services\Monitoring\MonitoringChecker;
-use App\Services\NotificationService;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -15,14 +13,12 @@ use Throwable;
  * Issue #2333 — in-repo monitoring runner.
  *
  * Evaluates the thresholds in `config/monitoring.php`, emits every alert to
- * the existing log + bell-notification channels, and updates the scheduler
- * heartbeat row. No external service or new secret is required.
+ * the log, and updates the scheduler heartbeat row. No external service or
+ * new secret is required.
  */
 class OpsCheck extends Command
 {
     public const HEARTBEAT_TASK = 'ops:check';
-
-    public const NOTIFICATION_TYPE = 'monitoring_alert';
 
     protected $signature = 'ops:check';
 
@@ -60,7 +56,6 @@ class OpsCheck extends Command
             $this->line(sprintf('ops:check: %d alert(s).', count($alerts)));
         }
 
-        $this->notifyAdmins($alerts, $now);
         $this->recordHeartbeat($alerts, $hasCritical, $now);
 
         return $hasCritical ? self::FAILURE : self::SUCCESS;
@@ -102,52 +97,6 @@ class OpsCheck extends Command
                 $staleMinutes,
             ),
         ]];
-    }
-
-    /**
-     * @param  list<array{key: string, severity: string, message: string}>  $alerts
-     */
-    private function notifyAdmins(array $alerts, CarbonInterface $now): void
-    {
-        if ($alerts === []) {
-            return;
-        }
-
-        try {
-            $adminIds = User::query()
-                ->whereHas('roles', static fn ($query) => $query->where('name', 'admin'))
-                ->pluck('id');
-
-            foreach ($alerts as $alert) {
-                $isCritical = $alert['severity'] === MonitoringChecker::SEVERITY_CRITICAL;
-                $title = $isCritical ? 'هشدار بحرانی پایش سیستم' : 'هشدار پایش سیستم';
-                $dedupeKey = sprintf(
-                    'ops:check:%s:%s:%s',
-                    $alert['key'],
-                    $alert['severity'],
-                    $now->toDateString(),
-                );
-
-                foreach ($adminIds as $userId) {
-                    NotificationService::send(
-                        (int) $userId,
-                        self::NOTIFICATION_TYPE,
-                        $title,
-                        mb_substr($alert['message'], 0, 2000),
-                        'o-exclamation-triangle',
-                        $isCritical ? 'text-error' : 'text-warning',
-                        null,
-                        [
-                            'check' => $alert['key'],
-                            'severity' => $alert['severity'],
-                        ],
-                        $dedupeKey,
-                    );
-                }
-            }
-        } catch (Throwable $exception) {
-            Log::error('ops:check: could not notify admins: '.$exception->getMessage());
-        }
     }
 
     /**

@@ -20,17 +20,6 @@
         </ul>
     </div>
 
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-bell" class="w-5 h-5 text-primary" />
-            پاک‌سازی اعلان‌ها
-        </h4>
-        <ul class="space-y-1 text-sm text-base-content/70">
-            <li>• اعلان‌های قدیمی را پاک کنید</li>
-            <li>• مدت زمان نگهداری اعلان‌ها قابل تنظیم است (حداقل ۱ روز)</li>
-        </ul>
-    </div>
-
     <div class="border-t border-base-200 pt-6 bg-info/5 p-4 rounded-lg">
         <h4 class="font-bold text-sm mb-2 flex items-center gap-2">
             <x-icon name="o-exclamation-triangle" class="w-4 h-4 text-warning" />

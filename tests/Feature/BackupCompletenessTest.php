@@ -3,7 +3,7 @@
 use App\Console\Commands\PruneStaleCache;
 use App\Exceptions\BackupValidationException;
 use App\Models\BackupRun;
-use App\Models\Notification;
+use App\Models\ActivityLog;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\UnitType;
@@ -52,7 +52,7 @@ afterEach(function () {
  * Smallest complete graph the restore service requires, with a real direct
  * user permission so every Spatie table carries at least one row.
  *
- * @return array{0: Unit, 1: Person, 2: User, 3: Notification}
+ * @return array{0: Unit, 1: Person, 2: User, 3: ActivityLog}
  */
 function seedBackupCompletenessGraph(): array
 {
@@ -64,12 +64,13 @@ function seedBackupCompletenessGraph(): array
     $user->assignRole('admin');
     $user->givePermissionTo('op-cache');
 
-    $notification = Notification::factory()->create([
-        'title' => 'اعلان کامل بودن بک‌آپ',
+    $activityLog = ActivityLog::create([
+        'type' => 'backup_completeness',
+        'description' => 'رویداد کامل بودن بک‌آپ',
         'user_id' => $user->id,
     ]);
 
-    return [$unit, $person, $user, $notification];
+    return [$unit, $person, $user, $activityLog];
 }
 
 /**
@@ -150,7 +151,7 @@ test('a restore removes stale rows and invalidates caches after commit', functio
     $archive = app(BackupService::class)->exportAll();
 
     // A row written after the export is stale on restore.
-    $stale = Notification::factory()->create(['title' => 'اعلان کهنه', 'user_id' => $user->id]);
+    $stale = ActivityLog::create(['type' => 'stale', 'description' => 'رویداد کهنه', 'user_id' => $user->id]);
 
     $cache = app(CacheInvalidationServiceInterface::class);
     $before = [];
@@ -165,7 +166,7 @@ test('a restore removes stale rows and invalidates caches after commit', functio
 
     app(RestoreService::class)->restoreArchive($archive->path);
 
-    expect(DB::table('notifications')->where('id', $stale->id)->count())->toBe(0);
+    expect(DB::table('activity_logs')->where('id', $stale->id)->count())->toBe(0);
 
     foreach ($before as $namespace => $version) {
         expect($cache->getVersion($namespace))
@@ -175,23 +176,23 @@ test('a restore removes stale rows and invalidates caches after commit', functio
     expect(Cache::has($registrar->cacheKey))->toBeFalse();
 });
 
-test('a per-table notifications backup carries and restores its rows', function () {
-    [, , , $notification] = seedBackupCompletenessGraph();
+test('a per-table activity_logs backup carries and restores its rows', function () {
+    [, , , $activityLog] = seedBackupCompletenessGraph();
 
-    $archive = app(BackupService::class)->exportTable('notifications');
+    $archive = app(BackupService::class)->exportTable('activity_logs');
     $entries = $this->backupZipEntries($archive->path);
 
-    expect($entries)->toHaveKey('notifications.json');
+    expect($entries)->toHaveKey('activity_logs.json');
     // A one-table archive stays per-table: it carries no manifest, so the
     // reader does not mistake it for a full backup.
     expect($entries)->not->toHaveKey('manifest.json');
 
-    DB::table('notifications')->where('id', $notification->id)->delete();
-    expect(DB::table('notifications')->where('id', $notification->id)->count())->toBe(0);
+    DB::table('activity_logs')->where('id', $activityLog->id)->delete();
+    expect(DB::table('activity_logs')->where('id', $activityLog->id)->count())->toBe(0);
 
     app(RestoreService::class)->restoreArchive($archive->path);
 
-    expect(DB::table('notifications')->where('id', $notification->id)->value('title'))->toBe($notification->title);
+    expect(DB::table('activity_logs')->where('id', $activityLog->id)->value('description'))->toBe($activityLog->description);
 });
 
 test('nested archive entries are never extracted or written', function () {
@@ -227,8 +228,8 @@ test('a restore refuses an archive missing a manifest table before any write', f
     $archive = app(BackupService::class)->exportAll();
     $entries = $this->backupZipEntries($archive->path);
 
-    expect($entries)->toHaveKey('notifications.json');
-    unset($entries['notifications.json']);
+    expect($entries)->toHaveKey('activity_logs.json');
+    unset($entries['activity_logs.json']);
 
     $incomplete = $this->backupMakeZip(
         storage_path('app/private/backup/incomplete-'.Str::random(8).'.zip'),
@@ -247,7 +248,7 @@ test('a restore refuses an archive missing a manifest table before any write', f
     });
 
     expect(fn () => app(RestoreService::class)->restoreArchive($incomplete))
-        ->toThrow(BackupValidationException::class, 'notifications');
+        ->toThrow(BackupValidationException::class, 'activity_logs');
 
     expect($writes)->toBeEmpty('The incomplete archive must be refused before ANY database write.');
     expect(DB::table('model_has_roles')->where('model_id', $user->id)->count())->toBe(0);
@@ -334,10 +335,10 @@ test('a scheduled backup records a successful run and a complete manifest', func
 test('a per-table export records its exact row count', function () {
     seedBackupCompletenessGraph();
 
-    $archive = app(BackupService::class)->exportTable('notifications');
+    $archive = app(BackupService::class)->exportTable('activity_logs');
 
-    expect($archive->tables)->toBe([['table' => 'notifications', 'rows' => DB::table('notifications')->count()]]);
-    expect($archive->rowCount())->toBe(DB::table('notifications')->count());
+    expect($archive->tables)->toBe([['table' => 'activity_logs', 'rows' => DB::table('activity_logs')->count()]]);
+    expect($archive->rowCount())->toBe(DB::table('activity_logs')->count());
 });
 
 test('per-table composite-key spatie tables restore exactly', function (string $table) {

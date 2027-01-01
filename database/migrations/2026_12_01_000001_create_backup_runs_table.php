@@ -8,11 +8,10 @@ use Illuminate\Support\Facades\Schema;
  * Issue #2056 — the scheduled backup needs a record of its own runs.
  *
  * A scheduled backup that fails silently is worse than a manual one, so every
- * `backup:create` attempt writes one row here; the backup page reads the newest
- * row and the "two consecutive failures" notification counts the leading
- * failures. `activity_logs` was rejected as the store: its type filter is a
+ * `backup:create` attempt writes one row here and the backup page reads the
+ * newest row. `activity_logs` was rejected as the store: its type filter is a
  * fixed list that does not know `backup`, and the rows are archived/pruned on a
- * schedule, so the streak counter would silently reset.
+ * schedule, so the run history would silently disappear.
  *
  * Deliberately NOT in `TableRegistry`: this is scheduler state, not hospital
  * data, and a restore must never replace the run history.

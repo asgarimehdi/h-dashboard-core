@@ -62,7 +62,6 @@ class SettingsThemeTest extends TestCase
 
         Livewire::test('settings.index')
             ->set('compactMode', true)
-            ->set('browserNotifications', true)
             ->set('dashboardRefresh', 30)
             ->call('save');
 
@@ -73,7 +72,6 @@ class SettingsThemeTest extends TestCase
 
         $settings = $user->refresh()->settings;
         $this->assertTrue($settings['compact_mode']);
-        $this->assertTrue($settings['browser_notifications']);
         $this->assertSame(30, $settings['dashboard_refresh']);
         $this->assertSame('cupcake', $settings['light_theme']);
         $this->assertSame('coffee', $settings['dark_theme']);

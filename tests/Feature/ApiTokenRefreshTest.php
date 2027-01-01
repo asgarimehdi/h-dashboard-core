@@ -41,7 +41,7 @@ class ApiTokenRefreshTest extends TestCase
      * @param  array<int, string>  $abilities
      * @return array{plain: string, id: int}
      */
-    private function agedToken(User $user, int $ageMinutes, array $abilities = ['notifications:read']): array
+    private function agedToken(User $user, int $ageMinutes, array $abilities = ['persons:read']): array
     {
         $new = $user->createToken('flutter-app', $abilities, now()->addMinutes(1440));
 
@@ -132,7 +132,7 @@ class ApiTokenRefreshTest extends TestCase
         ['user' => $user] = $this->createUserWithUnit(['organization']);
 
         // Deliberately stale abilities on the old row — never copied forward.
-        ['plain' => $old] = $this->agedToken($user, 1380, ['notifications:read']);
+        ['plain' => $old] = $this->agedToken($user, 1380, ['persons:read']);
 
         $this->apiPost('/api/token/refresh', [], $old)->assertOk();
 
@@ -142,6 +142,7 @@ class ApiTokenRefreshTest extends TestCase
         $this->assertSame($user->getApiTokenAbilities(), $token->abilities);
         $this->assertContains('units:read', $token->abilities);
         $this->assertContains('units:write', $token->abilities);
+        $this->assertNotContains('persons:read', $token->abilities);
     }
 
     public function test_refresh_outside_the_final_hour_is_rejected(): void
@@ -166,7 +167,7 @@ class ApiTokenRefreshTest extends TestCase
 
         ['user' => $user] = $this->createUserWithUnit();
 
-        $new = $user->createToken('flutter-app', ['notifications:read']);
+        $new = $user->createToken('flutter-app', ['persons:read']);
         DB::table('personal_access_tokens')->where('id', $new->accessToken->id)->update([
             'created_at' => now()->subHours(2),
             'expires_at' => null,
@@ -183,7 +184,7 @@ class ApiTokenRefreshTest extends TestCase
 
         ['user' => $user] = $this->createUserWithUnit();
 
-        $new = $user->createToken('flutter-app', ['notifications:read']);
+        $new = $user->createToken('flutter-app', ['persons:read']);
         DB::table('personal_access_tokens')->where('id', $new->accessToken->id)->update([
             'created_at' => now()->subHours(25),
             'expires_at' => now()->subHour(),
@@ -229,8 +230,8 @@ class ApiTokenRefreshTest extends TestCase
         ['plain' => $old, 'id' => $oldId] = $this->agedToken($user, 1380);
 
         // Two more live tokens, so the account sits exactly on the cap.
-        $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
-        $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
+        $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         $this->assertSame(3, $this->activeTokenCount($user));
 

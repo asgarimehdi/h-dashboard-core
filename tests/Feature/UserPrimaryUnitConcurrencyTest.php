@@ -222,7 +222,6 @@ PHP;
 
         if ($user !== null) {
             DB::table('user_units')->where('user_id', $user->id)->delete();
-            DB::table('notifications')->where('user_id', $user->id)->delete();
 
             $nCode = $user->n_code;
             $user->forceDelete();

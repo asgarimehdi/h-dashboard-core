@@ -17,7 +17,7 @@ import { test, expect, login, waitForLivewire, waitForToast, ROLE_ACCOUNTS, TEST
  *
  * Triggers:
  *  1. settings save     → success toast «تنظیمات ذخیره شد!»
- *  2. restore success   → success toast «بازگردانی «notifications» انجام شد: N ردیف.»
+ *  2. restore success   → success toast «بازگردانی «unit_populations» انجام شد: N ردیف.»
  *  3. error toast       → error toast «برای بازگردانی جدول کاربران باید هشدار را تأیید کنید.»
  *
  * Load modes:
@@ -30,12 +30,12 @@ import { test, expect, login, waitForLivewire, waitForToast, ROLE_ACCOUNTS, TEST
  *
  * `users` is deliberately never restored: a users/full restore replaces the
  * account table mid-test and would invalidate the acting admin. The
- * `notifications` archive is read, restored and verified instead (it carries
- * no account rows), and the `users` gate is used
+ * `unit_populations` archive is read, restored and verified instead (it
+ * carries no account rows), and the `users` gate is used
  * only to trigger the error toast (no restore happens without confirmation).
  */
 
-const BACKUP_TABLE = 'notifications';
+const BACKUP_TABLE = 'unit_populations';
 
 /**
  * A CSP refusal of `$this->js('toast(...)')` shows up as a console error, not
@@ -168,10 +168,8 @@ test.describe('toast mechanism — settings save', () => {
     await page.goto('/settings');
     await page.waitForLoadState('networkidle');
 
-    // The browser-notifications toggle is a live action that morphs the
-    // component before the measured save runs. It is the first toggle on
-    // purpose: since #1379 its handler parses under the CSP build, so this
-    // exercises the strongest case (it used to throw on the `in` operator).
+    // The compact-mode toggle is a live action that morphs the component
+    // before the measured save runs. It is the first (only) toggle.
     const toggle = livewireUpdate(page);
     await page.locator('input[type="checkbox"].toggle').nth(0).click();
     await toggle;

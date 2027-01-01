@@ -22,11 +22,13 @@ final class ApiAbilities
 {
     /**
      * Abilities every authenticated token carries, independent of the
-     * holder's permissions (pre-existing #1002 contract).
+     * holder's permissions. Currently none: abilities are purely
+     * permission-derived (see {@see self::MAP}), so a plain user's token
+     * may carry an empty ability set.
      *
      * @var list<string>
      */
-    public const ALWAYS = ['notifications:read', 'notifications:write'];
+    public const ALWAYS = [];
 
     /**
      * Permission name → abilities it grants.
@@ -72,7 +74,6 @@ final class ApiAbilities
      * @var list<string>
      */
     private const ORDER = [
-        'notifications:read', 'notifications:write',
         'units:read', 'units:write',
         'persons:read', 'persons:write',
         'hr:read',

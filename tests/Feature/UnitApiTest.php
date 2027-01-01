@@ -660,8 +660,7 @@ class UnitApiTest extends TestCase
     }
 
     /**
-     * T4 (#2211): units use the same strict `per_page` contract as persons and
-     * notifications, so a sloppy value is a 422 rather than a silent fallback.
+     * T4 (#2211): units use the same strict `per_page` contract as persons, so a sloppy value is a 422 rather than a silent fallback.
      */
     #[DataProvider('invalidPerPageProvider')]
     public function test_pagination_rejects_non_strict_per_page(string $value): void

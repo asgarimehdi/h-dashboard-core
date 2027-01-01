@@ -326,7 +326,7 @@ class ApiLoginTest extends TestCase
 
     public function test_token_has_expected_abilities(): void
     {
-        // A plain user (no extra permissions) should only get notifications:read
+        // A plain user (no extra permissions) gets no abilities: none are unconditional.
         ['user' => $user] = $this->createUserWithUnit();
 
         $response = $this->postJson('/api/login', [
@@ -339,7 +339,7 @@ class ApiLoginTest extends TestCase
         $token = $user->tokens()->latest()->first();
 
         $this->assertNotNull($token);
-        $this->assertEquals(['notifications:read', 'notifications:write'], $token->abilities);
+        $this->assertEquals([], $token->abilities);
     }
 
     public function test_admin_token_has_full_abilities(): void
@@ -362,7 +362,6 @@ class ApiLoginTest extends TestCase
 
         // Order matches User::getApiTokenAbilities()
         $expectedAbilities = [
-            'notifications:read', 'notifications:write',
             'units:read', 'units:write',
             'persons:read', 'persons:write',
             'hr:read',
@@ -389,7 +388,7 @@ class ApiLoginTest extends TestCase
         $this->assertNotNull($token);
         $this->assertContains('units:read', $token->abilities);
         $this->assertContains('units:write', $token->abilities);
-        $this->assertContains('notifications:read', $token->abilities);
+        $this->assertNotContains('notifications:read', $token->abilities);
     }
 
     public function test_user_with_manage_personnel_gets_reports_and_persons_abilities(): void
@@ -409,7 +408,7 @@ class ApiLoginTest extends TestCase
         $this->assertContains('reports:read', $token->abilities);
         $this->assertContains('persons:read', $token->abilities);
         $this->assertContains('persons:write', $token->abilities);
-        $this->assertContains('notifications:read', $token->abilities);
+        $this->assertNotContains('notifications:read', $token->abilities);
     }
 
     public function test_user_with_map_gets_traffic_and_gis_abilities(): void
@@ -428,6 +427,6 @@ class ApiLoginTest extends TestCase
         $this->assertNotNull($token);
         $this->assertContains('traffic:read', $token->abilities);
         $this->assertContains('gis:read', $token->abilities);
-        $this->assertContains('notifications:read', $token->abilities);
+        $this->assertNotContains('notifications:read', $token->abilities);
     }
 }

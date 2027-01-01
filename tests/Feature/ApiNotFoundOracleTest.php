@@ -3,11 +3,9 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\HrStatsController;
-use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrgChartController;
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\UnitController;
-use App\Models\Notification;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -31,7 +29,6 @@ use Tests\TestCase;
 covers(
     UnitController::class,
     PersonController::class,
-    NotificationController::class,
     OrgChartController::class,
     HrStatsController::class,
 );
@@ -96,22 +93,6 @@ class ApiNotFoundOracleTest extends TestCase
             $this->apiGet("/api/persons/{$foreignPerson->n_code}", $token),
             $this->apiGet('/api/persons/9999999999', $token),
         );
-    }
-
-    public function test_notification_mark_read_foreign_is_indistinguishable_from_missing(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(['op-cache']);
-        $token = $this->createApiToken($user, ['notifications:write']);
-
-        $foreign = Notification::factory()->create(['is_read' => false]);
-        $this->assertNotSame($user->id, $foreign->user_id);
-
-        $this->assertSameGenericNotFound(
-            $this->apiPost("/api/notifications/{$foreign->id}/read", [], $token),
-            $this->apiPost('/api/notifications/999999/read', [], $token),
-        );
-
-        $this->assertFalse($foreign->fresh()->is_read);
     }
 
     public function test_hr_reads_out_of_scope_are_indistinguishable_from_missing(): void

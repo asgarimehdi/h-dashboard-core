@@ -12,8 +12,6 @@ return new class extends Component
     /** #2330 — the `<select>` only offers these; `save()` enforces it server-side. */
     private const array DASHBOARD_REFRESH_OPTIONS = [0, 15, 30, 60];
 
-    public bool $browserNotifications = false;
-
     public int $dashboardRefresh = 0; // 0 = off
 
     public bool $compactMode = false;
@@ -29,7 +27,6 @@ return new class extends Component
     public function mount(): void
     {
         $settings = auth()->user()->settings ?? [];
-        $this->browserNotifications = $settings['browser_notifications'] ?? false;
         $this->dashboardRefresh = $settings['dashboard_refresh'] ?? 0;
         $this->compactMode = $settings['compact_mode'] ?? false;
 
@@ -84,7 +81,6 @@ return new class extends Component
         // Rewrite the whole array: `settings` is a single JSON column, so a
         // partial array here would delete every key this save does not name.
         $user->settings = [
-            'browser_notifications' => $this->browserNotifications,
             'dashboard_refresh' => $this->dashboardRefresh,
             'compact_mode' => $this->compactMode,
             'light_theme' => $this->lightTheme,
@@ -98,33 +94,6 @@ return new class extends Component
         $this->dispatch('theme-poles-saved', lightTheme: $this->lightTheme, darkTheme: $this->darkTheme);
 
         $this->success('تنظیمات ذخیره شد!', position: 'toast-bottom');
-    }
-
-    public function notifyPermissionDenied(): void
-    {
-        $this->error('دسترسی اعلان مرورگر رد شد. لطفاً از تنظیمات مرورگر اعلان را فعال کنید.', position: 'toast-bottom');
-    }
-
-    public function notifyUnsupported(): void
-    {
-        $this->error('مرورگر شما از اعلان‌ها پشتیبانی نمی‌کند.', position: 'toast-bottom');
-    }
-
-    public function sendTestNotification(): void
-    {
-        if (! $this->browserNotifications) {
-            $this->error('اعلان مرورگر غیرفعال است', position: 'toast-bottom');
-
-            return;
-        }
-
-        $this->dispatch('browser-notification', [
-            'title' => 'تست اعلان',
-            'body' => 'این یک اعلان تستی از داشبورد سلامت است.',
-            'url' => '/dashboard',
-        ]);
-
-        $this->success('اعلان ارسال شد!', position: 'toast-bottom');
     }
 
     public function testDashboardRefresh(): void
@@ -159,17 +128,6 @@ return new class extends Component
         <x-help:modal wireModel="showHelpModal" section="settings" />
 
         <x-card shadow>
-            <h2 class="font-bold mb-4">اعلان‌ها</h2>
-            <div class="space-y-4">
-                <label class="flex items-center justify-between cursor-pointer">
-                    <span>اعلان مرورگر</span>
-                    <input type="checkbox" class="toggle toggle-primary" wire:model.live="browserNotifications"
-                           x-on:change="toggleBrowserNotifications($event.target.checked)" />
-                </label>
-            </div>
-        </x-card>
-
-        <x-card shadow class="mt-4">
             <h2 class="font-bold mb-4">نمای داشبورد</h2>
             <div class="space-y-4">
                 <div>
@@ -208,7 +166,6 @@ return new class extends Component
         </x-card>
 
         <div class="mt-6 flex justify-end gap-2">
-            <x-button label="تست اعلان" icon="o-bell" wire:click="sendTestNotification" class="btn-outline btn-sm" spinner />
             <x-button label="تست بروزرسانی" icon="o-arrow-path" wire:click="testDashboardRefresh" class="btn-outline btn-sm" spinner />
             <x-button label="تست نما" icon="o-eye" wire:click="testCompactMode" class="btn-outline btn-sm" spinner />
             <x-button label="ذخیره تنظیمات" icon="o-check" wire:click="save" class="btn-primary" spinner />

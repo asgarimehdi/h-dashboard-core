@@ -88,8 +88,8 @@ Rules:
   supports checksumming. A size or checksum mismatch, or an unreadable
   destination, makes `backup:create` exit non-zero and records a failed
   `backup_runs` row; a manual download falls back to the local archive and
-  logs the off-host warning. The next consecutive failures trigger the admin
-  notification. Check `backup_runs`, the daily-rotated
+  logs the off-host warning. Failure delivery is log-only (no admin bell —
+  generic notifications were removed in stage 8). Check `backup_runs`, the daily-rotated
   `storage/logs/laravel-YYYY-MM-DD.log` files and the backup page after
   deployment.
 - Periodic manual spot checks remain useful: run `php artisan backup:create`,
@@ -100,7 +100,7 @@ Rules:
 
 ## 3. Restore procedure (full archive)
 
-A full restore replaces **all 37 registered tables** in one database
+A full restore replaces **all 20 registered tables** in one database
 transaction. Attachment files are not transactional: they are written to the
 private disk only after that transaction commits, and the restore refuses an
 archive whose restored attachment rows reference a payload it does not carry or

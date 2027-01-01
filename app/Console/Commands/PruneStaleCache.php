@@ -27,7 +27,7 @@ class PruneStaleCache extends Command
      *
      * @var array<int, string>
      */
-    public const NAMESPACES = ['gis', 'maps', 'dashboard', 'hr_stats', 'report_persons', 'report_units', 'unit_hierarchy', 'global_search', 'activity_log', 'report_no_boundary', 'unit_types', 'tools_stats', 'notifications'];
+    public const NAMESPACES = ['gis', 'maps', 'dashboard', 'hr_stats', 'report_persons', 'report_units', 'unit_hierarchy', 'global_search', 'activity_log', 'report_no_boundary', 'unit_types', 'tools_stats'];
 
     public function handle(CacheInvalidationServiceInterface $cache): int
     {

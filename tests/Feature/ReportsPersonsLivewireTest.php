@@ -226,9 +226,9 @@ class ReportsPersonsLivewireTest extends TestCase
     // Separate methods: assertNoNPlusOne registers a global DB listener that
     // is never removed, so two measurements in one test would accumulate.
     //
-    // Measured fixed cost is 17 queries (3 mount lookups + scope CTE + count
-    // + 4 aggregates + roster fetch + 4 eager loads + 2 layout notification
-    // queries + accessible-units); budget 20 leaves headroom while any
+    // Measured fixed cost is 15 queries (3 mount lookups + scope CTE + count
+    // + 4 aggregates + roster fetch + 4 eager loads + accessible-units);
+    // budget 20 leaves headroom while any
     // per-person scaling (4 lazy queries x persons) still blows the budget.
     public function test_roster_small_query_budget(): void
     {

@@ -48,9 +48,6 @@ class PerPageValidationTest extends TestCase
      * Every endpoint that reads `per_page`, with the permission + token ability
      * its route requires and the cap it enforces.
      *
-     * The notifications list is exercised separately because its route has
-     * no permission gate, only the `notifications:read` ability.
-     *
      * @return array<string, array{0: string, 1: string, 2: array<int, string>}>
      */
     public static function endpointProvider(): array
@@ -108,7 +105,7 @@ class PerPageValidationTest extends TestCase
     /**
      * Every `per_page` endpoint rejects junk instead of falling back: units and
      * persons moved to the strict T4 contract in #2211, and #2293 completed the
-     * remaining endpoints (hr personnel, notifications).
+     * remaining endpoint (hr personnel).
      *
      * @return array<string, array{0: string, 1: string, 2: array<int, string>}>
      */
@@ -155,22 +152,6 @@ class PerPageValidationTest extends TestCase
             $this->assertSame(422, $response->status(), "{$endpoint} accepted {$label}");
             $response->assertJsonValidationErrors(['per_page']);
         }
-    }
-
-    /**
-     * #2293: the notifications list has no permission gate, so it is
-     * exercised separately from the flat endpoint provider.
-     */
-    #[DataProvider('invalidPerPageQueryProvider')]
-    public function test_notifications_reject_non_strict_per_page(string $query): void
-    {
-        ['user' => $user] = $this->createUserWithUnit([]);
-        $token = $this->createApiToken($user, ['notifications:read']);
-
-        $response = $this->apiGet("/api/notifications?{$query}", $token);
-
-        $this->assertSame(422, $response->status(), "notifications accepted {$query}");
-        $response->assertJsonValidationErrors(['per_page']);
     }
 
     /**
@@ -239,27 +220,5 @@ class PerPageValidationTest extends TestCase
         $response->assertStatus(200);
         $this->assertCount(2, $response->json('data'));
         $this->assertEquals(2, $response->json('meta.initial_limit'));
-    }
-
-    /**
-     * The notifications list caps at 100, so it carries its own rule instance.
-     */
-    public function test_notifications_reject_an_out_of_range_per_page(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit([]);
-        $token = $this->createApiToken($user, ['notifications:read']);
-
-        $this->apiGet('/api/notifications?per_page=-1', $token)
-            ->assertStatus(422);
-
-        // 101 is inside the rule but above this endpoint's own cap of 100.
-        $this->apiGet('/api/notifications?per_page=101', $token)
-            ->assertStatus(422);
-
-        $this->apiGet('/api/notifications?per_page=10000', $token)
-            ->assertStatus(422);
-
-        $this->apiGet('/api/notifications?per_page=100', $token)
-            ->assertStatus(200);
     }
 }

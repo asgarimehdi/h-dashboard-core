@@ -197,8 +197,8 @@ final class CacheVersionKeyGuardTest extends TestCase
 
     public function test_no_raw_cache_calls_in_the_migrated_files(): void
     {
-        // Issue #1348: the seven migrated sites must stay migrated. A raw
-        // Cache::remember/Cache::forget reintroduced in one of the six files
+        // Issue #1348: the migrated sites must stay migrated. A raw
+        // Cache::remember/Cache::forget reintroduced in one of these files
         // reads/writes a key no version bump ever invalidates.
         $files = [
             'resources/views/livewire/activity-log/index.blade.php',
@@ -206,7 +206,6 @@ final class CacheVersionKeyGuardTest extends TestCase
             'resources/views/livewire/reports/map-no-boundary.blade.php',
             'resources/views/livewire/reports/units.blade.php',
             'resources/views/livewire/tools/tools.blade.php',
-            'resources/views/livewire/notifications/bell.blade.php',
         ];
 
         $offenders = [];

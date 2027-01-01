@@ -83,11 +83,11 @@ test('the export omits generated columns and the restore recomputes them', funct
 });
 
 test('an empty table exports an empty array', function () {
-    expect(DB::table('notifications')->count())->toBe(0);
+    expect(DB::table('activity_log_archives')->count())->toBe(0);
 
     $rows = $this->backupZipJson(
-        app(BackupService::class)->exportTable('notifications')->path,
-        'notifications.json'
+        app(BackupService::class)->exportTable('activity_log_archives')->path,
+        'activity_log_archives.json'
     );
 
     expect($rows)->toBe([]);
@@ -153,7 +153,7 @@ test('the manifest matches the pinned schema', function () {
     expect($manifest['version'])->toBe(1);
     expect($manifest['exported_at'])->toBeString();
     expect($manifest['app_version'])->toBeString()->toMatch('/^[0-9a-f]{40}$/');
-    expect($manifest['tables'])->toHaveCount(24);
+    expect($manifest['tables'])->toHaveCount(20);
 
     foreach ($manifest['tables'] as $entry) {
         expect($entry)->toHaveKeys(['table', 'rows']);
@@ -317,7 +317,7 @@ test('a failing table read leaves no temp file behind', function () {
         {
             public function tables(): array
             {
-                return ['notifications', 'a_table_that_does_not_exist'];
+                return ['users', 'a_table_that_does_not_exist'];
             }
         });
 

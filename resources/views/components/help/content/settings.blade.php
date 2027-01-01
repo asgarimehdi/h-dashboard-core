@@ -5,7 +5,7 @@
             تنظیمات سیستم
         </h4>
         <p class="text-sm text-base-content/70 leading-relaxed">
-            مدیریت تنظیمات عمومی، ظاهر، اعلان‌ها و تنظیمات کاربری.
+            مدیریت تنظیمات عمومی، ظاهر و تنظیمات کاربری.
         </p>
     </div>
 
@@ -19,18 +19,6 @@
             <li>• انتخاب رنگ اصلی (Primary Color) از پیش‌تنظیم‌ها</li>
             <li>• تنظیمات RTL/LTR (پیش‌فرض RTL برای فارسی)</li>
             <li>• ذخیره تنظیمات در دیتابیس برای هر کاربر</li>
-        </ul>
-    </div>
-
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-bell" class="w-5 h-5 text-warning" />
-            اعلان‌ها
-        </h4>
-        <ul class="space-y-1 text-sm text-base-content/70">
-            <li>• فعال/غیرفعال کردن اعلان‌های مرورگر</li>
-            <li>• نوع اعلان‌ها: یادآوری‌ها و اطلاع‌رسانی‌های سیستم</li>
-            <li>• زنگ اعلان در هدر برای مشاهده سریع</li>
         </ul>
     </div>
 

@@ -64,7 +64,7 @@ class UnitController extends Controller
         // contract `ReportDays` already sets for `?days`. The `min()` stays as
         // defence in depth in case validation is ever bypassed.
         $request->validate([
-            // T4 (#2211): the same strict contract as notifications —
+            // T4 (#2211): strict integer contract for per_page —
             // booleans, floats, decimal/exponent/malformed strings and arrays
             // are a 422, not a silent fallback or clamp.
             'per_page' => ['sometimes', new StrictInteger, new PerPage(100)],

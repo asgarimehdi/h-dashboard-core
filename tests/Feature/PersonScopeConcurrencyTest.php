@@ -754,7 +754,6 @@ PHP;
                 ->where('tokenable_type', $userMorph)
                 ->whereIn('tokenable_id', $userIds)
                 ->delete();
-            DB::table('notifications')->whereIn('user_id', $userIds)->delete();
             DB::table('model_has_permissions')
                 ->where('model_type', $userMorph)
                 ->whereIn('model_id', $userIds)

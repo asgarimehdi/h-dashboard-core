@@ -2,14 +2,12 @@
 
 use App\Console\Commands\CreateBackup;
 use App\Models\BackupRun;
-use App\Models\User;
 use App\Services\Backup\BackupService;
 use App\Support\Backup\TableRegistry;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -22,16 +20,13 @@ use Tests\TestCase;
  * Issue #2056 — backup creation used to be manual-only while pruning was
  * already scheduled. These tests pin the scheduled path: one archive per run,
  * a dedicated directory, a 14-archive retention window, a real lock, and a
- * failure that is recorded and announced instead of swallowed.
+ * failure that is recorded and logged instead of swallowed.
  */
 uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class, InteractsWithBackupFiles::class);
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     $this->seedLookupTables();
-
-    $this->admin = User::factory()->create();
-    $this->admin->assignRole('admin');
 
     $this->useIsolatedBackupStorage();
 });
@@ -190,38 +185,26 @@ test('a success-row write failure is also reported to the exception handler', fu
     Exceptions::assertReportedCount(1);
 });
 
-test('a second consecutive failure records the error and announces it once', function () {
+test('consecutive failures are each recorded and logged', function () {
     Log::spy();
     blockScheduledBackupDirectory();
 
     $this->artisan('backup:create')->assertExitCode(1);
 
     expect(BackupRun::query()->latest('id')->first()->status)->toBe(BackupRun::STATUS_FAILURE);
-    expect(DB::table('notifications')->count())->toBe(0, 'one failure is not a streak');
+    expect(BackupRun::query()->where('status', BackupRun::STATUS_FAILURE)->count())->toBe(1);
 
     $this->artisan('backup:create')->assertExitCode(1);
 
-    expect(DB::table('notifications')->where('user_id', $this->admin->id)->count())->toBe(1);
+    expect(BackupRun::query()->where('status', BackupRun::STATUS_FAILURE)->count())->toBe(2);
     Log::shouldHaveReceived('error')->twice();
 });
 
-test('a third failure does not duplicate the notification', function () {
-    blockScheduledBackupDirectory();
-
-    $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(DB::table('notifications')->where('user_id', $this->admin->id)->count())->toBe(1);
-});
-
-test('a success resets the streak and a later streak can notify again', function () {
+test('a success after failures is recorded and a later failure starts a new run row', function () {
     $scheduled = blockScheduledBackupDirectory();
 
     $this->artisan('backup:create')->assertExitCode(1);
     $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(DB::table('notifications')->count())->toBe(1);
 
     // Recovery: the directory becomes creatable again.
     File::delete($scheduled);
@@ -229,157 +212,25 @@ test('a success resets the streak and a later streak can notify again', function
 
     expect(BackupRun::query()->latest('id')->first()->status)->toBe(BackupRun::STATUS_SUCCESS);
 
-    // A new streak starts from zero and notifies under a fresh dedupe key.
     blockScheduledBackupDirectory();
     $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
 
-    expect(DB::table('notifications')->where('user_id', $this->admin->id)->count())->toBe(2);
+    expect(BackupRun::query()->orderBy('id')->pluck('status')->all())->toBe([
+        BackupRun::STATUS_FAILURE,
+        BackupRun::STATUS_FAILURE,
+        BackupRun::STATUS_SUCCESS,
+        BackupRun::STATUS_FAILURE,
+    ]);
 });
 
-/**
- * Seed consecutive failure rows directly, so a 150-failure streak does not
- * need 150 command runs.
- */
-function seedBackupFailureStreak(int $count): void
-{
-    for ($index = 0; $index < $count; $index++) {
-        BackupRun::create([
-            'status' => BackupRun::STATUS_FAILURE,
-            'message' => 'seeded failure',
-        ]);
-    }
-}
-
-test('a single failure is recorded without notifying', function () {
+test('a single failure is recorded and logged', function () {
+    Log::spy();
     blockScheduledBackupDirectory();
 
     $this->artisan('backup:create')->assertExitCode(1);
 
     expect(BackupRun::query()->where('status', BackupRun::STATUS_FAILURE)->count())->toBe(1);
-    expect(DB::table('notifications')->count())->toBe(0);
-});
-
-test('exactly one hundred consecutive failures keep the original dedupe key', function () {
-    blockScheduledBackupDirectory();
-
-    $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    $startId = BackupRun::failureStreakStartId();
-
-    expect($startId)->not->toBeNull();
-    expect(DB::table('notifications')->count())->toBe(1);
-
-    // 2 recorded + 97 seeded = 99; the 100th comes from the command below.
-    seedBackupFailureStreak(97);
-
-    expect(BackupRun::consecutiveFailureCount())->toBe(99);
-    expect(BackupRun::failureStreakStartId())->toBe($startId);
-
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(BackupRun::consecutiveFailureCount())->toBe(100);
-    expect(BackupRun::failureStreakStartId())->toBe($startId);
-    expect(DB::table('notifications')->count())->toBe(1);
-});
-
-test('more than one hundred consecutive failures do not re-notify', function () {
-    blockScheduledBackupDirectory();
-
-    $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    $startId = BackupRun::failureStreakStartId();
-
-    // 2 recorded + 98 seeded = 100; the command below crosses the limit.
-    seedBackupFailureStreak(98);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(BackupRun::consecutiveFailureCount())->toBe(100, 'the displayed count stays capped');
-    expect(BackupRun::failureStreakStartId())->toBe($startId);
-    expect(DB::table('notifications')->count())->toBe(1);
-
-    // Keep the streak going well past the old 100-row scan window.
-    seedBackupFailureStreak(49);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(BackupRun::failureStreakStartId())->toBe($startId);
-    expect(DB::table('notifications')->count())->toBe(1);
-});
-
-test('the dedupe key stays fixed throughout a long failure streak', function () {
-    blockScheduledBackupDirectory();
-    seedBackupFailureStreak(150);
-
-    $firstFailureId = BackupRun::query()->orderBy('id')->value('id');
-    $startId = BackupRun::failureStreakStartId();
-
-    expect($startId)->toBe($firstFailureId);
-
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(BackupRun::failureStreakStartId())->toBe($startId);
-    expect(DB::table('notifications')->count())->toBe(1);
-});
-
-test('a warning run starts a new failure streak boundary like a success', function () {
-    BackupRun::create(['status' => BackupRun::STATUS_FAILURE, 'message' => 'first']);
-    $firstStreakStart = BackupRun::failureStreakStartId();
-
-    BackupRun::create(['status' => BackupRun::STATUS_WARNING, 'message' => 'skipped payload']);
-    $newFailure = BackupRun::create(['status' => BackupRun::STATUS_FAILURE, 'message' => 'after warning']);
-
-    expect(BackupRun::consecutiveFailureCount())->toBe(1);
-    expect(BackupRun::failureStreakStartId())->toBe($newFailure->id);
-    expect(BackupRun::failureStreakStartId())->not->toBe($firstStreakStart);
-});
-
-test('a success starts a new streak with a new dedupe key', function () {
-    $scheduled = blockScheduledBackupDirectory();
-
-    $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    $firstKey = BackupRun::failureStreakStartId();
-
-    expect(DB::table('notifications')->count())->toBe(1);
-
-    File::delete($scheduled);
-    $this->artisan('backup:create')->assertExitCode(0);
-
-    blockScheduledBackupDirectory();
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(DB::table('notifications')->count())->toBe(1, 'one failure in the new streak is not a streak');
-
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    $secondKey = BackupRun::failureStreakStartId();
-
-    expect($secondKey)->not->toBe($firstKey);
-    expect(DB::table('notifications')->count())->toBe(2);
-});
-
-test('recovery after a long streak notifies once when a new streak begins', function () {
-    $scheduled = blockScheduledBackupDirectory();
-
-    seedBackupFailureStreak(150);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(DB::table('notifications')->count())->toBe(1);
-
-    File::delete($scheduled);
-    $this->artisan('backup:create')->assertExitCode(0);
-
-    expect(BackupRun::consecutiveFailureCount())->toBe(0);
-    expect(BackupRun::failureStreakStartId())->toBeNull();
-
-    blockScheduledBackupDirectory();
-    $this->artisan('backup:create')->assertExitCode(1);
-    $this->artisan('backup:create')->assertExitCode(1);
-
-    expect(DB::table('notifications')->count())->toBe(2);
+    Log::shouldHaveReceived('error')->once();
 });
 
 test('the in-command lock stops a manual run racing the scheduled one', function () {

@@ -91,7 +91,6 @@ final class ApiContractTransformer implements DocumentTransformer
         'hr/personnel' => 100,
         'persons' => 100,
         'units' => 100,
-        'notifications' => 100,
     ];
 
     /**
@@ -477,15 +476,6 @@ final class ApiContractTransformer implements DocumentTransformer
             $responses['422'] = new Reference('responses', 'ValidationError', $components);
         }
 
-        // `GET /notifications/unread-count` answers a matching `If-None-Match`
-        // with a bodyless 304 (Symfony's `isNotModified`); Scramble cannot infer
-        // it from the controller. It belongs to this endpoint only — the
-        // paginated `GET /notifications` list never replies 304.
-        if ($operation->method === 'get' && ltrim($path, '/') === 'notifications/unread-count') {
-            $responses['304'] = Response::make(304)
-                ->setDescription('Not Modified — the `If-None-Match` validator still matches the caller\'s unread set, so no body is returned.');
-        }
-
         $operation->responses = array_values($responses);
 
         $key = ltrim($path, '/');
@@ -495,10 +485,9 @@ final class ApiContractTransformer implements DocumentTransformer
         $this->pinPaginationParameters($operation, $key);
         $this->pinQueryParameterSemantics($operation, $key);
         $this->pinRequestDateFormats($operation, $key);
-        $this->pinPathParameterConstraints($operation, $key);
+        $this->pinPathParameterConstraints($operation);
         $this->pinResponseShapes($operation, $key);
-        $this->documentConditionalRequestParameter($operation, $key);
-        $this->documentResponseHeaders($operation, $key);
+        $this->documentResponseHeaders($operation);
         $this->tagAuthenticationOperation($operation, $path);
     }
 
@@ -766,24 +755,6 @@ final class ApiContractTransformer implements DocumentTransformer
             }
         }
 
-        if ($key === 'notifications') {
-            foreach ($this->queryParameters($operation, 'cursor') as $parameter) {
-                $schema = $parameter->schema;
-                $type = $schema instanceof Schema ? $schema->type : null;
-
-                if ($type instanceof IntegerType) {
-                    $type->setMin(1);
-                } elseif ($type instanceof NumberType) {
-                    $type->type = 'integer';
-                    $type->setMin(1);
-                } else {
-                    $replacement = new IntegerType;
-                    $replacement->setMin(1);
-                    $parameter->setSchema(Schema::fromType($replacement));
-                }
-            }
-        }
-
         if ($key === 'persons') {
             $this->setStringEnumAndDefault($operation, 'sort_by', self::PERSON_SORT_COLUMNS, 'n_code');
             $this->setStringEnumAndDefault($operation, 'sort_dir', ['asc', 'desc'], 'asc');
@@ -843,11 +814,10 @@ final class ApiContractTransformer implements DocumentTransformer
     }
 
     /**
-     * Numeric route parameters are constrained by `->where(…, '[0-9]{1,18}')`,
-     * `{person}`/`{n_code}` are 10-character national codes, and notification
-     * ids are constrained by `whereUuid`.
+     * Numeric route parameters are constrained by `->where(…, '[0-9]{1,18}')`
+     * and `{person}`/`{n_code}` are 10-character national codes.
      */
-    private function pinPathParameterConstraints(Operation $operation, string $key): void
+    private function pinPathParameterConstraints(Operation $operation): void
     {
         foreach ($operation->parameters as $parameter) {
             if (! $parameter instanceof Parameter || $parameter->in !== 'path') {
@@ -874,12 +844,6 @@ final class ApiContractTransformer implements DocumentTransformer
                     $type->setMin(10)->setMax(10);
                 } else {
                     $parameter->setSchema(Schema::fromType((new StringType)->setMin(10)->setMax(10)));
-                }
-            } elseif ($parameter->name === 'id' && str_contains($key, 'notifications/')) {
-                if ($type instanceof StringType) {
-                    $type->format('uuid');
-                } else {
-                    $parameter->setSchema(Schema::fromType((new StringType)->format('uuid')));
                 }
             }
         }
@@ -909,33 +873,12 @@ final class ApiContractTransformer implements DocumentTransformer
         }
     }
 
-    private function documentConditionalRequestParameter(Operation $operation, string $key): void
-    {
-        if ($operation->method !== 'get' || $key !== 'notifications/unread-count') {
-            return;
-        }
-
-        foreach ($operation->parameters as $parameter) {
-            if ($parameter instanceof Parameter
-                && $parameter->in === 'header'
-                && $parameter->name === 'If-None-Match') {
-                return;
-            }
-        }
-
-        $operation->addParameters([
-            Parameter::make('If-None-Match', 'header')
-                ->description('Previously returned `ETag`. When it matches the current unread set, the endpoint answers 304 with no body.')
-                ->setSchema(Schema::fromType(new StringType)),
-        ]);
-    }
-
     /**
      * Every inline response answers through the api middleware group, so it
      * always carries Cache-Control (and X-Request-Id where the middleware
-     * returns the response). Extra headers are pinned per endpoint.
+     * returns the response).
      */
-    private function documentResponseHeaders(Operation $operation, string $key): void
+    private function documentResponseHeaders(Operation $operation): void
     {
         foreach ($operation->responses ?? [] as $response) {
             if (! $response instanceof Response) {
@@ -960,29 +903,6 @@ final class ApiContractTransformer implements DocumentTransformer
                 $response->addHeader('X-RateLimit-Remaining', $this->integerHeader('Requests remaining in the current window.'));
                 $response->addHeader('X-RateLimit-Reset', $this->integerHeader('Unix timestamp when the rate limit window resets.'));
             }
-        }
-
-        if ($operation->method !== 'get') {
-            return;
-        }
-
-        if ($key === 'notifications/unread-count') {
-            foreach ([200, 304] as $code) {
-                $response = $this->inlineResponse($operation, $code);
-
-                if ($response === null) {
-                    continue;
-                }
-
-                $response->addHeader('ETag', $this->stringHeader(
-                    'Opaque validator derived from the caller\'s unread notification set.'
-                ));
-                $response->addHeader('Vary', $this->stringHeader(
-                    'Always includes `Authorization` so per-caller caches stay separate.'
-                ));
-            }
-
-            return;
         }
     }
 
@@ -1162,7 +1082,7 @@ final class ApiContractTransformer implements DocumentTransformer
      * #2137 made `POST /login` return the caller's abilities next to the token.
      * Scramble infers that array from `getApiTokenAbilities()`, which builds it
      * at runtime, and serialises the shape it happened to see as a fixed
-     * `prefixItems` tuple (e.g. `["reports:read","notifications:write"]`) —
+     * `prefixItems` tuple (e.g. `["reports:read","units:read"]`) —
      * wrong for every other user and a source of export drift between a seeded
      * local database and CI. Pin it to "array of strings"; the values are
      * per-user and documented by `/me` and the ability table.

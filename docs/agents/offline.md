@@ -53,7 +53,6 @@ row carries `file:line` and local/external, never a general description.
 | 2 | `app.blade.php:12` | JS + CSS | `@vite` → `public/build` | local | — |
 | 3 | `app.blade.php:18-19` | stylesheet | `css/leaflet/leaflet.css`, `css/other/jalalidatepicker.min.css` | local | — |
 | 4 | `app.blade.php:405` | CDN script | `cdn.jsdelivr.net/npm/sweetalert2@11` | **external, commented out — never loads** | — (needs a code change) |
-| 5 | `app.blade.php:406-410` | service worker | `/sw.js` | local (no cache/offline — see gaps) | — |
 | 6 | `resources/js/map-store.js:122-128` | map tile | `config('map.tile_url_template')` (Gateway `/tiles` by default) | local/internal by default | `MAP_SERVER_*` + `MAP_TILES_*`; `TILE_URL_TEMPLATE` override |
 | 7 | `resources/js/map-store.js:122-128` | map tile (no fallback) | missing `tileUrl` disables the basemap, never a public provider | local/internal | `MAP_SERVER_*` + `MAP_TILES_*` |
 | 8 | `resources/views/livewire/maps/map.blade.php:12-14,63` | map tile | `tileUrl` handed to the store from `config('map.tile_url_template')` | local/internal by default | `MAP_SERVER_*` + `MAP_TILES_*`; `TILE_URL_TEMPLATE` override |
@@ -88,8 +87,9 @@ Two different questions hide behind "does it work offline":
 
 - **(a) Internet down, application server reachable** — the real hospital deployment
   case.
-- **(b) No network at all** (fully offline laptop): the app is server-rendered and the
-  service worker caches nothing, so **no page loads at all**. Phase 2 does not fix this
+- **(b) No network at all** (fully offline laptop): the app is server-rendered and
+  there is no service worker or cache (generic notifications, incl. `public/sw.js`,
+  were removed in stage 8), so **no page loads at all**. Phase 2 does not fix this
   either — the app is not a PWA.
 
 | Page group | Works in mode (a) | Empty / broken |
@@ -99,7 +99,6 @@ Two different questions hide behind "does it work offline":
 | `/maps/route` | route if the internal OSRM is up | no basemap; without internal OSRM the route is not computed (unrelated to the internet) |
 | `/maps/route2` | route + geocoding if internal OSRM/Nominatim are up | no basemap; without internal Nominatim address search does not work |
 | `/op` (`APP_ENV=local` only) | HTML shell only | **blank page** — React/axios never arrive from the CDN |
-| Browser notifications | if HTTPS and the tab is open | on HTTP the service-worker registration fails and is swallowed silently |
 
 ## Server egress and build dependencies
 
@@ -141,15 +140,12 @@ grep -c -i nominatim public/js/leaflet/leaflet-routing-machine.min.js   # expect
 
 # 6) hosts inside the build
 grep -rhoE "https?://[a-zA-Z0-9._-]+" public/build/assets | sort -u
-
-# 7) service worker
-grep -nE "addEventListener|caches|fetch" public/sw.js
 ```
 
 Expected: (1) exactly four lines — one commented CDN line plus three
 `vendor/amnuts/opcache-gui/index.php` scripts; (2) a longer list, but every hit is a
 comment, an XML namespace, a documentation/attribution link (not a resource load) or a
-config default; (4) empty with `\b`; (5) two lines; (7) zero `fetch`/`caches`.
+config default; (4) empty with `\b`; (5) two lines.
 
 ### Manual offline review (performed 2026-10-28)
 
@@ -185,11 +181,7 @@ after a hard load of each page:
 - **Real request logs** — no access to deployment logs. "Map traffic goes to the
   Gateway" rests on `config('map.tile_url_template')`, `routing_url`,
   `geocoding_url` and `.env`, not on observed production traffic.
-- **`public/sw.js` does not make the app offline-capable.** It only handles
-  `install/activate/push/notificationclick` — no `fetch` handler and no cache. Nothing
-  calls `pushManager.subscribe`, so it is effectively inert; registration on plain HTTP
-  fails and `app.blade.php:409` swallows it with `catch(() => {})` (and
-  `install-guid.md:137` suggests `APP_URL=http://...`).
+- **There is no service worker.** `public/sw.js` and the browser-notification channel were removed with generic notifications (stage 8); nothing registers a worker, so the app makes no offline/PWA claim.
 - **Tile attribution is still a placeholder.** `map-store.js:125` (every Alpine map
   page) and `map-layers.js:520` (`/units/{id}/map`) both render
   `&copy; Health-Dashboard`. The unit map no longer builds its own attribution —

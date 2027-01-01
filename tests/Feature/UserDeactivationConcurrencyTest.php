@@ -367,7 +367,7 @@ class UserDeactivationConcurrencyTest extends TestCase
 
         // One refreshable token (23h old, so it sits in the last hour of its
         // 24h life) plus the session epoch the component bumps.
-        $new = $target->createToken('flutter-app', ['notifications:read'], now()->addMinutes(60));
+        $new = $target->createToken('flutter-app', ['persons:read'], now()->addMinutes(60));
 
         DB::table('personal_access_tokens')->where('id', $new->accessToken->id)->update([
             'created_at' => now()->subMinutes(1380),
@@ -820,7 +820,6 @@ PHP;
                 ->where('model_id', $user->id)
                 ->delete();
             DB::table('user_units')->where('user_id', $user->id)->delete();
-            DB::table('notifications')->where('user_id', $user->id)->delete();
 
             User::withTrashed()->find($user->id)?->forceDelete();
         }

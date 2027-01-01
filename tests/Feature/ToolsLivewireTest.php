@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\ArchiveActivityLogsJob;
-use App\Jobs\CleanNotificationsJob;
 use App\Models\ActivityLog;
-use App\Models\Notification;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -67,17 +65,15 @@ class ToolsLivewireTest extends TestCase
 
         Livewire::test('tools.tools')
             ->assertSet('stats.old_activities', 0)
-            ->assertSet('stats.old_notifications', 0)
-            ->assertSet('stats.total_activities', 0)
-            ->assertSet('stats.total_notifications', 0);
+            ->assertSet('stats.total_activities', 0);
     }
 
-    public function test_tools_mount_reflects_old_activities_and_notifications(): void
+    public function test_tools_mount_reflects_old_activities(): void
     {
         ['user' => $user] = $this->createUserWithUnit(['manage_users']);
 
-        // An activity log past the 90-day window and a notification past the
-        // 7-day window, both owned by a user inside the scope.
+        // An activity log past the 90-day window, owned by a user inside
+        // the scope.
         ActivityLog::create([
             'user_id' => $user->id,
             'type' => 'test',
@@ -85,20 +81,11 @@ class ToolsLivewireTest extends TestCase
         ]);
         DB::table('activity_logs')->where('description', 'قدیمی')->update(['created_at' => now()->subDays(120)]);
 
-        Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'قدیمی',
-        ]);
-        DB::table('notifications')->where('title', 'قدیمی')->update(['created_at' => now()->subDays(30)]);
-
         $this->actingAs($user);
 
         Livewire::test('tools.tools')
             ->assertSet('stats.old_activities', 1)
-            ->assertSet('stats.old_notifications', 1)
-            ->assertSet('stats.total_activities', 1)
-            ->assertSet('stats.total_notifications', 1);
+            ->assertSet('stats.total_activities', 1);
     }
 
     // ==================== Clean activities ====================
@@ -182,50 +169,6 @@ class ToolsLivewireTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['description' => 'قدیمی']);
     }
 
-    // ==================== Clean notifications ====================
-
-    public function test_clean_notifications_deletes_old_notifications(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(['manage_users']);
-        $this->actingAs($user);
-
-        Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'قدیمی',
-        ]);
-        DB::table('notifications')->where('title', 'قدیمی')->update(['created_at' => now()->subDays(30)]);
-
-        Livewire::test('tools.tools')
-            ->set('notificationDays', 7)
-            ->call('cleanNotifications');
-
-        $this->assertDatabaseMissing('notifications', ['title' => 'قدیمی']);
-    }
-
-    /** Issue #950 — the two-unit regression, for notifications. */
-    public function test_clean_notifications_leaves_other_units_notifications_untouched(): void
-    {
-        ['user' => $actor, 'unit' => $unitA] = $this->createUserWithUnit(['manage_users']);
-        ['user' => $otherUser, 'unit' => $unitB] = $this->createUserWithUnit();
-
-        Session::put('current_unit_id', $unitA->id);
-        $this->assertNotSame($unitA->id, $unitB->id);
-
-        Notification::create(['user_id' => $actor->id, 'type' => 'test', 'title' => 'اعلان واحد الف']);
-        Notification::create(['user_id' => $otherUser->id, 'type' => 'test', 'title' => 'اعلان واحد ب']);
-        DB::table('notifications')->update(['created_at' => now()->subDays(30)]);
-
-        $this->actingAs($actor);
-
-        Livewire::test('tools.tools')
-            ->set('notificationDays', 7)
-            ->call('cleanNotifications');
-
-        $this->assertDatabaseMissing('notifications', ['title' => 'اعلان واحد الف']);
-        $this->assertDatabaseHas('notifications', ['title' => 'اعلان واحد ب']);
-    }
-
     /**
      * Issue #1887 / #950 — the counters and the purge must use the same user
      * set: `person.u_id` OR a `user_units` membership row, soft-deleted
@@ -241,18 +184,18 @@ class ToolsLivewireTest extends TestCase
         $member->person->update(['u_id' => $unitB->id]);
         $member->units()->attach($unitA->id, ['role' => 'staff', 'is_primary' => false]);
 
-        Notification::create(['user_id' => $member->id, 'type' => 'test', 'title' => 'اعلان عضو پیوت']);
-        DB::table('notifications')->where('title', 'اعلان عضو پیوت')->update(['created_at' => now()->subDays(30)]);
+        ActivityLog::create(['user_id' => $member->id, 'type' => 'test', 'description' => 'لاگ عضو پیوت']);
+        DB::table('activity_logs')->where('description', 'لاگ عضو پیوت')->update(['created_at' => now()->subDays(120)]);
 
         Session::put('current_unit_id', $unitA->id);
         $this->actingAs($actor);
 
         Livewire::test('tools.tools')
-            ->assertSet('stats.old_notifications', 1)
-            ->set('notificationDays', 7)
-            ->call('cleanNotifications');
+            ->assertSet('stats.old_activities', 1)
+            ->set('activityDays', 90)
+            ->call('cleanActivities');
 
-        $this->assertDatabaseMissing('notifications', ['title' => 'اعلان عضو پیوت']);
+        $this->assertDatabaseMissing('activity_logs', ['description' => 'لاگ عضو پیوت']);
     }
 
     /**
@@ -269,37 +212,18 @@ class ToolsLivewireTest extends TestCase
         $member->person->update(['u_id' => $unitB->id]);
         $member->units()->attach($unitB->id, ['role' => 'staff', 'is_primary' => false]);
 
-        Notification::create(['user_id' => $member->id, 'type' => 'test', 'title' => 'اعلان عضو واحد ب']);
-        DB::table('notifications')->where('title', 'اعلان عضو واحد ب')->update(['created_at' => now()->subDays(30)]);
+        ActivityLog::create(['user_id' => $member->id, 'type' => 'test', 'description' => 'لاگ عضو واحد ب']);
+        DB::table('activity_logs')->where('description', 'لاگ عضو واحد ب')->update(['created_at' => now()->subDays(120)]);
 
         Session::put('current_unit_id', $unitA->id);
         $this->actingAs($actor);
 
         Livewire::test('tools.tools')
-            ->assertSet('stats.old_notifications', 0)
-            ->set('notificationDays', 7)
-            ->call('cleanNotifications');
+            ->assertSet('stats.old_activities', 0)
+            ->set('activityDays', 90)
+            ->call('cleanActivities');
 
-        $this->assertDatabaseHas('notifications', ['title' => 'اعلان عضو واحد ب']);
-    }
-
-    /** Issue #950, git-confirm constraint (1) — the notification side. */
-    public function test_clean_notifications_does_not_dispatch_without_unit_scope(): void
-    {
-        Queue::fake();
-
-        ['user' => $user] = $this->createUserWithUnit(['manage_users']);
-        $this->actingAsScopelessUser($user);
-
-        Notification::create(['user_id' => $user->id, 'type' => 'test', 'title' => 'قدیمی']);
-        DB::table('notifications')->where('title', 'قدیمی')->update(['created_at' => now()->subDays(30)]);
-
-        Livewire::test('tools.tools')
-            ->set('notificationDays', 7)
-            ->call('cleanNotifications');
-
-        Queue::assertNotPushed(CleanNotificationsJob::class);
-        $this->assertDatabaseHas('notifications', ['title' => 'قدیمی']);
+        $this->assertDatabaseHas('activity_logs', ['description' => 'لاگ عضو واحد ب']);
     }
 
     /**
@@ -334,16 +258,5 @@ class ToolsLivewireTest extends TestCase
             ->set('activityDays', 5)
             ->call('cleanActivities')
             ->assertHasErrors(['activityDays']);
-    }
-
-    public function test_clean_notifications_validates_days_range(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(['manage_users']);
-        $this->actingAs($user);
-
-        Livewire::test('tools.tools')
-            ->set('notificationDays', 100)
-            ->call('cleanNotifications')
-            ->assertHasErrors(['notificationDays']);
     }
 }

@@ -623,7 +623,7 @@ PHP;
         $user = User::factory()->create(['n_code' => $person->n_code]);
         $user->units()->attach($unit->id, ['role' => 'staff', 'is_primary' => true]);
 
-        $current = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $current = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
         $currentId = (int) $current->accessToken->id;
 
         DB::table('personal_access_tokens')->where('id', $currentId)->update([
@@ -633,7 +633,7 @@ PHP;
 
         $family = (string) DB::table('personal_access_tokens')->where('id', $currentId)->value('family_id');
 
-        $other = $user->createToken('flutter-app', ['notifications:read'], now()->addMinutes(1440));
+        $other = $user->createToken('flutter-app', ['persons:read'], now()->addMinutes(1440));
 
         return [
             'user' => $user,
@@ -669,7 +669,6 @@ PHP;
             ->where('model_id', $user->id)
             ->delete();
         DB::table('user_units')->where('user_id', $user->id)->delete();
-        DB::table('notifications')->where('user_id', $user->id)->delete();
 
         User::withTrashed()->find($user->id)?->forceDelete();
         $fixture['person']->delete();

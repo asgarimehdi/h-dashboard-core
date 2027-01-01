@@ -10,7 +10,6 @@ use App\Support\Testing\TestDatabaseResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Tests\Support\EphemeralPostgresServer;
 use Tests\TestCase;
 
@@ -462,12 +461,10 @@ it('stops before any delete when out-of-run rows reference fixture resources', f
     $accountId = (int) $run['aliases']['U_A']['id'];
     $unitId = (int) $run['aliases']['UNIT_ROOT_A']['id'];
 
-    $notificationId = (string) Str::uuid();
-    DB::table('notifications')->insert([
-        'id' => $notificationId,
+    $activityLogId = DB::table('activity_logs')->insertGetId([
         'user_id' => $accountId,
-        'type' => 'system_notice',
-        'title' => 'External notification',
+        'type' => 'external',
+        'description' => 'External activity log',
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -490,17 +487,17 @@ it('stops before any delete when out-of-run rows reference fixture resources', f
         '--confirm-cleanup' => true,
     ])
         ->expectsOutputToContain('External rows reference fixture resources from this Run; refusing to delete any resource.')
-        ->expectsOutputToContain('notifications')
+        ->expectsOutputToContain('activity_logs')
         ->expectsOutputToContain('unit_populations')
         ->assertExitCode(1);
 
     expect(cleanupCommandWriteQueries($queries))->toBe([])
-        ->and(DB::table('notifications')->where('id', $notificationId)->exists())->toBeTrue()
+        ->and(DB::table('activity_logs')->where('id', $activityLogId)->exists())->toBeTrue()
         ->and(DB::table('unit_populations')->where('id', $populationId)->exists())->toBeTrue();
     cleanupCommandAssertManifestResourcesExist($run['manifest'], true);
     expect($registry->get($run['run_id'])['status'])->toBe('prepared');
 
-    DB::table('notifications')->where('id', $notificationId)->delete();
+    DB::table('activity_logs')->where('id', $activityLogId)->delete();
     DB::table('unit_populations')->where('id', $populationId)->delete();
 
     $queries = [];

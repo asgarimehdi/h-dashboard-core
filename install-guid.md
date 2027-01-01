@@ -1,6 +1,6 @@
 # Installation Guide — Health Dashboard (Nginx + PHP-FPM)
 
-> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, generic notifications, shared theme/UI and backup (21-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware, todo/calendar and periodic maintenance are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
+> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, shared theme/UI and backup (20-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware, todo/calendar, periodic maintenance and generic notifications (in-app bell, notification API, browser notifications/service worker) are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
 
 Full setup guide for deploying **h-dashboard** (Laravel 13 + Livewire 4) on a bare
 Ubuntu server with native **nginx** and **PHP-FPM**. PostgreSQL (PostGIS) and Redis
@@ -471,8 +471,8 @@ second worker picks the same job up and the work runs twice.
 
 | Service | Connection | Serves | `retry_after` | `--timeout` |
 |---|---|---|---|---|
-| `h-dashboard-queue` | `redis` | notifications | 90s | 60s |
-| `h-dashboard-queue-maintenance` | `redis-maintenance` | activity-log + notification retention | 360s | 300s |
+| `h-dashboard-queue` | `redis` | default queue (no current job dispatches to it; kept for default dispatches) | 90s | 60s |
+| `h-dashboard-queue-maintenance` | `redis-maintenance` | activity-log retention | 360s | 300s |
 | `h-dashboard-queue-reports` | `redis-reports` | person/unit imports | 660s | 600s |
 
 Create `/etc/systemd/system/h-dashboard-queue.service`:
@@ -543,7 +543,7 @@ and retention:
 
 The scheduler now also runs `php artisan ops:check` every five minutes
 (issue #2333): it evaluates the `MONITORING_*` thresholds, writes alerts to the
-Laravel log and admin bell notifications, and updates the `scheduler_heartbeats`
+Laravel log (log-only delivery; there is no in-app bell), and updates the `scheduler_heartbeats`
 row (`task = ops:check`). Check that heartbeat after §12/§14 to confirm the
 scheduler is alive.
 
@@ -621,7 +621,7 @@ exercises Livewire view compilation.
 
 ### Backup, off-host copy and restore drill (#2270)
 
-A full backup covers all 37 registered tables (including the five Spatie
+A full backup covers all 20 registered tables (including the five Spatie
 role/permission tables) plus the attachment bytes, written to
 `storage/app/private/backup/scheduled/`. To copy every completed archive to
 another host/object store, set the off-host disk in `.env`:
@@ -758,11 +758,10 @@ example `MONITORING_FAILED_JOBS_THRESHOLD`, `MONITORING_DISK_WARN_PERCENT`,
 `MONITORING_CERT_WARN_DAYS`). The env template ships safe defaults; set
 `MONITORING_CERT_ENABLED=true` and `MONITORING_CERT_HOST` after TLS is in place.
 The scheduler runs `php artisan ops:check` every five minutes. It evaluates
-those thresholds in-repo, logs each alert, records a `monitoring_alert` bell
-notification for admins, and writes the `scheduler_heartbeats` row
-(`task = ops:check`, `last_run_at`). Integration with an external paging
-service is intentionally left to the operator; log + notification record is the
-default delivery channel. Run `php artisan ops:check` manually to test it and
+those thresholds in-repo, logs each alert, and writes the
+`scheduler_heartbeats` row (`task = ops:check`, `last_run_at`). Integration
+with an external paging service is intentionally left to the operator; the
+log is the default (and only built-in) delivery channel. Run `php artisan ops:check` manually to test it and
 confirm `scheduler_heartbeats.last_run_at` advances. The full alert queries,
 systemd timer example and `send_default_pii` notes are in
 [docs/operations/monitoring.md](docs/operations/monitoring.md).

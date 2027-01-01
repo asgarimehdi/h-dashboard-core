@@ -4,10 +4,10 @@ Source: asgarimehdi/h-dashboard beta `065f2711`; branch base `94dfec67` (core ma
 
 ## Preserve
 - GIS infrastructure: province/county data, organizational units + geographic relationships, boundaries/polygons, coordinates/PostGIS, reusable map components/services/offline assets.
-- Auth, organizational hierarchy/units, HR/kargozini personnel, theme, shared UI/layout, users/roles/permissions, activity log, backup, settings/profile/search (repaired), generic notifications. (Todo/calendar was preserved through stage 5 and removed in stage 6 — see the stage-6 note at the end.)
+- Auth, organizational hierarchy/units, HR/kargozini personnel, theme, shared UI/layout, users/roles/permissions, activity log, backup, settings/profile/search (repaired). (Todo/calendar was preserved through stage 5 and removed in stage 6, periodic maintenance in stage 7, and generic notifications in stage 8 — see the stage notes at the end.)
 
 ## Remove
-Ticketing, diseases/disease management, existing GIS dashboard (disease map/heatmap + GIS dashboard pages/widgets), Zabbix integration/monitoring, hardware management — with all exclusive dependencies.
+Ticketing, diseases/disease management, existing GIS dashboard (disease map/heatmap + GIS dashboard pages/widgets), Zabbix integration/monitoring, hardware management, todo/calendar (+ daily-reports chain, stage 6), periodic maintenance (stage 7), and generic notifications (stage 8) — with all exclusive dependencies.
 
 ## Removal order
 1. Zabbix (most self-contained)
@@ -612,3 +612,12 @@ Ticketing, diseases/disease management, existing GIS dashboard (disease map/heat
 - Backup registry is now 21 tables. Old backup archives containing `maintenance_schedules` will fail registry validation on restore.
 - Kept (false friends): Laravel maintenance mode, the `redis-maintenance` queue connection (retention jobs), and retention wording. Generic notifications stay (removed next stage if the owner confirms).
 - `phpstan-baseline.neon`: 5 entries for the deleted model/component removed by hand; regenerate on a runner to verify.
+
+## Stage 8 — Generic notifications («اعلان‌های عمومی») removal
+
+- Generic notifications removed completely: the `notifications` table + migrations, `Notification` model/factory, `NotificationService`, `SendNotificationJob`/`CleanNotificationsJob`, the in-app bell (`notifications.bell`, mounted from `theme-selector`), the notification API (`GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`) with its resource, the Tools-page notification cleanup/stats, and the browser-notification channel (settings toggle + test button, `public/sw.js` service worker, layout registration/listener). There was no separate announcement module, permission, policy or seeder to remove.
+- Token abilities: `ApiAbilities::ALWAYS` is now `[]` — the notification abilities were the only unconditional ones, so tokens are minted with permission-derived abilities only (a plain user's token may carry an empty ability set); login/`/me` responses no longer list `notifications:read|write`. Existing tokens keep those abilities harmlessly; no route consumes them.
+- Producers are log-only: `backup:create` (second consecutive failure) and `ops:check` (monitoring alerts) no longer deliver admin bell notifications; both keep their log emission and persisted state (`backup_runs` rows, `scheduler_heartbeats`, the backup page). No external paging/webhook channel was added.
+- Backup registry is now 20 tables. Old backup archives containing a `notifications` table will fail registry validation on restore; deployments that already ran the deleted migrations keep an orphan `notifications` table (fresh-install core, same as earlier stages).
+- `docs/contracts/api/notifications-and-delivery-v1.5.md` is kept as a historical/target document and marked superseded/removed in `docs/contracts-traceability.md`; other `docs/contracts/**` mentions are likewise historical and do not describe current core.
+- Historical inventories above (stages 1–7) still name notification files where they were part of those stages' records; they do not describe current core.

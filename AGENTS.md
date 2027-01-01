@@ -10,7 +10,7 @@
 
 ## Project Overview
 
-h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, generic notifications, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware inventory, todos/calendar (stage 6, with the daily-reports chain), and periodic maintenance (stage 7). Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
+h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware inventory, todos/calendar (stage 6, with the daily-reports chain), periodic maintenance (stage 7), and generic notifications (stage 8: in-app bell, notification API, browser notifications/service worker). Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
 
 ### Tech Stack
 
@@ -62,7 +62,6 @@ Each line is the whole rule; the link holds the detail and the evidence.
 - **Never write children onto a model in a tree build** — `$unit->children` is a real `hasMany` relation; accumulate into a `$childrenByParent` map keyed by parent id and never read the relation (#933). → [features](docs/agents/features.md)
 - **Persian search folds the COLUMN in a stored generated column, never at query time.** `*_folded` on persons/units/semats (#1482) (`GENERATED STORED`, `gin_trgm`). Term: `normalizeForSearch()` once, `foldedTerm()` per term; a second list indexed by raw positions walks off the end (#940). `normalizeForQuery()` only for hook-normalized columns. → [search](docs/agents/search.md)
 - **Every `$x->user` in a view is nullable** (`SoftDeletes` keeps the row and resolves `null`) — labels via `App\Support\ActorLabel` («سیستم» / «کاربر غیرفعال»). → [features](docs/agents/features.md)
-- **`NotificationService::send()` is the static primitive** (creates the row, invalidates the bell cache); `SendNotificationJob` is only its queued per-recipient wrapper and has no `send()` of its own. → [features](docs/agents/features.md)
 - **The schedule lives in `bootstrap/app.php` (`->withSchedule(...)`)** — `app/Console/Kernel.php` was never bound and is deleted. No `->timeout(N)` on schedule entries — throws `BadMethodCallException`. → [features](docs/agents/features.md)
 - **New Feature tests use `InteractsWithTestSetup`** — never re-implement user/unit/lookup seeding. After seeding rows with **explicit IDs**, resync the Postgres sequence (`SELECT setval(...)`) or later inserts hit duplicate keys. Assert on the **database**, never on component status. → [testing](docs/agents/testing.md)
 - **Run Pest only via `composer test`** — it bakes in `config:clear` + `route:clear` + `CACHE_STORE=array` + `XDEBUG_MODE=off`; a bare run fails on any of those. Stale `routes-v7.php` causes the ~75-failure Livewire endpoint-hash mismatch. → [testing](docs/agents/testing.md)
@@ -85,7 +84,7 @@ Each line is the whole rule; the link holds the detail and the evidence.
 - **x-select key mapping:** MaryUI defaults to `optionValue='id'` / `optionLabel='name'`; for `value`/`label` options pass `option-value="value" option-label="label"`, or every `<option>` renders **empty** (#706). Build the list in a component method (`typeOptions()`); a bare `$typeOptions` is undefined in Blade.
 - **Modal:** `x-modal` with `close-on-backdrop`
 - **Test Review Rule:** Every code change MUST include test review. Before finalizing: (1) check if existing tests cover the changed code, (2) add/update tests for new behavior, bug fixes, or contract changes. No code change ships without corresponding test coverage verification.
-- **Factories:** 9 factories exist under `database/factories/`; `created_at` is not fillable — back-date with `forceFill([...])->saveQuietly()`.
+- **Factories:** 8 factories exist under `database/factories/`; `created_at` is not fillable — back-date with `forceFill([...])->saveQuietly()`.
 - **Formatting:** run `vendor/bin/pint --dirty --format agent` before finalizing PHP changes.
 - **Tinker:** `php artisan tinker --execute '...'` — single quotes to prevent shell expansion. Prefer `database-query`/`database-schema` Boost MCP over raw SQL.
 - **Artisan:** New migrations use `YYYY_MM_DD_000001_description.php` (sequential daily counter); pass `--no-interaction`.
@@ -149,7 +148,7 @@ When code fails or tests break, follow this order:
 | Topic | File |
 |---|---|
 | Access control, scope semantics, sidebar ↔ route contract | `docs/agents/access-control.md` |
-| API endpoints & token abilities, security headers, CSP reporting, notification API, CORS | `docs/agents/api-auth.md` |
+| API endpoints & token abilities, security headers, CSP reporting, CORS | `docs/agents/api-auth.md` |
 | OpenAPI contract (`docs/api/openapi.json`, Scramble, error envelope, drift check) | `docs/agents/api-contract.md` |
 | Leaflet maps & GIS (map-store lifecycle, boundaries, draw toolbar) | `docs/agents/maps.md` |
 | Feature contracts (exports, queued jobs, scheduler, unit tree, daily windows, settings) | `docs/agents/features.md` |

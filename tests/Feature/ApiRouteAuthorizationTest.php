@@ -52,19 +52,13 @@ class ApiRouteAuthorizationTest extends TestCase
     ];
 
     /**
-     * The four notification endpoints are the audited exception to "every
-     * ability-gated route also has a Spatie permission gate": they are scoped
-     * to the authenticated user in the controller instead of on a coarse
-     * permission. Do not extend this list without the same audit.
+     * Ability-gated routes without a Spatie permission gate. There are none:
+     * every ability-gated route also carries a permission gate. Do not add
+     * an entry here without the same audit the previous exceptions had.
      *
      * @var list<string>
      */
-    private const NOTIFICATION_ABILITY_ONLY_ROUTES = [
-        'GET api/notifications',
-        'GET api/notifications/unread-count',
-        'POST api/notifications/{id}/read',
-        'POST api/notifications/read-all',
-    ];
+    private const ABILITY_ONLY_ROUTES = [];
 
     /**
      * Explicit contract for every route served under `api/`.
@@ -94,10 +88,6 @@ class ApiRouteAuthorizationTest extends TestCase
         'POST api/login' => ['api.login', [], []],
         'POST api/logout' => ['api.logout', [], []],
         'GET api/me' => ['api.me', [], []],
-        'POST api/notifications/read-all' => [null, ['abilities:notifications:write'], []],
-        'GET api/notifications/unread-count' => [null, ['ability:notifications:read'], []],
-        'POST api/notifications/{id}/read' => [null, ['abilities:notifications:write'], []],
-        'GET api/notifications' => [null, ['ability:notifications:read'], []],
         'DELETE api/persons/{person}' => [null, ['ability:persons:read', 'abilities:persons:write'], ['role_or_permission:kargozini|manage_personnel', 'role_or_permission:manage_personnel']],
         'GET api/persons/{person}' => [null, ['ability:persons:read'], ['role_or_permission:kargozini|manage_personnel']],
         'PUT api/persons/{person}' => [null, ['ability:persons:read', 'abilities:persons:write'], ['role_or_permission:kargozini|manage_personnel', 'role_or_permission:manage_personnel']],
@@ -216,7 +206,7 @@ class ApiRouteAuthorizationTest extends TestCase
         }
     }
 
-    public function test_notification_routes_are_the_only_ability_gated_routes_without_a_permission_gate(): void
+    public function test_no_ability_gated_route_lacks_a_permission_gate(): void
     {
         $withoutPermission = [];
 
@@ -231,13 +221,13 @@ class ApiRouteAuthorizationTest extends TestCase
         }
 
         sort($withoutPermission);
-        $expected = self::NOTIFICATION_ABILITY_ONLY_ROUTES;
+        $expected = self::ABILITY_ONLY_ROUTES;
         sort($expected);
 
         $this->assertSame(
             $expected,
             $withoutPermission,
-            'Only the four audited notification routes may carry an ability without a Spatie permission gate.'
+            'No route may carry an ability without a Spatie permission gate.'
         );
     }
 

@@ -1,4 +1,4 @@
-# API, Auth, Headers & Notifications
+# API, Auth & Headers
 
 | Canonical repo: https://github.com/asgarimehdi/h-dashboard (base branch `beta`).
 | Every clone of it is a fork — never hardcode a fork URL or branch, read
@@ -67,13 +67,12 @@ Sanctum middleware semantics: **`ability:a,b` = ANY one of them**, **`abilities:
 | `/api/reports/*` | `ability:reports:read` + `role_or_permission:manage_personnel` | — |
 | `/api/persons/*` | `ability:persons:read` + `role_or_permission:kargozini\|manage_personnel` | `abilities:persons:write` + `role_or_permission:manage_personnel` |
 | `/api/hr/*` | `ability:hr:read` + `role_or_permission:manage_org_chart\|view_hr_dashboard` for `/org-chart*`; `role_or_permission:view_hr_dashboard` for `/stats`, `/vacancies`, `/personnel*` and `/analytics/*`; row-level PII in `/personnel*` requires `kargozini\|manage_personnel` | — (no write routes; the group is GET-only) |
-| `/api/notifications*` | `ability:notifications:read` | `abilities:notifications:write` (POST `{id}/read` and `read-all`, in their own group since #1002) |
 | `/api/gis/units`, `/api/gis/stats`, `/api/gis/clusters` | `ability:gis:read` + `role_or_permission:map\|bw` | — |
 
 
 - Mint a token with abilities: `$user->createToken('name', ['units:read'])->plainTextToken`.
 - Groups that also carry `role_or_permission:*` need **both** — token ability and Spatie permission — or the request is 403.
-- **Notification writes are split from reads (#1002, superseding the #837 arrangement).** `POST /api/notifications/{id}/read` and `POST /api/notifications/read-all` sit in their own group behind `abilities:notifications:write`, and `getApiTokenAbilities()` mints **both** `notifications:read` and `notifications:write`. Tokens minted before the split carry only `read` and get a 403 on the POSTs until they are re-minted — that is expected, not a bug to route around.
+- **No ability is unconditional (stage 8).** `ApiAbilities::ALWAYS` is `[]`: the generic-notifications abilities were the only always-granted ones, so `getApiTokenAbilities()` mints **permission-derived abilities only** — a plain user with no mapped permission gets a token with an empty ability set, and login/`/me` responses list no `notifications:read|write`. Tokens minted before the removal keep those abilities harmlessly; no route consumes them.
 
 
 ### Numeric FK validation (#2192, #2218)
@@ -154,10 +153,7 @@ It deliberately does **not** add the six web security headers; `X-Request-Id` is
 API correlation header. Two narrow caveats: a CORS preflight (`OPTIONS`) answered
 early by the global `HandleCors` middleware never enters the api group, and the
 attachment download adds its own `X-Content-Type-Options`/`X-Frame-Options`; its
-`Cache-Control` is the same no-store value. `GET /api/notifications/unread-count` sets `private, must-revalidate` in the
-controller, but the api middleware runs after the controller and overwrites it with
-`private, no-store, max-age=0`; the `ETag`/`Vary: Authorization`/304 behavior is
-unaffected.
+`Cache-Control` is the same no-store value.
 
 ### CSP violation reporting (issue #742)
 
@@ -187,9 +183,7 @@ in `routes/api.php`:
 | Login | `throttle:api-login` on `POST /api/login` only | **5 requests/minute** per IP **and** 5/minute per submitted `n_code` | two independent counters: `ip:<ip>` and `account:<normalized n_code>` |
 
 - The 60/min budget covers every authenticated `/api/*` route, including the
-  self-scoped `/user`, `/me`, `/logout`, `/token/refresh`, and the notification
-  reads; a 304 from `unread-count` still spends one request (the throttle runs
-  before the controller).
+  self-scoped `/user`, `/me`, `/logout` and `/token/refresh`.
 - The login budget is **not** the 60/min API limit: the per-account counter is keyed
   on the submitted `n_code` (truncated to 10 characters, lowercased and
   transliterated), so rotating source IPs does not reset it; a missing or
@@ -225,20 +219,5 @@ to CORS.
 - **Native bearer-token clients are unaffected:** CORS is enforced by browsers. A
   mobile/native client sending `Authorization: Bearer …` is not blocked by CORS; it
   still needs the token abilities and Spatie permissions described above.
-
-## Notification API (mobile/bearer clients)
-
-REST API endpoints for token-bearing mobile clients (`/api/notifications/*`):
-
-| Endpoint | Method | Purpose |
-|---|---|---|
-| `/api/notifications` | GET | Paginated notification list (default 20/page, `?per_page=` 1-100); optional `?since=<ISO8601>` for incremental polls (ascending, `meta.next_since`/`meta.has_more`, 7-day resync) |
-| `/api/notifications/unread-count` | GET | Count of unread notifications; `ETag`/`If-None-Match` → 304 |
-| `/api/notifications/{id}/read` | POST | Mark single notification as read |
-| `/api/notifications/read-all` | POST | Mark all notifications as read |
-
-Controller: `App\Http\Controllers\Api\NotificationController`. Requires Sanctum auth. The
-`since`/ETag contract (including the fact that **a 304 still spends the 60/min budget**) is in
-`references/api-endpoints.md` → "Notifications".
 
 > **Sanctum token expiration** is 24 hours (1440 min), configurable via the `SANCTUM_TOKEN_EXPIRATION` env var. Expiry is applied by the guard off `created_at`, ANDed with the metadata `expires_at`; login and refresh responses expose `expires_at`/`expires_in`, `POST /api/token/refresh` rotates inside the last 60 minutes, and expired rows are pruned daily — see [Token lifecycle & pruning](#token-lifecycle--pruning-1820).

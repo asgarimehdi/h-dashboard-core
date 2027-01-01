@@ -936,7 +936,7 @@ class RestoreService
 
         $sequence = DB::selectOne("SELECT pg_get_serial_sequence(?, 'id') as seq", [$table]);
 
-        // A table with a UUID primary key (`notifications`) has no sequence.
+        // A table with a UUID primary key has no sequence.
         if (! $sequence || ! $sequence->seq) {
             return;
         }

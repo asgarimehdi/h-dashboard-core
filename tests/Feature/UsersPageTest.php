@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Notification;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -75,35 +74,6 @@ class UsersPageTest extends TestCase
     public function test_guest_redirected_from_users(): void
     {
         $this->get('/users')->assertRedirect('/login');
-    }
-
-    // --- Notifications Bell ---
-
-    public function test_notifications_bell_shows_unread_count(): void
-    {
-        $user = $this->createAdminUser();
-        Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'اعلان تست',
-        ]);
-
-        Session::put('current_unit_id', 1);
-        $this->actingAs($user);
-
-        Livewire::test('notifications.bell')
-            ->assertStatus(200);
-    }
-
-    public function test_notifications_bell_with_no_notifications(): void
-    {
-        $user = $this->createAdminUser();
-
-        Session::put('current_unit_id', 1);
-        $this->actingAs($user);
-
-        Livewire::test('notifications.bell')
-            ->assertStatus(200);
     }
 
     // --- Login Livewire component ---

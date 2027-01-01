@@ -712,7 +712,6 @@ PHP;
         Unit::whereIn('name', [$childName, $freshName])->delete();
 
         DB::table('import_runs')->where('token', $token)->delete();
-        DB::table('notifications')->where('user_id', $fixture['user']->id)->delete();
         DB::table('personal_access_tokens')
             ->where('tokenable_type', User::class)
             ->where('tokenable_id', $fixture['user']->id)

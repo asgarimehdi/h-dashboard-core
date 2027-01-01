@@ -14,7 +14,7 @@ $app = require_once __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 $nCode = $argv[1] ?? null;
-$abilities = $argv[2] ?? 'hr:read,units:read,persons:read,reports:read,gis:read,notifications:read,notifications:write';
+$abilities = $argv[2] ?? 'hr:read,units:read,persons:read,reports:read,gis:read';
 
 if (! $nCode) {
     echo "Usage: php create-token.php <n_code> [abilities]\n";

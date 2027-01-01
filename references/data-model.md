@@ -1,6 +1,6 @@
 # Health Dashboard — Database Schema Reference
 
-> **Status:** core schema reference. Ticketing, disease/patient, Zabbix, hardware and todo/calendar (with daily reports) and periodic-maintenance tables were removed with their modules; the backup registry (`app/Support/Backup/TableRegistry.php`) covers 21 application tables. Column/constraint detail below was verified against a live PostgreSQL instance on 2026-12-12 and cross-checked against `database/migrations/`; re-verify against a fresh `php artisan migrate` from an empty database after schema changes.
+> **Status:** core schema reference. Ticketing, disease/patient, Zabbix, hardware, todo/calendar (with daily reports), periodic-maintenance and generic-notification (`notifications`) tables were removed with their modules; the backup registry (`app/Support/Backup/TableRegistry.php`) covers 20 application tables. Column/constraint detail below was verified against a live PostgreSQL instance on 2026-12-12 and cross-checked against `database/migrations/`; re-verify against a fresh `php artisan migrate` from an empty database after schema changes.
 >
 > **This file is the schema reference.** `AGENTS.md` keeps the one-line rules an agent needs;
 > this file keeps the full data contract. If a migration changes the schema, update this file
@@ -56,8 +56,8 @@ These are properties of the whole schema, not repeated per table.
 - **Primary keys** are `bigint` columns named `id`, backed by an owned sequence and a
   `nextval(...)` default (Laravel `$table->id()`, i.e. `bigserial` semantics). They are *not*
   `GENERATED … AS IDENTITY`. Exceptions: `cache.key`, `cache_locks.key`, `job_batches.id`,
-  `migrations.id` (integer), `password_reset_tokens.email`, `sessions.id`, `notifications.id`
-  (uuid), `spatial_ref_sys.srid`, and the three Spatie pivots, which use composite primary keys.
+  `migrations.id` (integer), `password_reset_tokens.email`, `sessions.id`,
+  `spatial_ref_sys.srid`, and the three Spatie pivots, which use composite primary keys.
 - **`unsignedBigInteger()` is not unsigned in PostgreSQL.** Every Laravel "unsigned" integer is
   a plain `bigint`; there is no `CHECK (col >= 0)`.
 - **Strings** are `varchar(255)` unless the migration passes a length. The lengths actually in use
@@ -74,7 +74,7 @@ These are properties of the whole schema, not repeated per table.
   `RESTRICT` immediately. This document prints the catalog value, not an interpretation.
   Every other "delete" is a hard `DELETE`.
 - **JSON vs JSONB.** `json` is used for audit/log payloads and settings
-  (`activity_logs.old_values`, `notifications.data`, `users.settings`, …); `jsonb` is used where
+  (`activity_logs.old_values`, `users.settings`, …); `jsonb` is used where
 - **No money or decimal columns, no application-defined views, no application triggers and no
   application-defined functions.** The views in `public` (`geometry_columns`,
   `geography_columns`) and the one non-internal trigger (`topology.layer_integrity_checks`)
@@ -86,8 +86,8 @@ These are properties of the whole schema, not repeated per table.
 
 ## 3. Table inventory
 
-37 base tables in `public`: **28 application tables** and **9 platform tables** (Laravel framework
-and PostGIS infrastructure). The entity reference in §4 covers all 37; 24 of the application
+33 base tables in `public`: **24 application tables** and **9 platform tables** (Laravel framework
+and PostGIS infrastructure). The entity reference in §4 covers all 33; 20 of the application
 tables are in the backup registry.
 
 ### Application tables
@@ -102,8 +102,8 @@ tables are in the backup registry.
 
 
 
-**Notifications, audit and operations** — `notifications`, `activity_logs`,
-`activity_log_archives`, `backup_runs`, `import_runs`, `scheduler_heartbeats`,
+**Audit and operations** — `activity_logs`,
+`activity_log_archives`, `backup_runs`, `import_runs`, `scheduler_heartbeats`.
 
 ### Platform tables (framework / extension)
 
@@ -582,46 +582,7 @@ subtree sum, never an upper-layer row.
 >   subtree, so a row on an upper-layer unit would be ignored rather than double-counted.
 
 
-### 4.4 Notifications, audit and operations
-
-#### `notifications` — in-app notifications
-
-Custom in-app notification table (not Laravel's `DatabaseNotification`). The UUID primary key is
-assigned by the application, not by a database default.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no | — | PK |
-| `user_id` | bigint | no | — | FK → `users.id`, U |
-| `type` | varchar(255) | no | — |  |
-| `title` | varchar(255) | no | — |  |
-| `body` | text | yes | — |  |
-| `icon` | varchar(255) | no | `'o-bell'` |  |
-| `color` | varchar(255) | no | `'text-info'` |  |
-| `url` | varchar(255) | yes | — |  |
-| `data` | json | yes | — |  |
-| `is_read` | boolean | no | `false` |  |
-| `read_at` | timestamp(0) | yes | — |  |
-| `created_at` | timestamp(0) | yes | — |  |
-| `updated_at` | timestamp(0) | yes | — |  |
-| `dedupe_key` | varchar(191) | yes | — | U |
-
-- **Primary key:** (`id`)
-- **Foreign key:** `user_id` → `users.id` — ON DELETE CASCADE
-- **Unique:** (`user_id`, `dedupe_key`)
-- `notifications_is_read_index` — btree (is_read)
-- `notifications_user_id_index` — btree (user_id)
-- `notifications_user_read_created_idx` — btree (user_id, is_read, created_at)
-
-> **Notes**
->
-> - `id` is `uuid` with **no DB default**; the model's `creating` hook and `NotificationService::send()`
->   assign `Str::uuid()`.
->   …); no CHECK.
-> - `data` is optional JSON payload; `url` is the click target.
-> - Unique `(user_id, dedupe_key)`: passing the same `dedupeKey` twice for one user collides.
->   `dedupe_key` is NULL by default and PostgreSQL allows any number of NULLs.
-> - `user_id` cascades, but users are soft-deleted, so the cascade only fires on a hard delete.
+### 4.4 Audit and operations
 
 #### `activity_logs` — user action audit trail
 
@@ -1108,18 +1069,12 @@ erDiagram
     UNITS ||--o{ UNIT_POPULATIONS : "unit_id"
 ```
 
-### 5.4 Notifications, audit and operations
+### 5.4 Audit and operations
 
 ```mermaid
 erDiagram
     USERS {
         bigint id PK
-    }
-    NOTIFICATIONS {
-        uuid id PK
-        bigint user_id FK
-        varchar type
-        varchar dedupe_key
     }
     ACTIVITY_LOGS {
         bigint id PK
@@ -1152,7 +1107,6 @@ erDiagram
         timestamp ran_at
     }
 
-    USERS ||--o{ NOTIFICATIONS : "user_id (CASCADE)"
     USERS |o--o{ ACTIVITY_LOGS : "user_id (SET NULL)"
     ACTIVITY_LOGS |o..o{ ACTIVITY_LOG_ARCHIVES : "cold storage (no FK)"
     USERS |o--o{ IMPORT_RUNS : "user_id (SET NULL)"
@@ -1240,7 +1194,6 @@ it these indexes cannot be created and `LIKE '%term%'` search degrades to a sequ
 | `activity_logs.old_values`, `.new_values` | `json` | before/after snapshot |
 | `activity_log_archives.old_values`, `.new_values` | `json` | archived copy |
 | `users.settings` | `json` | user preferences |
-| `notifications.data` | `json` | notification payload |
 | `import_runs.error_messages` | `json` | per-row errors |
 
 ---
@@ -1257,7 +1210,6 @@ Complete matrix of the foreign keys, grouped by the effect on the **referencing*
 | `units` | `units_boundary_fk` | `boundaries` |
 | `unit_type_relationships` | `utr_child_fk`, `utr_parent_fk` | `unit_types` |
 | `user_units` | `uu_user_fk`, `uu_unit_fk` | `users`, `units` |
-| `notifications` | `notifications_user_id_foreign` | `users` |
 | `role_has_permissions` | both FKs | `roles`, `permissions` |
 | `model_has_roles` | `role_id` | `roles` |
 | `model_has_permissions` | `permission_id` | `permissions` |
@@ -1323,6 +1275,7 @@ confused with an older snapshot, and so nobody recreates them.
 | `persons.semat_id` | **never existed** | The job-title FK column is `persons.s_id`; `semat_id` is only an HTTP/query alias. |
 | `todos` table | **removed** (stage 6) | The whole task/calendar module was removed from core, including its migrations, the `calendar` permission and the `todos:read`/`todos:write` abilities. Earlier column drops (recurrence/template, 2026-11-25) are subsumed. |
 | `daily_reports` table | **removed** (stage 6) | Removed with the task module; its payload was only the open-task count. |
+| `notifications` table | **removed** (stage 8) | Generic notifications («اعلان‌های عمومی») removed completely: table/migrations, bell UI, notification API and browser-notification channel. Old backup archives containing it fail registry validation on restore. |
 
 Migration timestamps are part of the names; the dates above are the filename dates, not deployment
 dates.
@@ -1396,8 +1349,6 @@ application layer owns and a reader must not infer from the tables:
   create path; the database only enforces uniqueness.
 - **Population ownership.** Only base/leaf unit types (`BaseUnitTypes::IDS`) own
   `unit_populations` rows; every upper layer is the subtree sum.
-- **Notification dedupe.** Writers go through `NotificationService::send()`; `(user_id, dedupe_key)`
-  is the idempotency key and `dedupe_key IS NULL` disables it.
   foreign key in either direction, by design.
   person record.
 - **`users.session_epoch`.** Bumped when a `user_units` membership is removed;

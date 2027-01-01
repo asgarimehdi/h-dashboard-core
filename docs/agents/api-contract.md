@@ -62,13 +62,11 @@ the same PR that changes an endpoint.
   - query parameter types, defaults, enums and bounds the controller/rules
     apply but Scramble infers loosely (`sort_by`/`sort_dir`, audit filters,
     bounds/default pinned with a prose allowlist rather than a DB-dependent
-    enum, #2471 — notifications `cursor`, GIS `bbox` format description), request date
+    enum, #2471 — GIS `bbox` format description), request date
     fields' `format: date`, and route path-parameter constraints (numeric
-    pattern, 10-char `n_code`, UUID notification ids);
+    pattern, 10-char `n_code`);
   - response header families: `Cache-Control` on every response, `X-Request-Id`
-    on success responses, rate-limit headers on inline 429s, `ETag`/`Vary` +
-    `If-None-Match` on `/notifications/unread-count`, and the download/export
-    `Content-Disposition`/security headers;
+    on success responses, rate-limit headers on inline 429s, and the download/export `Content-Disposition`/security headers;
     `user_id`, audit `diff_summary` list/show split, boolean-or-string
     `restored_value`, `blockers` integer map, GIS `unit.id` integer);
   - a relative `/api` server so the committed file is host-independent.
@@ -127,25 +125,11 @@ Additive pagination convention, owner-approved in #2211 (F03):
   `/api/hr/personnel` max 100, and
   and HR personnel now also return the `{data, links, meta}` envelope with
   `withQueryString()` so links preserve filters and the page window.
-- Notifications' `since` cursor mode is not a page sequence: it keeps
-  `{data, meta: {next_since, next_cursor, has_more}}` (no `links`), and
-  `per_page` sets the cursor window size. `meta.next_cursor` (the notification
-  `seq`) is the progress guarantee: re-send it as `?cursor=` to advance, even
-  when more than `per_page` rows share one second. `cursor` wins over `since`,
-  which then only feeds the retention guard; cursor mode waits 2 seconds
-  before exposing a row, so an in-flight insert is never skipped.
-- Expired-cursor resync (`meta.resync = true`) is the one page sequence that
-  **drops** query parameters from its links: the offending `since`/`cursor` are
-  removed (`appends($request->except(['since', 'cursor']))`) while everything
-  else, notably `per_page`, is preserved. Re-sending the expired cursor would
-  re-enter the resync branch and replay page 1 forever.
 
 Intentional exceptions — do **not** wrap these in `data`:
 
 - Report aggregates (`GET /api/reports/*`) stay bare objects.
   `FeatureCollection`s.
-- `GET /api/notifications/unread-count` stays a bare `{count}` and keeps its
-  304/ETag behavior.
 
 ## Schema quality
 

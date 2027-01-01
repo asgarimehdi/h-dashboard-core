@@ -696,7 +696,6 @@ PHP;
                 ->where('model_type', User::class)
                 ->where('model_id', $userId)
                 ->delete();
-            DB::table('notifications')->where('user_id', $userId)->delete();
 
             User::withTrashed()->find($userId)?->forceDelete();
             Person::where('n_code', $nCode)->delete();

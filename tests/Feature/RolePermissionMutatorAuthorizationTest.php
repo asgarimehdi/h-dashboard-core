@@ -1,9 +1,7 @@
 <?php
 
 use App\Jobs\ArchiveActivityLogsJob;
-use App\Jobs\CleanNotificationsJob;
 use App\Models\ActivityLog;
-use App\Models\Notification;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -226,7 +224,7 @@ test('delete permission is refused with 403 after manage_roles is revoked', func
 });
 
 // ======================================================================
-// tools.tools — both mutators (org-wide deletions)
+// tools.tools — mutator (org-wide deletion)
 // ======================================================================
 
 test('cleanActivities is refused after manage_users is revoked', function () {
@@ -248,25 +246,6 @@ test('cleanActivities is refused after manage_users is revoked', function () {
 
     $this->assertDatabaseHas('activity_logs', ['description' => 'گزارش قدیمی ۸۹۲']);
     Queue::assertNotPushed(ArchiveActivityLogsJob::class);
-});
-
-test('cleanNotifications is refused after manage_users is revoked', function () {
-    Queue::fake();
-
-    [, $component] = revokedToolsTab(function ($user) {
-        Notification::create([
-            'user_id' => $user->id,
-            'type' => 'test',
-            'title' => 'اعلان قدیمی ۸۹۲',
-        ]);
-        DB::table('notifications')->where('title', 'اعلان قدیمی ۸۹۲')
-            ->update(['created_at' => now()->subDays(30)]);
-    });
-
-    $component->set('notificationDays', 7)->call('cleanNotifications')->assertForbidden();
-
-    $this->assertDatabaseHas('notifications', ['title' => 'اعلان قدیمی ۸۹۲']);
-    Queue::assertNotPushed(CleanNotificationsJob::class);
 });
 
 // ======================================================================

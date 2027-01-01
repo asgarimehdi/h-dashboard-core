@@ -171,7 +171,7 @@
     </x-nav>
 
     <x-main full-width>
-        <!-- Mobile-only Search & Notifications row -->
+        <!-- Mobile-only Search row -->
         <div class="lg:hidden flex items-center gap-3 p-3 border-b border-base-200">
             <a href="/search" wire:navigate class="btn btn-ghost btn-sm flex-1 justify-start">
                 <x-icon name="o-magnifying-glass" class="w-5 h-5" />
@@ -342,11 +342,6 @@
     </div>
     <!-- <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> -->
 <script nonce="{{ Vite::cspNonce() }}">
-    // Register service worker for browser notifications
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-    }
-
     document.addEventListener('livewire:init', () => {
        Livewire.on('swal', (event) => {
            const data = event[0];
@@ -358,13 +353,6 @@
                toast: true,
                position: 'top-end'
            });
-       });
-
-       // Browser notification listener
-       Livewire.on('browser-notification', (data) => {
-           if ('Notification' in window && Notification.permission === 'granted') {
-               new Notification(data[0].title, { body: data[0].body });
-           }
        });
     });
 </script>

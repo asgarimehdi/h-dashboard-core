@@ -953,7 +953,7 @@ test('#2210: the backfill migration only clears tokens of already-deactivated us
 
 test('#2252: refresh refuses a trashed holder without minting a token', function () {
     $target = users1030Target($this->unit, '2252000001');
-    $token = $target->createToken('flutter-app', ['notifications:read'])->accessToken;
+    $token = $target->createToken('flutter-app', ['persons:read'])->accessToken;
 
     // Inside the last hour of its 24h life, so the route accepts the row.
     DB::table('personal_access_tokens')->where('id', $token->id)->update([

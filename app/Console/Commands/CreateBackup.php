@@ -3,9 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\BackupRun;
-use App\Models\User;
 use App\Services\Backup\BackupService;
-use App\Services\NotificationService;
 use App\Support\Backup\BackupArchive;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -19,8 +17,8 @@ use Throwable;
  * `BackupService::exportAll()`, writing into the dedicated scheduled
  * directory so the 05:00 leftover sweep cannot eat its archives.
  *
- * Every attempt is recorded in `backup_runs`; two consecutive failures notify
- * the admins once per streak. A failed scheduled backup must never be silent.
+ * Every attempt is recorded in `backup_runs` and every failure is logged
+ * loudly. A failed scheduled backup must never be silent.
  */
 class CreateBackup extends Command
 {
@@ -68,7 +66,7 @@ class CreateBackup extends Command
             // Only the export itself can turn this run into a failure. Once
             // the archive is on disk, a fault in the bookkeeping (the
             // success-row insert, the retention prune) must never reclassify
-            // a good backup as failed and advance the failure streak.
+            // a good backup as failed.
             try {
                 $archive = $backups->exportAll($directory);
             } catch (Throwable $exception) {
@@ -125,12 +123,10 @@ class CreateBackup extends Command
     }
 
     /**
-     * Record the failed attempt, log it loudly, and announce a streak.
+     * Record the failed attempt and log it loudly.
      *
-     * The status write and the notification are guarded separately: if the
-     * database is the thing that broke, losing the notification must not hide
-     * the log line, and a notification failure must not turn a recorded
-     * failure into an unrecorded one.
+     * The status write is guarded separately: if the database is the thing
+     * that broke, losing the row must not hide the log line.
      */
     private function recordFailure(Throwable $exception): void
     {
@@ -146,53 +142,5 @@ class CreateBackup extends Command
         }
 
         Log::error('backup:create failed: '.$message);
-
-        $this->notifyAdmins($message);
-    }
-
-    /**
-     * One notification per failure streak, at the second consecutive failure.
-     *
-     * The dedupe key carries the streak's first failure id, so retries inside
-     * the same streak dedupe, while a new streak after a success notifies
-     * again. The bell cache is bumped by `NotificationService` itself.
-     */
-    private function notifyAdmins(string $message): void
-    {
-        try {
-            $failures = BackupRun::consecutiveFailureCount();
-
-            if ($failures < 2) {
-                return;
-            }
-
-            $dedupeKey = 'backup:scheduled:failures:'.(BackupRun::failureStreakStartId() ?? 'unknown');
-
-            $body = sprintf(
-                '%d اجرای پیاپی بک‌آپ خودکار ناموفق بود. آخرین خطا: %s',
-                $failures,
-                $message,
-            );
-
-            $adminIds = User::query()
-                ->whereHas('roles', static fn ($query) => $query->where('name', 'admin'))
-                ->pluck('id');
-
-            foreach ($adminIds as $userId) {
-                NotificationService::send(
-                    (int) $userId,
-                    'backup',
-                    'بک‌آپ خودکار شکست خورد',
-                    $body,
-                    'o-exclamation-triangle',
-                    'text-error',
-                    route('backup'),
-                    ['consecutive_failures' => $failures],
-                    $dedupeKey,
-                );
-            }
-        } catch (Throwable $notificationError) {
-            Log::error('backup:create: could not notify the admins: '.$notificationError->getMessage());
-        }
     }
 }

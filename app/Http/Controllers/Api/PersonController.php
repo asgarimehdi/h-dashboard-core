@@ -115,7 +115,7 @@ class PersonController extends Controller
         // Issue #894: see UnitController::index(). 422 instead of a silent one-sided
         // clamp; `min()` kept as defence in depth.
         $request->validate([
-            // T4 (#2211): the same strict contract as notifications.
+            // T4 (#2211): strict integer contract for per_page.
             'per_page' => ['sometimes', new StrictInteger, new PerPage(100)],
         ]);
         $perPage = min((int) $request->get('per_page', 20), 100);

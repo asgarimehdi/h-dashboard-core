@@ -78,8 +78,6 @@ Pest is the test runner. Uses **Livewire 4.4**, separate PostgreSQL test databas
 | `tests/Unit/PersianNormalizerTest.php` | 11 | `normalizeForSearch`, `escapeLikeWildcards`, `normalizeForQuery` |
 | `tests/Feature/SecurityHeadersMiddlewareTest.php` | 33 | Headers incl. `Reporting-Endpoints`; CSP report bodies; exception-path headers (#2006) |
 | `tests/Feature/Jobs/JobsTest.php` | 21 | Archive / clean / generate jobs |
-| `tests/Feature/MaintenanceLivewireTest.php` | 21 | Maintenance schedule CRUD |
-| `tests/Feature/NotificationApiTest.php` | 17 | Notification API endpoints incl. `since`/ETag (#2141) |
 | `tests/Feature/CoverageReportComponentTableTest.php` | 7 | Livewire report contract: table, partials, JSON artifact, CI jobs (#2048) |
 | `tests/Feature/LivewireCoverageAnalyzerTest.php` | 11 | Parser + behavioural classifier + changed-component guard (#2048) |
 
@@ -150,7 +148,7 @@ XDEBUG_MODE=off php artisan test tests/Feature/UnitApiTest.php
 | `test` | Tests & Coverage — PHP 8.5, PostGIS + Redis containers, `./vendor/bin/pest --parallel --coverage --min=80` → Codecov | **blocking** |
 | `phpstan` | PHPStan Static Analysis — `vendor/bin/phpstan analyse --no-progress` | **blocking** |
 | `js-typecheck` | Typecheck (resources/js ratchet) — `npx tsc -p tsconfig.js.json --noEmit` | **blocking** |
-| `csp-enforcing` | CSP Enforcing Gate (csp.spec.ts + browser-notifications.spec.ts) | **blocking** |
+| `csp-enforcing` | CSP Enforcing Gate (csp.spec.ts) | **blocking** |
 | `smoke` | Smoke Tests (actions) | **blocking** |
 | `livewire-test-guard` | Livewire Behavioural Coverage (changed components) — PR-only, full-history checkout, `php scripts/livewire-test-guard.php --base=origin/<base>`; one behavioural test per changed component class (#2048) | **blocking** |
 | `coverage-report` | Coverage Report (Blade-aware, informational) — human table + `livewire-coverage.json` artifact + sticky PR comment | `continue-on-error` |
@@ -180,7 +178,7 @@ yq -r '.jobs | to_entries | map(select(.value."continue-on-error" != true) | .ke
 
 ## Derivable invariants (stamp hygiene, #983)
 
-- `InteractsWithTestSetup` usage is counted by `grep -rlE 'use[^;]*InteractsWithTestSetup[^;]*;' tests/ | wc -l` (**214** on `beta @ 5c9f7fbd`, 2026-11-13; the #983 stamp read 110) — a bare `grep -rl 'InteractsWithTestSetup'` also matches the trait file itself and reads 215. Re-derive, never hand-count.
-- **214 of the 268** `tests/Feature/**/*Test.php` files consume the shared trait; the other **54** do not (`AppKeyGuardWiringTest`, `LoginLivewireTest`, `Jobs/SendNotificationJobTest`, …), so "every Feature test" is not a rule — re-derive with `comm -23 <(find tests/Feature -name '*Test.php' | sort) <(grep -rlE 'use[^;]*InteractsWithTestSetup[^;]*;' tests/ | sort) | wc -l`. The standard `setUp()` lives in `tests/Feature/ApiAbilityTest.php` — `PermissionSeeder` + `seedLookupTables()`.
+- `InteractsWithTestSetup` usage is counted by `grep -rlE 'use[^;]*InteractsWithTestSetup[^;]*;' tests/ | wc -l` — a bare `grep -rl 'InteractsWithTestSetup'` also matches the trait file itself and reads one higher. Re-derive, never hand-count (the stage 6–8 removals deleted many consumers, so pre-removal stamps no longer apply).
+- Not every `tests/Feature/**/*Test.php` file consumes the shared trait (e.g. `AppKeyGuardWiringTest`, `LoginLivewireTest`, …), so "every Feature test" is not a rule — re-derive the non-consumer count with `comm -23 <(find tests/Feature -name '*Test.php' | sort) <(grep -rlE 'use[^;]*InteractsWithTestSetup[^;]*;' tests/ | sort) | wc -l`. The standard `setUp()` lives in `tests/Feature/ApiAbilityTest.php` — `PermissionSeeder` + `seedLookupTables()`.
 - Hand-rolled lookup seeding is **ratcheted at 0** (#1044): `php scripts/find-hand-rolled-lookup-seeding.php`, wired into `composer verify` as step 3c. A test file containing `DB::table('tahsils'|'estekhdams'|'semats'|'radifs')->insert` must also consume `InteractsWithTestSetup` (or call `seedLookupTables()`), otherwise the guard exits 1. A file that legitimately needs an *extra* lookup row may keep an explicit insert as long as it uses the trait too. The trait's own contract is pinned by `tests/Feature/InteractsWithTestSetupTest.php`.
 - All **31** Eloquent models under `app/Models/` (`ls app/Models/*.php | wc -l`) carry `@property` PHPDoc annotations (#671) — update the annotation when a column/cast changes; PHPStan level 6 + baseline depends on them.

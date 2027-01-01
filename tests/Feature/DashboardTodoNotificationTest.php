@@ -2,12 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\Notification;
+use App\Models\ActivityLog;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\ActivityLogService;
-use App\Services\NotificationService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Session;
@@ -15,7 +14,7 @@ use Livewire\Livewire;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
-covers(Notification::class);
+covers(ActivityLog::class);
 
 uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class);
 
@@ -49,24 +48,6 @@ test('dashboard renders correctly for authenticated user', function () {
         ->assertOk()
         ->assertSee('داشبورد مدیریت اطلاعات سلامت')
         ->assertSee('پرسنل');
-});
-
-test('notification bell shows unread count and marks as read', function () {
-    NotificationService::send($this->user->id, 'info', 'عنوان تست', 'متن تست');
-
-    Livewire::actingAs($this->user)
-        ->test('notifications.bell')
-        ->assertOk()
-        ->assertSee('1'); // Unread count
-
-    Livewire::actingAs($this->user)
-        ->test('notifications.bell')
-        ->call('markAllAsRead');
-
-    $this->assertDatabaseHas('notifications', [
-        'user_id' => $this->user->id,
-        'is_read' => true,
-    ]);
 });
 
 test('activity log page renders and respects manage_users permission', function () {

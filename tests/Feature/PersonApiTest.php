@@ -819,7 +819,7 @@ class PersonApiTest extends TestCase
             ->assertJsonValidationErrors(['per_page']);
 
         // Pagination is still behind the persons:read ability.
-        $withoutAbility = $this->createApiToken($user, ['notifications:read']);
+        $withoutAbility = $this->createApiToken($user, ['units:read']);
         $this->apiGet('/api/persons?per_page=10&page=2', $withoutAbility)
             ->assertForbidden();
     }
@@ -841,8 +841,8 @@ class PersonApiTest extends TestCase
     }
 
     /**
-     * T4 (#2211): persons use the same strict `per_page` contract as
-     * notifications, so a sloppy value is a 422 rather than a fallback.
+     * T4 (#2211): persons use the strict `per_page` contract, so a sloppy
+     * value is a 422 rather than a fallback.
      */
     #[DataProvider('invalidPerPageProvider')]
     public function test_pagination_rejects_non_strict_per_page(string $value): void

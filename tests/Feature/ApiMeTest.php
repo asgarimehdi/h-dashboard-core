@@ -61,10 +61,10 @@ class ApiMeTest extends TestCase
 
         $response->assertOk();
 
-        // `user` holds no permissions; notifications are unconditional
-        // (#1002), so they are the only abilities minted.
+        // `user` holds no permissions and no ability is unconditional,
+        // so the minted ability set is empty.
         $this->assertEqualsCanonicalizing(
-            ['notifications:read', 'notifications:write'],
+            [],
             $response->json('abilities')
         );
 
@@ -89,8 +89,6 @@ class ApiMeTest extends TestCase
         $response->assertOk();
 
         $this->assertEqualsCanonicalizing([
-            'notifications:read',
-            'notifications:write',
             'units:read',
             'units:write',
             'gis:read',
@@ -109,8 +107,6 @@ class ApiMeTest extends TestCase
         $response->assertOk();
 
         $this->assertEqualsCanonicalizing([
-            'notifications:read',
-            'notifications:write',
             'units:read',
             'units:write',
             'persons:read',
@@ -215,7 +211,7 @@ class ApiMeTest extends TestCase
         $response->assertOk();
         $this->assertNotEmpty($response->json('token'));
         $this->assertEqualsCanonicalizing(
-            ['notifications:read', 'notifications:write'],
+            [],
             $response->json('abilities')
         );
     }
