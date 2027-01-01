@@ -19,8 +19,6 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate(['name' => 'kargozini', 'label' => 'کارگزینی']);
         Permission::firstOrCreate(['name' => 'organization', 'label' => 'ساختار سازمانی']);
         Permission::firstOrCreate(['name' => 'op-cache', 'label' => 'دسترسی به کش سرور']);
-        // مربوط به تقویم کارها
-        Permission::firstOrCreate(['name' => 'calendar', 'label' => 'تقویم کارها']);
         // مدیریت کاربران و نقش‌ها (فقط مدیر کل)
         Permission::firstOrCreate(['name' => 'manage_users', 'label' => 'مدیریت کاربران']);
         Permission::firstOrCreate(['name' => 'manage_roles', 'label' => 'مدیریت نقش‌ها و دسترسی‌ها']);

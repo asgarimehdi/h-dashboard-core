@@ -315,7 +315,7 @@ class AccessibilityInfrastructureTest extends TestCase
         ['user' => $user] = $this->createUserWithUnit([
             'op-cache', 'manage_maintenance', 'manage_users',
             'manage_personnel', 'view_hr_dashboard', 'manage_org_chart',
-            'kargozini', 'organization', 'calendar', 'manage_roles',
+            'kargozini', 'organization', 'manage_roles',
         ]);
         $this->actingAs($user);
         Session::put('current_unit_id', $user->units()->first()->id);

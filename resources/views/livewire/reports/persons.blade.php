@@ -69,7 +69,7 @@ return new class extends Component
     {
         $accessibleIds = app(AccessService::class)->accessibleUnitIds();
 
-        // Issue #858, like reports/todos (#819): the scope predicate goes
+        // Issue #858 (#819): the scope predicate goes
         // inside a closure so the chain stays an Eloquent builder — a
         // top-level whereIn() degrades it to Query\Builder, on which `with()`
         // below is undefined. Still unconditional, still fail-closed (`[]`

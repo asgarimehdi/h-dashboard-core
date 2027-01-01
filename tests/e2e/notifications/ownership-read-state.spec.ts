@@ -188,8 +188,8 @@ test.describe('notification ownership and read state (#2389)', () => {
   test('opening a notification in the bell marks it read and persists in DB and the next requests', async ({ page, request }) => {
     clearNotifications(nCodeA, nCodeB);
     const prefix = `n-open-${nCodeA}`;
-    const aRows = createNotifications(nCodeA, 2, `${prefix}-a`, '/todo');
-    const [bRow] = createNotifications(nCodeB, 1, `${prefix}-b`, '/todo');
+    const aRows = createNotifications(nCodeA, 2, `${prefix}-a`, '/profile');
+    const [bRow] = createNotifications(nCodeB, 1, `${prefix}-b`, '/profile');
 
     await login(page, nCodeA, password);
     await page.goto('/dashboard');
@@ -203,7 +203,7 @@ test.describe('notification ownership and read state (#2389)', () => {
     await expect(page.getByText(bRow.title, { exact: true })).toHaveCount(0);
 
     const update = waitForLivewire(page);
-    const navigated = page.waitForURL('**/todo', { timeout: 15000 });
+    const navigated = page.waitForURL('**/profile', { timeout: 15000 });
     await page.getByText(aRows[0].title, { exact: true }).click();
     await update;
     await navigated;
@@ -497,7 +497,7 @@ test.describe('notification ownership and read state (#2389)', () => {
   test('a notification for one user stays invisible to the other and its bell action opens the linked page', async ({ page, request }) => {
     clearNotifications(nCodeA, nCodeB);
     const title = `n-target-${nCodeA}`;
-    const [aRow] = createNotifications(nCodeA, 1, title, '/todo');
+    const [aRow] = createNotifications(nCodeA, 1, title, '/profile');
 
     // Only A holds the row; B's history and unread count stay empty.
     expect(stateOf(nCodeA).notifications.map((row) => row.id)).toEqual([aRow.id]);
@@ -514,7 +514,7 @@ test.describe('notification ownership and read state (#2389)', () => {
     await expect(page.getByText(aRow.title, { exact: true })).toBeVisible();
 
     const update = waitForLivewire(page);
-    const navigated = page.waitForURL('**/todo', { timeout: 15000 });
+    const navigated = page.waitForURL('**/profile', { timeout: 15000 });
     await page.getByText(aRow.title, { exact: true }).click();
     await update;
     await navigated;

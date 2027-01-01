@@ -144,10 +144,6 @@ Route::middleware('auth')->group(function () {
             Route::livewire('/hr/org-chart', 'hr.org-chart')->name('hr.org-chart');
         });
 
-        Route::middleware('role_or_permission:calendar')->group(function () {
-            Route::livewire('/todo', 'todo.todo');
-        });
-
         Route::middleware('role_or_permission:manage_users')->group(function () {
             Route::livewire('/activity-log', 'activity-log.index')->name('activity-log');
         });
@@ -187,7 +183,6 @@ Route::middleware('auth')->group(function () {
         // (به‌جز admin که فقط در PermissionSeeder همگام می‌شود) گزارش‌ها را نبیند.
         Route::middleware('role_or_permission:manage_personnel')->group(function () {
             Route::livewire('/reports/units', 'reports.units')->name('reports.units');
-            Route::livewire('/reports/todos', 'reports.todos')->name('reports.todos');
             Route::livewire('/reports/persons', 'reports.persons')->name('reports.persons');
             Route::livewire('/reports/map-no-boundary', 'reports.map-no-boundary')->name('reports.map-no-boundary');
         });

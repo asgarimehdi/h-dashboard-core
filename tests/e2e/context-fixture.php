@@ -4,7 +4,7 @@
  * Isolated multi-unit E2E fixture for issue #2386.
  *
  * Creates a deterministic, uniquely-named slice of the organization graph
- * (two siblings + an unrelated unit, each with a child, a person and a todo row)
+ * (two siblings + an unrelated unit, each with a child and a person row)
  * plus one user:
  *   - mode `multi`:      member of units A and B (2 memberships)
  *   - mode `memberless`: no `user_units` rows, but its HR person still points
@@ -21,7 +21,6 @@
  *   php tests/e2e/context-fixture.php delete <token> <nCode>
  */
 
-use App\Models\Todo;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -89,22 +88,28 @@ if ($action === 'create') {
         $childB = $createUnit('B-CHILD', $unitB->id);
         $childC = $createUnit('C-CHILD', $unitC->id);
 
-        $makePerson = static function (Unit $unit, string $suffix): void {
+        // One unit-scoped person per child unit: the scope-isolation probe a
+        // consumer can search for. `u_id` is set, so visibility follows the
+        // selected unit context.
+        $makePerson = static function (Unit $unit, string $suffix) use ($token): string {
+            $probe = "CTX-{$token}-PERSON-{$suffix}";
             Person::create([
                 'n_code' => fixtureNCode(),
                 'f_name' => 'E2E',
-                'l_name' => "Owner-{$suffix}",
+                'l_name' => $probe,
                 'u_id' => $unit->id,
                 's_id' => 1,
                 't_id' => 1,
                 'e_id' => 1,
                 'r_id' => 1,
             ]);
+
+            return $probe;
         };
 
-        $makePerson($childA, 'A');
-        $makePerson($childB, 'B');
-        $makePerson($childC, 'C');
+        $personA = $makePerson($childA, 'A');
+        $personB = $makePerson($childB, 'B');
+        $personC = $makePerson($childC, 'C');
 
         $nCode = fixtureNCode();
         Person::create([
@@ -125,25 +130,6 @@ if ($action === 'create') {
 
         $role = Role::findByName('admin', 'web');
         $user->assignRole($role);
-
-        // One unit-scoped todo per child unit: the scope-isolation probe a
-        // consumer can search for on the todo page. `unit_id` is set, so
-        // visibility follows the selected unit context, not ownership.
-        $makeTodo = static function (Unit $unit, string $suffix) use ($token, $user): string {
-            $title = "CTX-{$token}-TODO-{$suffix}";
-            Todo::create([
-                'title' => $title,
-                'unit_id' => $unit->id,
-                'user_id' => $user->id,
-                'is_completed' => false,
-            ]);
-
-            return $title;
-        };
-
-        $todoA = $makeTodo($childA, 'A');
-        $todoB = $makeTodo($childB, 'B');
-        $todoC = $makeTodo($childC, 'C');
 
         if ($mode === 'multi') {
             $user->setPrimaryUnit($unitA);
@@ -167,10 +153,10 @@ if ($action === 'create') {
                 'b' => ['id' => $childB->id, 'name' => $childB->name],
                 'c' => ['id' => $childC->id, 'name' => $childC->name],
             ],
-            'todos' => [
-                'a' => $todoA,
-                'b' => $todoB,
-                'c' => $todoC,
+            'persons' => [
+                'a' => $personA,
+                'b' => $personB,
+                'c' => $personC,
             ],
         ]);
     } catch (Throwable $e) {
@@ -214,11 +200,6 @@ if ($action === 'delete') {
             ->when($unitIds !== [], fn ($query) => $query->orWhereIn('u_id', $unitIds))
             ->get();
         $personCodes = $persons->pluck('n_code')->all();
-
-        Todo::query()
-            ->where('title', 'like', "CTX-{$token}-TODO-%")
-            ->when($unitIds !== [], fn ($query) => $query->orWhereIn('unit_id', $unitIds))
-            ->delete();
 
         $user = User::withTrashed()->where('n_code', $nCode)->first();
         if ($user) {

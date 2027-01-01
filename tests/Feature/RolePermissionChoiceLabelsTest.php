@@ -88,7 +88,7 @@ test('#2408: /users edit emits CSP-safe selected label binding with role and dir
     $target->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
 
     $role = Role::create(['name' => 'labelroleusers', 'label' => 'نقش برچسب کاربر']);
-    $role->syncPermissions(['calendar']);
+    $role->syncPermissions(['organization']);
     $target->assignRole($role);
     $target->givePermissionTo('kargozini');
 
@@ -122,13 +122,13 @@ test('#2408: /users edit emits CSP-safe selected label binding with role and dir
 
 test('#2408: /roles edit emits CSP-safe selected label binding with permission labels', function () {
     $role = Role::create(['name' => 'labelrolesedit', 'label' => 'نقش برچسب دسترسی']);
-    $role->syncPermissions(['calendar', 'kargozini']);
+    $role->syncPermissions(['organization', 'kargozini']);
 
     $html = Livewire::actingAs($this->admin)
         ->test('roles.index')
         ->call('editRole', $role->id)
         ->assertOk()
-        ->assertSee('تقویم کارها')
+        ->assertSee('ساختار سازمانی')
         ->assertSee('کارگزینی')
         ->assertSeeHtml('x-text="optionLabel(option)"')
         ->assertDontSeeHtml('option?.')
@@ -141,6 +141,6 @@ test('#2408: /roles edit emits CSP-safe selected label binding with permission l
     $allOptions = array_merge(...$payloads);
     $optionsByName = collect($allOptions)->keyBy('name');
 
-    expect($optionsByName->get('calendar')['label'] ?? null)->toBe('تقویم کارها')
+    expect($optionsByName->get('organization')['label'] ?? null)->toBe('ساختار سازمانی')
         ->and($optionsByName->get('kargozini')['label'] ?? null)->toBe('کارگزینی');
 });

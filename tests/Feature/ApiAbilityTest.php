@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Notification;
-use App\Models\Todo;
 use App\Models\UnitType;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -87,7 +86,6 @@ class ApiAbilityTest extends TestCase
         return [
             'units:read', 'units:write',
             'persons:read', 'persons:write',
-            'todos:read', 'todos:write',
             'hr:read',
             'notifications:read', 'notifications:write',
             'gis:read',
@@ -158,98 +156,6 @@ class ApiAbilityTest extends TestCase
     {
         $token = $this->createTokenWithAbilities(['persons:read'], ['manage_personnel']);
         $this->apiPost('/api/persons', ['n_code' => '123'], $token)->assertForbidden();
-    }
-
-    // ──────────────────────────────────────────────
-    // Todos
-    // ──────────────────────────────────────────────
-
-    public function test_todos_read_denied_without_ability(): void
-    {
-        $token = $this->createTokenWithAbilities(['notifications:read'], ['calendar']);
-        $this->apiGet('/api/todos', $token)->assertForbidden();
-    }
-
-    public function test_todos_read_allowed_with_todos_read(): void
-    {
-        $token = $this->createTokenWithAbilities(['todos:read'], ['calendar']);
-        $this->apiGet('/api/todos', $token)->assertOk();
-    }
-
-    public function test_todos_read_allowed_with_todos_write(): void
-    {
-        $token = $this->createTokenWithAbilities(['todos:write'], ['calendar']);
-        $this->apiGet('/api/todos', $token)->assertOk();
-    }
-
-    public function test_todos_read_denied_without_permission(): void
-    {
-        $token = $this->createTokenWithAbilities(['todos:read']);
-        $this->apiGet('/api/todos', $token)->assertForbidden();
-    }
-
-    // ──────────────────────────────────────────────
-    // Todos writes (Plan 48, issue #837)
-    // ──────────────────────────────────────────────
-
-    private function createTodoInOwnUnit(): array
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(permissions: ['calendar']);
-        $todo = Todo::factory()->create(['unit_id' => $unit->id]);
-
-        return ['user' => $user, 'unit' => $unit, 'todo' => $todo];
-    }
-
-    private function todoPayload(int $unitId): array
-    {
-        return [
-            'title' => 'Ability gated todo',
-            'start_at' => '2026-07-15 10:00:00',
-            'unit_id' => $unitId,
-        ];
-    }
-
-    public function test_todos_store_denied_with_read_only_ability(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createTodoInOwnUnit();
-        $token = $user->createToken('test-token', ['todos:read'])->plainTextToken;
-        $this->apiPost('/api/todos', $this->todoPayload($unit->id), $token)->assertForbidden();
-    }
-
-    public function test_todos_update_denied_with_read_only_ability(): void
-    {
-        ['user' => $user, 'todo' => $todo] = $this->createTodoInOwnUnit();
-        $token = $user->createToken('test-token', ['todos:read'])->plainTextToken;
-        $this->apiPut("/api/todos/{$todo->id}", ['title' => 'Blocked rename'], $token)->assertForbidden();
-    }
-
-    public function test_todos_destroy_denied_with_read_only_ability(): void
-    {
-        ['user' => $user, 'todo' => $todo] = $this->createTodoInOwnUnit();
-        $token = $user->createToken('test-token', ['todos:read'])->plainTextToken;
-        $this->apiDelete("/api/todos/{$todo->id}", $token)->assertForbidden();
-    }
-
-    public function test_todos_toggle_complete_denied_with_read_only_ability(): void
-    {
-        ['user' => $user, 'todo' => $todo] = $this->createTodoInOwnUnit();
-        $token = $user->createToken('test-token', ['todos:read'])->plainTextToken;
-        $this->apiPost("/api/todos/{$todo->id}/toggle-complete", [], $token)->assertForbidden();
-    }
-
-    public function test_todos_writes_allowed_with_write_only_ability(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createTodoInOwnUnit();
-        $writeToken = $user->createToken('test-token', ['todos:write'])->plainTextToken;
-
-        $store = $this->apiPost('/api/todos', $this->todoPayload($unit->id), $writeToken);
-        $store->assertCreated();
-        $todoId = $store->json('data.id');
-        $this->assertNotNull($todoId);
-
-        $this->apiPut("/api/todos/{$todoId}", ['title' => 'Renamed by writer'], $writeToken)->assertOk();
-        $this->apiPost("/api/todos/{$todoId}/toggle-complete", [], $writeToken)->assertOk();
-        $this->apiDelete("/api/todos/{$todoId}", $writeToken)->assertOk();
     }
 
     // ──────────────────────────────────────────────
@@ -430,7 +336,7 @@ class ApiAbilityTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithUnit(
             permissions: [
-                'calendar', 'view_hr_dashboard', 'manage_org_chart',
+                'view_hr_dashboard', 'manage_org_chart',
                 'organization', 'manage_personnel',
             ]
         );
@@ -438,7 +344,6 @@ class ApiAbilityTest extends TestCase
 
         $this->apiGet('/api/units', $token)->assertOk();
         $this->apiGet('/api/persons', $token)->assertOk();
-        $this->apiGet('/api/todos', $token)->assertOk();
         $this->apiGet('/api/hr/stats', $token)->assertOk();
         $this->apiGet('/api/hr/org-chart', $token)->assertOk();
         $this->apiGet('/api/reports/units', $token)->assertOk();
@@ -455,7 +360,7 @@ class ApiAbilityTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithUnit(
             permissions: [
-                'calendar', 'view_hr_dashboard', 'manage_org_chart',
+                'view_hr_dashboard', 'manage_org_chart',
                 'organization', 'manage_personnel',
             ]
         );
@@ -463,7 +368,6 @@ class ApiAbilityTest extends TestCase
 
         $this->apiGet('/api/units', $token)->assertOk();
         $this->apiGet('/api/persons', $token)->assertOk();
-        $this->apiGet('/api/todos', $token)->assertOk();
         $this->apiGet('/api/hr/stats', $token)->assertOk();
         $this->apiGet('/api/hr/org-chart', $token)->assertOk();
         $this->apiGet('/api/reports/units', $token)->assertOk();
@@ -513,16 +417,14 @@ class ApiAbilityTest extends TestCase
 
     public function test_user_role_token_carries_only_its_own_abilities(): void
     {
-        // user role has only the 'calendar' permission
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // user role holds no permissions
+        ['user' => $user] = $this->createUserWithUnit();
 
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
         $this->assertContains('notifications:read', $abilities);
         $this->assertContains('notifications:write', $abilities);
-        $this->assertContains('todos:read', $abilities); // from calendar
-        $this->assertContains('todos:write', $abilities); // from calendar
         $this->assertNotContains('reports:read', $abilities);
         $this->assertNotContains('persons:read', $abilities);
         $this->assertNotContains('units:read', $abilities);
@@ -532,14 +434,14 @@ class ApiAbilityTest extends TestCase
 
     public function test_expert_role_token_carries_only_its_own_abilities(): void
     {
-        // expert role has only the 'calendar' permission, like user
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // expert role holds no permissions, like user
+        ['user' => $user] = $this->createUserWithUnit();
 
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
         $abilities = $this->getTokenAbilities($token);
 
-        $this->assertContains('todos:read', $abilities);
-        $this->assertContains('todos:write', $abilities);
+        $this->assertContains('notifications:read', $abilities);
+        $this->assertContains('notifications:write', $abilities);
         $this->assertNotContains('units:read', $abilities);
         $this->assertNotContains('persons:read', $abilities);
         $this->assertNotContains('reports:read', $abilities);
@@ -563,7 +465,6 @@ class ApiAbilityTest extends TestCase
         $this->assertContains('persons:read', $abilities); // from manage_personnel
         $this->assertContains('persons:write', $abilities); // from manage_personnel
         $this->assertContains('reports:read', $abilities); // from manage_personnel
-        $this->assertNotContains('todos:read', $abilities);
         $this->assertNotContains('hr:read', $abilities);
     }
 
@@ -571,7 +472,7 @@ class ApiAbilityTest extends TestCase
     {
         // admin gets all permissions via RoleSeeder::syncPermissions(Permission::all())
         ['user' => $user] = $this->createUserWithUnit(permissions: [
-            'kargozini', 'organization', 'op-cache', 'calendar',
+            'kargozini', 'organization', 'op-cache',
             'manage_users', 'manage_roles', 'manage_maintenance',
             'view_hr_dashboard', 'manage_personnel', 'manage_org_chart',
         ]);
@@ -582,7 +483,6 @@ class ApiAbilityTest extends TestCase
         $expected = [
             'units:read', 'units:write',
             'persons:read', 'persons:write',
-            'todos:read', 'todos:write',
             'hr:read',
             'notifications:read', 'notifications:write',
             'gis:read',
@@ -613,18 +513,17 @@ class ApiAbilityTest extends TestCase
 
     public function test_user_role_cannot_access_reports_read(): void
     {
-        // user role has only calendar → no manage_personnel → 403 on /api/reports/*
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // user role holds no permissions → no manage_personnel → 403 on /api/reports/*
+        ['user' => $user] = $this->createUserWithUnit();
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/reports/units', $token)->assertForbidden();
-        $this->apiGet('/api/reports/todos', $token)->assertForbidden();
     }
 
     public function test_user_role_cannot_access_hr_read(): void
     {
-        // user role has only calendar → no view_hr_dashboard → 403 on /api/hr/*
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // user role holds no permissions → no view_hr_dashboard → 403 on /api/hr/*
+        ['user' => $user] = $this->createUserWithUnit();
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/hr/stats', $token)->assertForbidden();
@@ -633,8 +532,8 @@ class ApiAbilityTest extends TestCase
 
     public function test_user_role_cannot_access_units_read(): void
     {
-        // user role has only calendar → no organization → 403 on /api/units
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // user role holds no permissions → no organization → 403 on /api/units
+        ['user' => $user] = $this->createUserWithUnit();
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/units', $token)->assertForbidden();
@@ -642,8 +541,8 @@ class ApiAbilityTest extends TestCase
 
     public function test_user_role_cannot_access_gis_read(): void
     {
-        // user role has only calendar → no organization → 403 on /api/gis/*
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // user role holds no permissions → no organization → 403 on /api/gis/*
+        ['user' => $user] = $this->createUserWithUnit();
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/gis/units', $token)->assertForbidden();
@@ -652,8 +551,8 @@ class ApiAbilityTest extends TestCase
 
     public function test_user_role_cannot_access_persons_read(): void
     {
-        // user role has only calendar → no kargozini|manage_personnel → 403 on /api/persons
-        ['user' => $user] = $this->createUserWithUnit(permissions: ['calendar']);
+        // user role holds no permissions → no kargozini|manage_personnel → 403 on /api/persons
+        ['user' => $user] = $this->createUserWithUnit();
         $token = $user->createToken('flutter-app', $user->getApiTokenAbilities())->plainTextToken;
 
         $this->apiGet('/api/persons', $token)->assertForbidden();

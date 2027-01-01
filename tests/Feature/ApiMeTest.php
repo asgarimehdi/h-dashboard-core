@@ -61,10 +61,10 @@ class ApiMeTest extends TestCase
 
         $response->assertOk();
 
-        // `user` holds only `calendar`; notifications are unconditional
-        // (#1002) and the todos abilities are minted from `calendar`.
+        // `user` holds no permissions; notifications are unconditional
+        // (#1002), so they are the only abilities minted.
         $this->assertEqualsCanonicalizing(
-            ['notifications:read', 'notifications:write', 'todos:read', 'todos:write'],
+            ['notifications:read', 'notifications:write'],
             $response->json('abilities')
         );
 
@@ -115,8 +115,6 @@ class ApiMeTest extends TestCase
             'units:write',
             'persons:read',
             'persons:write',
-            'todos:read',
-            'todos:write',
             'hr:read',
             'gis:read',
             'reports:read',
@@ -217,7 +215,7 @@ class ApiMeTest extends TestCase
         $response->assertOk();
         $this->assertNotEmpty($response->json('token'));
         $this->assertEqualsCanonicalizing(
-            ['notifications:read', 'notifications:write', 'todos:read', 'todos:write'],
+            ['notifications:read', 'notifications:write'],
             $response->json('abilities')
         );
     }

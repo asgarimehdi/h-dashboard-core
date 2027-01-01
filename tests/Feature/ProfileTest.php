@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -49,25 +48,13 @@ test('authenticated user can load profile page', function () {
     $this->get('/profile')->assertStatus(200);
 });
 
-test('profile page shows user name and stats placeholders', function () {
+test('profile page shows user name and activities tab', function () {
     $this->actingAs($this->user);
 
     Livewire::test('profile.index')
         ->assertSee('پروفایل من')
         ->assertSee('تست کاربر')
-        ->assertSee('کل وظایف')
-        ->assertSee('وظایف')
         ->assertSee('فعالیت‌ها');
-});
-
-test('profile page shows no todos empty state initially', function () {
-    // The shared fixture pair below creates todos for the tab tests; the
-    // empty state needs a viewer with none.
-    Todo::query()->delete();
-    $this->actingAs($this->user);
-
-    Livewire::test('profile.index')
-        ->assertSee('هنوز وظیفه‌ای ثبت نشده');
 });
 
 test('profile change-password CTA renders as a link to /users/changepassword with wire:navigate', function () {
@@ -81,111 +68,18 @@ test('profile change-password CTA renders as a link to /users/changepassword wit
         ->and($html)->toContain('wire:navigate');
 });
 
-// Issue #893: the "My todos" tab listed every todo in the unit, not the viewer's
-// own. The todo side is the only unfiltered read on a page that has no
-// permission gate.
-// A plain `where('user_id', ...)` is enough under the #838 null-unit contract:
-// a unit-less todo belongs to its creator, so "mine" is the owner predicate
-// regardless of `unit_id` — no `orWhereNull` disjunct needed.
-//
-// Each test builds the SAME fixture pair (one viewer row + one colleague row in
-// the viewer's unit), because the assertion that matters is the count: with only
-// the viewer row present a leak would be invisible, and with only the colleague
-// row present the correct answer and the leak look identical.
-beforeEach(function () {
-    $this->colleague = Person::create([
-        'n_code' => '0987654321',
-        'f_name' => 'همکار',
-        'l_name' => 'آزمون',
-        'u_id' => $this->unit->id,
-        's_id' => 1,
-        't_id' => 1,
-        'e_id' => 1,
-        'r_id' => 1,
-    ]);
-
-    $this->colleagueUser = User::factory()->create([
-        'n_code' => $this->colleague->n_code,
-        'password' => Hash::make('password'),
-    ]);
-
-    $this->viewerTodo = Todo::factory()->create([
-        'title' => 'VIEWER-OWNED-TODO',
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-        'is_completed' => true,
-    ]);
-
-    $this->colleagueTodo = Todo::factory()->create([
-        'title' => 'COLLEAGUE-OWNED-TODO',
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->colleagueUser->id,
-        'is_completed' => false,
-    ]);
-});
-
-test('my todos tab renders only the viewer todo of the unit', function () {
-    $this->actingAs($this->user);
-
-    Livewire::test('profile.index')
-        ->assertSee('VIEWER-OWNED-TODO')
-        ->assertDontSee('COLLEAGUE-OWNED-TODO');
-});
-
-test('my todos tab queries only the viewer rows', function () {
-    $this->actingAs($this->user);
-
-    $todos = Livewire::test('profile.index')->instance()->getUserTodosProperty();
-
-    expect($todos->pluck('user_id')->unique()->all())->toBe([$this->user->id]);
-});
-
-test('todo stats count only the viewer rows of the accessible unit', function () {
-    $this->actingAs($this->user);
-
-    // Two accessible todos exist; one of them belongs to a colleague.
-    Livewire::test('profile.index')
-        ->assertSet('totalTodos', 1)
-        ->assertSet('completedTodos', 1);
-});
-
-// Pending todos are exactly the viewer's uncompleted todos: the fixture
-// pair above contributes one completed viewer todo, and the extra rows
-// below add two pending and one completed viewer todo (the colleague row
-// must not leak into any of the three counters).
-test('pending todo stat counts only the viewer uncompleted todos', function () {
-    $this->actingAs($this->user);
-
-    Todo::factory()->count(2)->create([
-        'user_id' => $this->user->id,
-        'unit_id' => $this->unit->id,
-        'is_completed' => false,
-    ]);
-    Todo::factory()->create([
-        'user_id' => $this->user->id,
-        'unit_id' => $this->unit->id,
-        'is_completed' => true,
-    ]);
-
-    Livewire::test('profile.index')
-        ->assertSet('totalTodos', 4)
-        ->assertSet('completedTodos', 2)
-        ->assertSet('pendingTodos', 2);
-});
-
 /**
  * #2048 behavioural ratchet. profile.index is a read-only surface: it persists
  * nothing and dispatches no event, so the server-side outcome it owns is
- * `mount()` — the entry point that resolves the viewer and aggregates the
- * todo stats. Livewire refuses lifecycle hooks as remote
- * actions, so a delegated client action cannot re-run `mount()` to reset that
+ * `mount()` — the entry point that resolves the viewer. Livewire refuses
+ * lifecycle hooks as remote actions, so a delegated client action cannot re-run `mount()` to reset that
  * state. Mirrors the guard on maps.map / maps.route / maps.route2.
  */
 test('profile mount cannot be called as a client action', function () {
     $this->actingAs($this->user);
 
     $page = Livewire::test('profile.index')
-        ->assertSet('totalTodos', 1);
+        ->assertSet('showHelpModal', false);
 
     $this->expectException(DirectlyCallingLifecycleHooksNotAllowedException::class);
 

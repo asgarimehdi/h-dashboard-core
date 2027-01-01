@@ -398,7 +398,7 @@
     }
 }
 
-/* ---------- jalalidatepicker (todo modal, report filters) ---------- */
+/* ---------- jalalidatepicker (report/activity filters) ---------- */
 html jdp-container {
     background-color: var(--color-base-100);
     color: var(--color-base-content);

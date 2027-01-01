@@ -289,12 +289,12 @@ class VerifyWrapperScriptTest extends TestCase
         // the named path and PHPStan never launches.
         $this->stubPhp();
 
-        [$exit, $output] = $this->runWrapper(['--fast', 'tests/Feature/TodoLivewireTest.php']);
+        [$exit, $output] = $this->runWrapper(['--fast', 'tests/Feature/DashboardPageTest.php']);
 
         $calls = $this->calls();
 
         $this->assertSame(0, $exit);
-        $this->assertStringContainsString('vendor/bin/pint --test tests/Feature/TodoLivewireTest.php', $calls);
+        $this->assertStringContainsString('vendor/bin/pint --test tests/Feature/DashboardPageTest.php', $calls);
         $this->assertStringNotContainsString('phpstan analyse', $calls);
         $this->assertStringContainsString('NOT CI-EQUIVALENT', $output);
         $this->assertStringContainsString('PHPStan: SKIPPED', $output);
@@ -319,7 +319,7 @@ class VerifyWrapperScriptTest extends TestCase
         // database still stops the run before Pint or the suite.
         $this->stubPhp(2);
 
-        [$exit] = $this->runWrapper(['--fast', 'tests/Feature/TodoLivewireTest.php']);
+        [$exit] = $this->runWrapper(['--fast', 'tests/Feature/DashboardPageTest.php']);
 
         $calls = $this->calls();
 
@@ -336,7 +336,7 @@ class VerifyWrapperScriptTest extends TestCase
         // default gate silently became the fast one.
         $this->stubPhp();
 
-        [$exit, $output] = $this->runWrapper(['tests/Feature/TodoLivewireTest.php']);
+        [$exit, $output] = $this->runWrapper(['tests/Feature/DashboardPageTest.php']);
 
         $calls = $this->calls();
 
@@ -344,7 +344,7 @@ class VerifyWrapperScriptTest extends TestCase
         $this->assertStringContainsString("vendor/bin/pint --test\n", $calls);
         $this->assertStringNotContainsString('pint --test tests/', $calls);
         $this->assertStringContainsString('phpstan analyse --no-progress', $calls);
-        $this->assertStringContainsString('test -- tests/Feature/TodoLivewireTest.php', $calls);
+        $this->assertStringContainsString('test -- tests/Feature/DashboardPageTest.php', $calls);
         $this->assertStringNotContainsString('NOT CI-EQUIVALENT', $output);
     }
 

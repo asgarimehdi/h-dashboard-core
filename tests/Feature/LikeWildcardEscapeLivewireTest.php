@@ -23,7 +23,7 @@ beforeEach(function () {
 
     ['user' => $this->user, 'unit' => $this->unit] = $this->createUserWithUnit([
         'kargozini', 'manage_users', 'manage_roles', 'manage_maintenance',
-        'calendar', 'organization',
+        'organization',
     ]);
 
     $this->actingAs($this->user);

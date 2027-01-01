@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -14,7 +13,7 @@ use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * Issue #1024 — reports/persons, reports/todos and reports/units built their row
+ * Issue #1024 — reports/persons and reports/units built their row
  * list with a bare `->get()`, so an account scoped to a whole ministry hydrated
  * and shipped every row in scope, again on every `wire:model.live` filter
  * change.
@@ -49,21 +48,6 @@ class ReportsPaginationTest extends TestCase
             'n_code' => (string) fake()->unique()->numerify('##########'),
             'f_name' => $fName, 'l_name' => $lName,
             't_id' => 1, 'e_id' => 1, 's_id' => 1, 'r_id' => 1, 'u_id' => $unit->id,
-        ]);
-    }
-
-    /**
-     * A todo that lands inside the report's default 30-day window, so it is in
-     * scope regardless of when the suite runs.
-     */
-    private function createTodoInUnit(Unit $unit, string $title): Todo
-    {
-        return Todo::factory()->create([
-            'title' => $title,
-            'unit_id' => $unit->id,
-            'start_at' => now()->subDays(5),
-            'end_at' => now()->addDays(5),
-            'is_completed' => false,
         ]);
     }
 
@@ -265,60 +249,6 @@ class ReportsPaginationTest extends TestCase
         $this->assertSame(1, $payload['personsPaginator']->lastPage());
         $this->assertFalse($payload['personsPaginator']->hasPages());
         $component->assertDontSeeHtml('aria-label="Pagination Navigation"');
-    }
-
-    // ==================== todos ====================
-
-    public function test_todos_list_is_capped_to_one_page(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingWithUnit($user);
-
-        for ($i = 1; $i <= 30; $i++) {
-            $this->createTodoInUnit($unit, 'کار شماره '.$i);
-        }
-        $expectedTotal = Todo::where('unit_id', $unit->id)->count();
-
-        $component = Livewire::test('reports.todos')
-            ->set('perPage', 10)
-            ->assertStatus(200);
-
-        $this->assertSame(10, $this->renderedRowCount($component->html()));
-        $component->assertSeeHtml('aria-label="Pagination Navigation"');
-
-        $payload = $component->instance()->chartPayload();
-        $this->assertCount(10, $payload['items'], 'the payload carries only the current page');
-        $this->assertSame($expectedTotal, $payload['itemsPaginator']->total());
-        $this->assertSame(
-            $expectedTotal,
-            $payload['completed'] + $payload['pending'],
-            'the status counts must describe the whole set, not the page',
-        );
-        $this->assertSame($expectedTotal, array_sum($payload['byUnit']), 'the by-unit breakdown must cover the whole set');
-    }
-
-    public function test_todos_list_query_is_bounded(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingWithUnit($user);
-
-        for ($i = 1; $i <= 30; $i++) {
-            $this->createTodoInUnit($unit, 'کار شماره '.$i);
-        }
-
-        $statements = [];
-        DB::listen(function ($query) use (&$statements) {
-            $statements[] = $query->sql;
-        });
-
-        Livewire::test('reports.todos')->set('perPage', 10)->assertStatus(200);
-
-        $roster = $this->rowSelects($statements, 'todos');
-        $this->assertNotEmpty($roster, 'the list query must have run');
-
-        foreach ($roster as $statement) {
-            $this->assertStringContainsString('limit', strtolower($statement), "unbounded list query: {$statement}");
-        }
     }
 
     // ==================== units ====================

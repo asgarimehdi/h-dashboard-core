@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,7 +40,7 @@ class ReportsAdvancedLivewireTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test('reports.advanced')
-            ->assertSet('reportType', 'todos')
+            ->assertSet('reportType', 'persons')
             ->assertSet('statusFilter', 'all')
             ->assertSet('dateFrom', fn ($val) => ! empty($val) && preg_match('/^\d{4}\/\d{2}\/\d{2}$/', $val))
             ->assertSet('dateTo', fn ($val) => ! empty($val) && preg_match('/^\d{4}\/\d{2}\/\d{2}$/', $val));
@@ -125,100 +124,6 @@ class ReportsAdvancedLivewireTest extends TestCase
     }
 
     /**
-     * Issue #915 — `reportType = todos` filtered the `todos` table on a
-     * `status` column that does not exist (SQLSTATE 42703). The filter is
-     * type-aware now: `completed` maps to `is_completed = true` and must
-     * exclude an incomplete todo.
-     */
-    public function test_advanced_report_todos_completed_filter_excludes_incomplete_todos(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
-
-        Todo::factory()->completed()->create([
-            'title' => 'کار تکمیل‌شده گزارش پیشرفته',
-            'unit_id' => $unit->id,
-            'start_at' => now()->subDay(),
-            'end_at' => now()->addDay(),
-        ]);
-        Todo::factory()->create([
-            'title' => 'کار ناتمام گزارش پیشرفته',
-            'unit_id' => $unit->id,
-            'is_completed' => false,
-            'start_at' => now()->subDay(),
-            'end_at' => now()->addDay(),
-        ]);
-
-        $component = Livewire::test('reports.advanced')
-            ->set('reportType', 'todos')
-            ->set('statusFilter', 'completed')
-            ->assertStatus(200);
-
-        $data = $component->instance()->reportData();
-
-        $this->assertSame(1, $data['total']);
-    }
-
-    /**
-     * Issue #915 — `pending` means `is_completed = false` with no deadline
-     * or a future deadline; `overdue` means `is_completed = false` with
-     * `end_at < now()`. Fixtures sit on both sides of that boundary, and a
-     * null-`end_at` todo belongs to `pending`.
-     */
-    public function test_advanced_report_todos_pending_filter_includes_null_deadline_todos(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
-
-        Todo::factory()->create([
-            'title' => 'کار بدون سررسید گزارش پیشرفته',
-            'unit_id' => $unit->id,
-            'is_completed' => false,
-            'end_at' => null,
-            'start_at' => now()->subDay(),
-        ]);
-        Todo::factory()->completed()->create([
-            'title' => 'کار تکمیل‌شده گزارش پیشرفته',
-            'unit_id' => $unit->id,
-            'start_at' => now()->subDay(),
-            'end_at' => now()->addDay(),
-        ]);
-
-        $component = Livewire::test('reports.advanced')
-            ->set('reportType', 'todos')
-            ->set('statusFilter', 'pending')
-            ->assertStatus(200);
-
-        $this->assertSame(1, $component->instance()->reportData()['total']);
-    }
-
-    public function test_advanced_report_todos_overdue_filter_matches_only_past_deadline_todos(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
-
-        Todo::factory()->overdue()->create([
-            'title' => 'کار سررسیدگذشته گزارش پیشرفته',
-            'unit_id' => $unit->id,
-            'is_completed' => false,
-        ]);
-        Todo::factory()->create([
-            'title' => 'کار آینده‌دار گزارش پیشرفته',
-            'unit_id' => $unit->id,
-            'is_completed' => false,
-            'end_at' => now()->addDays(5),
-            'start_at' => now()->subDay(),
-        ]);
-
-        $component = Livewire::test('reports.advanced')
-            ->set('reportType', 'todos')
-            ->set('statusFilter', 'overdue')
-            ->assertStatus(200);
-
-        $this->assertSame(1, $component->instance()->reportData()['total']);
-    }
-
-    /**
      * Issue #915 — `statusFilter` is public Livewire state with no
      * validation. An unknown value falls back to `'all'` instead of reaching
      * a column reference.
@@ -229,65 +134,28 @@ class ReportsAdvancedLivewireTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test('reports.advanced')
-            ->set('reportType', 'todos')
             ->set('statusFilter', 'nonsense')
             ->assertStatus(200)
             ->assertSet('statusFilter', 'all');
     }
 
     /**
-     * Issue #915 — switching `reportType` resets `statusFilter` to `'all'`,
-     * so a value picked under `todos` never arrives at the `persons`
-     * predicates and 500s on arrival.
+     * Issue #915 — an unknown `reportType` (e.g. from a stale snapshot)
+     * falls back to the `persons` report and resets `statusFilter` to
+     * `'all'`, so a stale value never arrives at the `persons` predicates
+     * and 500s on arrival.
      */
-    public function test_advanced_report_switching_report_type_resets_status_filter(): void
+    public function test_advanced_report_unknown_report_type_falls_back_and_resets_status_filter(): void
     {
         ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
         $this->actingAs($user);
 
         Livewire::test('reports.advanced')
-            ->set('statusFilter', 'completed')
-            ->set('reportType', 'persons')
+            ->set('statusFilter', 'inactive')
+            ->set('reportType', 'unknown-type')
             ->assertStatus(200)
+            ->assertSet('reportType', 'persons')
             ->assertSet('statusFilter', 'all');
-    }
-
-    /**
-     * Issue #915 — every todo status must be selectable and must filter to
-     * exactly its rows.
-     */
-    public function test_advanced_report_todo_statuses_are_filterable(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
-
-        Todo::factory()->completed()->create([
-            'title' => 'کار تکمیل‌شده',
-            'unit_id' => $unit->id,
-            'start_at' => now()->subDay(),
-            'end_at' => now()->addDay(),
-        ]);
-        Todo::factory()->create([
-            'title' => 'کار در انتظار',
-            'unit_id' => $unit->id,
-            'is_completed' => false,
-            'start_at' => now()->subDay(),
-            'end_at' => now()->addDay(),
-        ]);
-        Todo::factory()->overdue()->create([
-            'title' => 'کار سررسیدگذشته',
-            'unit_id' => $unit->id,
-            'is_completed' => false,
-        ]);
-
-        foreach (['completed', 'pending', 'overdue'] as $status) {
-            $component = Livewire::test('reports.advanced')
-                ->set('reportType', 'todos')
-                ->set('statusFilter', $status)
-                ->assertStatus(200);
-
-            $this->assertSame(1, $component->instance()->reportData()['total'], "status {$status} must filter to its own row");
-        }
     }
 
     /**
@@ -325,8 +193,7 @@ class ReportsAdvancedLivewireTest extends TestCase
         $reflection = new \ReflectionClass(Livewire::test('reports.advanced')->instance());
         /** @var array<string, array<string, string>> $options */
         $options = $reflection->getConstant('STATUS_OPTIONS');
-        $this->assertArrayHasKey('todos', $options);
-        $this->assertArrayHasKey('persons', $options);
+        $this->assertSame(['persons'], array_keys($options));
 
         foreach (Person::distinct()->pluck('status') as $status) {
             $this->assertArrayHasKey($status, $options['persons'], "person status {$status} must have an option");

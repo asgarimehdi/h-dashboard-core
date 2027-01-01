@@ -20,7 +20,7 @@ use Tests\TestCase;
 class OpenApiSpecTest extends TestCase
 {
     /**
-     * The 8 preserved route groups.
+     * The 7 preserved route groups.
      *
      * @var list<string>
      */
@@ -29,7 +29,6 @@ class OpenApiSpecTest extends TestCase
         'units',
         'reports',
         'persons',
-        'todos',
         'hr',
         'notifications',
         'gis',
@@ -177,7 +176,7 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame([], $missing, 'Undocumented /api routes: '.implode(', ', $missing));
     }
 
-    public function test_all_eight_route_groups_are_documented(): void
+    public function test_all_seven_route_groups_are_documented(): void
     {
         $paths = array_map(fn (string $path): string => $this->normalizePath($path), array_keys($this->paths()));
 
@@ -186,7 +185,6 @@ class OpenApiSpecTest extends TestCase
             'units' => fn (string $path): bool => $path === '/units' || str_starts_with($path, '/units/'),
             'reports' => fn (string $path): bool => str_starts_with($path, '/reports/'),
             'persons' => fn (string $path): bool => $path === '/persons' || str_starts_with($path, '/persons/'),
-            'todos' => fn (string $path): bool => $path === '/todos' || str_starts_with($path, '/todos/'),
             'hr' => fn (string $path): bool => str_starts_with($path, '/hr/'),
             'notifications' => fn (string $path): bool => str_starts_with($path, '/notifications'),
             'gis' => fn (string $path): bool => str_starts_with($path, '/gis/'),
@@ -265,7 +263,7 @@ class OpenApiSpecTest extends TestCase
         );
         $this->assertSame([['any' => ['organization']]], $unitsWrite['x-required-permissions'] ?? null);
 
-        $reportsRead = $paths['/reports/todos']['get'];
+        $reportsRead = $paths['/reports/units']['get'];
         $this->assertSame([['any' => ['reports:read']]], $reportsRead['x-required-abilities'] ?? null);
         $this->assertSame([['any' => ['manage_personnel']]], $reportsRead['x-required-permissions'] ?? null);
 
@@ -278,18 +276,6 @@ class OpenApiSpecTest extends TestCase
         $notificationsRead = $paths['/notifications']['get'];
         $this->assertSame([['any' => ['notifications:read']]], $notificationsRead['x-required-abilities'] ?? null);
         $this->assertArrayNotHasKey('x-required-permissions', $notificationsRead);
-
-        // todos writes AND the read-any group with abilities:todos:write.
-        $todosRead = $paths['/todos']['get'];
-        $this->assertSame([['any' => ['todos:read', 'todos:write']]], $todosRead['x-required-abilities'] ?? null);
-        $this->assertSame([['any' => ['calendar']]], $todosRead['x-required-permissions'] ?? null);
-
-        $todosWrite = $paths['/todos']['post'];
-        $this->assertSame(
-            [['any' => ['todos:read', 'todos:write']], ['all' => ['todos:write']]],
-            $todosWrite['x-required-abilities'] ?? null,
-        );
-        $this->assertSame([['any' => ['calendar']]], $todosWrite['x-required-permissions'] ?? null);
 
         // persons writes: (kargozini|manage_personnel) AND manage_personnel.
         $personsWrite = $paths['/persons']['post'];
@@ -376,7 +362,7 @@ class OpenApiSpecTest extends TestCase
     {
         $paths = $this->paths();
 
-        foreach (['/units/{unit}', '/persons/{person}', '/todos/{todo}'] as $path) {
+        foreach (['/units/{unit}', '/persons/{person}'] as $path) {
             $this->assertArrayHasKey('put', $paths[$path] ?? [], "{$path} must document its PUT update.");
             $this->assertArrayNotHasKey('patch', $paths[$path] ?? [], "{$path} has no PATCH route at runtime.");
             $this->assertArrayHasKey('422', $paths[$path]['put']['responses'] ?? [], "{$path} PUT must document the 422 envelope.");
@@ -389,8 +375,6 @@ class OpenApiSpecTest extends TestCase
             '/hr/personnel' => ['per_page', 20],
             '/hr/analytics/headcount-trend' => ['months', 12],
             '/hr/analytics/vacancy-trend' => ['months', 12],
-            '/reports/todos' => ['days', 30],
-            '/todos' => ['per_page', 15],
             '/persons' => ['per_page', 20],
             '/units' => ['per_page', 15],
             '/notifications' => ['per_page', 20],
@@ -404,11 +388,10 @@ class OpenApiSpecTest extends TestCase
             $this->assertSame($default, $parameter['schema']['default'] ?? null, "{$path} `{$name}` must document its default.");
         }
 
-        // All five Laravel-paginated list endpoints read `?page=` (#2335).
+        // All four Laravel-paginated list endpoints read `?page=` (#2335).
         $paginated = [
             '/hr/personnel',
             '/persons',
-            '/todos',
             '/units',
             '/notifications',
         ];
@@ -431,10 +414,6 @@ class OpenApiSpecTest extends TestCase
         // #2281: `StrictInteger` rejects JSON booleans without weakening the
         // `integer` API contract; Scramble cannot infer a type from the custom
         // rule, so these request schemas must stay explicitly integer.
-        $todo = $paths['/todos']['post']['requestBody']['content']['application/json']['schema'] ?? null;
-        $this->assertIsArray($todo);
-        $this->assertSchemaAllowsTypes($todo['properties']['unit_id'] ?? [], ['integer', 'null'], 'POST /todos unit_id');
-
         $unit = $paths['/units']['post']['requestBody']['content']['application/json']['schema'] ?? null;
         $this->assertIsArray($unit);
         $this->assertSame('integer', $unit['properties']['unit_type_id']['type'] ?? null, 'POST /units unit_type_id must be an integer.');
@@ -447,19 +426,19 @@ class OpenApiSpecTest extends TestCase
         $this->assertContains('u_id', $person['required'] ?? [], 'POST /persons u_id must stay required.');
     }
 
-    public function test_todo_resource_schema_matches_runtime_types(): void
+    public function test_person_summary_schema_matches_runtime_types(): void
     {
-        $schema = $this->spec()['components']['schemas']['TodoResource'] ?? null;
+        $schema = $this->spec()['components']['schemas']['PersonSummary'] ?? null;
 
         $this->assertIsArray($schema);
         $properties = $schema['properties'] ?? [];
 
-        $this->assertSame('integer', $properties['id']['type'] ?? null, 'TodoResource.id is an int at runtime.');
-        $this->assertSame('string', $properties['title']['type'] ?? null);
-        $this->assertSame('boolean', $properties['is_completed']['type'] ?? null);
-        $this->assertSame(['integer', 'null'], $properties['unit_id']['type'] ?? null);
+        $this->assertSame('integer', $properties['id']['type'] ?? null, 'PersonSummary.id is an int at runtime.');
+        $this->assertSame('string', $properties['n_code']['type'] ?? null);
+        $this->assertSame('string', $properties['status']['type'] ?? null);
+        $this->assertSame(['integer', 'null'], $properties['u_id']['type'] ?? null);
         $this->assertSame(
-            ['id', 'title', 'start_at', 'end_at', 'is_completed', 'unit_id', 'user_id', 'created_at', 'updated_at'],
+            ['id', 'n_code', 'f_name', 'l_name', 'u_id', 's_id', 't_id', 'e_id', 'r_id', 'status', 'created_at', 'updated_at'],
             $schema['required'] ?? null,
         );
     }
@@ -623,30 +602,22 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame('integer', $blockers['additionalProperties']['type'] ?? null, 'blockers values are integer counts.');
     }
 
-    public function test_date_typed_fields_are_documented_as_dates(): void
+    public function test_datetime_response_fields_are_documented_as_date_time(): void
     {
-        $paths = $this->paths();
+        $person = $this->spec()['components']['schemas']['PersonProfile'] ?? [];
 
-        $requestDates = [
-            ['post', '/todos', 'application/json', 'start_at'],
-            ['post', '/todos', 'application/json', 'end_at'],
-            ['put', '/todos/{todo}', 'application/json', 'start_at'],
-            ['put', '/todos/{todo}', 'application/json', 'end_at'],
-        ];
-
-        foreach ($requestDates as [$method, $path, $media, $field]) {
-            $schema = $paths[$path][$method]['requestBody']['content'][$media]['schema']['properties'][$field] ?? null;
-            $this->assertIsArray($schema, strtoupper($method)." {$path} `{$field}` request field missing.");
-            $this->assertSame('date', $schema['format'] ?? null, strtoupper($method)." {$path} `{$field}` is validated as a date, not date-time.");
+        foreach (['birth_date', 'hire_date', 'created_at', 'updated_at'] as $field) {
+            $this->assertSame(
+                ['string', 'null'],
+                $person['properties'][$field]['type'] ?? null,
+                "PersonProfile `{$field}` is a nullable datetime string.",
+            );
+            $this->assertSame(
+                'date-time',
+                $person['properties'][$field]['format'] ?? null,
+                "PersonProfile `{$field}` must use format date-time.",
+            );
         }
-
-        $parameter = $this->queryParameter($paths['/todos']['get'], 'date');
-        $this->assertNotNull($parameter, 'GET /todos must document `date`.');
-        $this->assertSame('date', $parameter['schema']['format'] ?? null, 'GET /todos `date` must use format date.');
-
-        // Response start_at stays an ISO datetime.
-        $todo = $this->spec()['components']['schemas']['TodoResource'] ?? [];
-        $this->assertSame('date-time', $todo['properties']['start_at']['format'] ?? null);
     }
 
     public function test_query_parameter_types_defaults_enums_and_bounds(): void
@@ -661,23 +632,6 @@ class OpenApiSpecTest extends TestCase
         $this->assertSame(100, $initialLimit['schema']['maximum'] ?? null);
         $this->assertNotSame('', $initialLimit['description'] ?? '');
 
-        $todos = $paths['/todos']['get'];
-        $isCompleted = $this->queryParameter($todos, 'is_completed');
-        $this->assertNotNull($isCompleted);
-        $this->assertSame('boolean', $isCompleted['schema']['type'] ?? null);
-        $this->assertArrayNotHasKey('default', $isCompleted['schema'] ?? [], 'is_completed omitted means no filter, not false.');
-        $this->assertNotSame('', $isCompleted['description'] ?? '');
-
-        $month = $this->queryParameter($todos, 'month');
-        $this->assertSame(['integer', 'null'], $month['schema']['type'] ?? null);
-        $this->assertSame(1, $month['schema']['minimum'] ?? null);
-        $this->assertSame(12, $month['schema']['maximum'] ?? null);
-
-        $year = $this->queryParameter($todos, 'year');
-        $this->assertSame(['integer', 'null'], $year['schema']['type'] ?? null);
-        $this->assertSame(1, $year['schema']['minimum'] ?? null);
-        $this->assertSame(9999, $year['schema']['maximum'] ?? null);
-
         $clustersZoom = $this->queryParameter($paths['/gis/clusters']['get'], 'zoom');
         $this->assertSame(10, $clustersZoom['schema']['default'] ?? null);
         $this->assertSame(0, $clustersZoom['schema']['minimum'] ?? null);
@@ -691,13 +645,6 @@ class OpenApiSpecTest extends TestCase
             $this->assertSame(12, $months['schema']['default'] ?? null);
             $this->assertSame(1, $months['schema']['minimum'] ?? null);
             $this->assertSame(24, $months['schema']['maximum'] ?? null);
-        }
-
-        foreach (['/reports/todos'] as $path) {
-            $days = $this->queryParameter($paths[$path]['get'], 'days');
-            $this->assertSame(30, $days['schema']['default'] ?? null);
-            $this->assertSame(1, $days['schema']['minimum'] ?? null);
-            $this->assertSame(365, $days['schema']['maximum'] ?? null);
         }
 
         $persons = $paths['/persons']['get'];
@@ -721,7 +668,7 @@ class OpenApiSpecTest extends TestCase
 
     public function test_path_parameters_document_route_constraints(): void
     {
-        $numericNames = ['unit', 'todo', 'unitId'];
+        $numericNames = ['unit', 'unitId'];
         $nCodeNames = ['person', 'n_code'];
 
         $seen = 0;
@@ -966,10 +913,10 @@ class OpenApiSpecTest extends TestCase
         $paths = $this->paths();
 
         $success = [
-            ['post', '/todos', '201', null],
-            ['put', '/todos/{todo}', '200', null],
-            ['post', '/todos/{todo}/toggle-complete', '200', null],
-            ['delete', '/todos/{todo}', '200', null],
+            ['post', '/persons', '201', '#/components/schemas/PersonProfile'],
+            ['put', '/units/{unit}', '200', '#/components/schemas/UnitSummary'],
+            ['delete', '/persons/{person}', '200', null],
+            ['delete', '/units/{unit}', '200', null],
             ['post', '/units', '201', '#/components/schemas/UnitSummary'],
             ['put', '/persons/{person}', '200', '#/components/schemas/PersonProfile'],
             ['post', '/notifications/{id}/read', '200', null],
@@ -1004,23 +951,21 @@ class OpenApiSpecTest extends TestCase
             }
         }
 
-        $this->assertArrayHasKey('422', $paths['/todos']['post']['responses'] ?? []);
-        $this->assertArrayHasKey('422', $paths['/todos/{todo}']['put']['responses'] ?? []);
-        $this->assertArrayHasKey('422', $paths['/todos/{todo}/toggle-complete']['post']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/persons']['post']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/persons/{person}']['put']['responses'] ?? []);
+        $this->assertArrayHasKey('422', $paths['/units/{unit}']['put']['responses'] ?? []);
         $this->assertArrayHasKey('422', $paths['/units']['post']['responses'] ?? []);
     }
 
     /**
      * State-transition writes with no request body must not document one:
-     * toggle-complete and the notification read markers act on the path
-     * (and the caller) alone.
+     * the notification read markers act on the path (and the caller) alone.
      */
     public function test_bodyless_transition_writes_document_no_request_body(): void
     {
         $paths = $this->paths();
 
         foreach ([
-            ['post', '/todos/{todo}/toggle-complete'],
             ['post', '/notifications/{id}/read'],
             ['post', '/notifications/read-all'],
         ] as [$method, $path]) {
@@ -1041,7 +986,6 @@ class OpenApiSpecTest extends TestCase
     {
         $creates = [
             ['post', '/persons'],
-            ['post', '/todos'],
             ['post', '/units'],
         ];
 
@@ -1157,7 +1101,6 @@ class OpenApiSpecTest extends TestCase
         $mixed = [
             ['post', '/units'],
             ['put', '/units/{unit}'],
-            ['put', '/todos/{todo}'],
         ];
 
         foreach ($mixed as [$method, $path]) {
@@ -1171,7 +1114,6 @@ class OpenApiSpecTest extends TestCase
         $inlineMessageOnly = [
             ['delete', '/persons/{person}'],
             ['delete', '/units/{unit}'],
-            ['post', '/todos/{todo}/toggle-complete'],
         ];
 
         foreach ($inlineMessageOnly as [$method, $path]) {
@@ -1187,7 +1129,7 @@ class OpenApiSpecTest extends TestCase
         }
 
         // Query-window GETs document the validation 422.
-        foreach (['/hr/analytics/headcount-trend', '/hr/analytics/vacancy-trend', '/reports/todos'] as $path) {
+        foreach (['/hr/analytics/headcount-trend', '/hr/analytics/vacancy-trend'] as $path) {
             $this->assertSame(
                 '#/components/responses/ValidationError',
                 $paths[$path]['get']['responses']['422']['$ref'] ?? null,
@@ -1196,7 +1138,6 @@ class OpenApiSpecTest extends TestCase
         }
 
         // Validation-only operations stay on ValidationError.
-        $this->assertSame('#/components/responses/ValidationError', $paths['/todos']['post']['responses']['422']['$ref'] ?? null);
         $this->assertSame('#/components/responses/ValidationError', $paths['/persons']['post']['responses']['422']['$ref'] ?? null);
         $this->assertSame('#/components/responses/ValidationError', $paths['/login']['post']['responses']['422']['$ref'] ?? null);
     }

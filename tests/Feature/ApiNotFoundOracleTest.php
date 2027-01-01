@@ -6,11 +6,9 @@ use App\Http\Controllers\Api\HrStatsController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrgChartController;
 use App\Http\Controllers\Api\PersonController;
-use App\Http\Controllers\Api\TodoController;
 use App\Http\Controllers\Api\UnitController;
 use App\Models\Notification;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -33,7 +31,6 @@ use Tests\TestCase;
 covers(
     UnitController::class,
     PersonController::class,
-    TodoController::class,
     NotificationController::class,
     OrgChartController::class,
     HrStatsController::class,
@@ -101,21 +98,9 @@ class ApiNotFoundOracleTest extends TestCase
         );
     }
 
-    public function test_todo_show_out_of_scope_is_indistinguishable_from_missing(): void
-    {
-        [, $token] = $this->caller(['calendar'], ['todos:read']);
-        $foreignUnit = Unit::factory()->create();
-        $foreignTodo = Todo::factory()->create(['unit_id' => $foreignUnit->id]);
-
-        $this->assertSameGenericNotFound(
-            $this->apiGet("/api/todos/{$foreignTodo->id}", $token),
-            $this->apiGet('/api/todos/999999', $token),
-        );
-    }
-
     public function test_notification_mark_read_foreign_is_indistinguishable_from_missing(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['calendar']);
+        ['user' => $user] = $this->createUserWithUnit(['op-cache']);
         $token = $this->createApiToken($user, ['notifications:write']);
 
         $foreign = Notification::factory()->create(['is_read' => false]);
@@ -167,61 +152,6 @@ class ApiNotFoundOracleTest extends TestCase
         $response->assertNotFound()
             ->assertExactJson(['message' => 'Not Found']);
         $this->assertDatabaseMissing('persons', ['id' => $person->id]);
-    }
-
-    public function test_todo_update_locked_missing_branch_answers_pinned_422(): void
-    {
-        ['user' => $user, 'unit' => $ownUnit] = $this->createUserWithUnit(['calendar']);
-        $token = $this->createApiToken($user, ['todos:read', 'todos:write']);
-        $todo = Todo::factory()->create(['unit_id' => $ownUnit->id, 'user_id' => $user->id]);
-
-        $response = $this->deleteRowAfterBindingSelect(
-            'todos',
-            $todo->id,
-            fn () => $this->apiPut("/api/todos/{$todo->id}", ['title' => 'Edited after delete'], $token),
-        );
-
-        // Preserved contract: a todo deleted under the lock is a 422, and it
-        // is the same answer whatever the row held before it vanished.
-        $response->assertStatus(422)
-            ->assertExactJson(['message' => 'Todo no longer exists.']);
-        $this->assertDatabaseMissing('todos', ['id' => $todo->id]);
-    }
-
-    public function test_todo_toggle_locked_missing_branch_answers_pinned_422(): void
-    {
-        ['user' => $user, 'unit' => $ownUnit] = $this->createUserWithUnit(['calendar']);
-        $token = $this->createApiToken($user, ['todos:read', 'todos:write']);
-        $todo = Todo::factory()->create(['unit_id' => $ownUnit->id, 'user_id' => $user->id]);
-
-        $response = $this->deleteRowAfterBindingSelect(
-            'todos',
-            $todo->id,
-            fn () => $this->apiPost("/api/todos/{$todo->id}/toggle-complete", [], $token),
-        );
-
-        $response->assertStatus(422)
-            ->assertExactJson(['message' => 'Todo no longer exists.']);
-        $this->assertDatabaseMissing('todos', ['id' => $todo->id]);
-    }
-
-    public function test_todo_destroy_locked_missing_branch_stays_idempotent(): void
-    {
-        ['user' => $user, 'unit' => $ownUnit] = $this->createUserWithUnit(['calendar']);
-        $token = $this->createApiToken($user, ['todos:read', 'todos:write']);
-        $todo = Todo::factory()->create(['unit_id' => $ownUnit->id, 'user_id' => $user->id]);
-
-        $response = $this->deleteRowAfterBindingSelect(
-            'todos',
-            $todo->id,
-            fn () => $this->apiDelete("/api/todos/{$todo->id}", $token),
-        );
-
-        // Already gone is the destroy goal state: idempotent success, the
-        // same answer a completed delete gives.
-        $response->assertOk()
-            ->assertExactJson(['success' => true, 'message' => 'Todo deleted successfully']);
-        $this->assertDatabaseMissing('todos', ['id' => $todo->id]);
     }
 
     private function deleteRowAfterBindingSelect(string $table, int $id, \Closure $request): TestResponse

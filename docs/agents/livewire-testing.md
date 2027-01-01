@@ -172,13 +172,11 @@ write/auth risk list, which is why #2048 does not add decorative tests to them.
 | `reports.advanced` | 11 | 32 | 1 |
 | `reports.map-no-boundary` | 4 | 13 | 1 |
 | `reports.persons` | 5 | 26 | 1 |
-| `reports.todos` | 5 | 30 | 1 |
 | `reports.units` | 6 | 14 | 1 |
 | `roles.index` | 8 | 26 | 18 |
 | `search.index` | 4 | 17 | 0 |
 | `select-context` | 3 | 4 | 0 |
 | `settings.index` | 9 | 21 | 2 |
-| `todo.todo` | 13 | 83 | 53 |
 | `tools.tools` | 4 | 25 | 15 |
 | `unit.tree` | 10 | 41 | 2 |
 | `units.chart` | 7 | 23 | 1 |

@@ -3,7 +3,6 @@
 use App\Exceptions\BackupValidationException;
 use App\Models\MaintenanceSchedule;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -21,8 +20,8 @@ uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class, Int
 
 /**
  * Seed a small but REAL graph: a unit tree, a person in a unit, a user
- * bound to that person, a todo and a maintenance schedule, and the rows
- * that hang on them. The full restore has to empty all 24 tables and fill
+ * bound to that person and a maintenance schedule, and the rows
+ * that hang on them. The full restore has to empty all 22 tables and fill
  * them again —
  * with the foreign keys switched on — so the graph is what proves the
  * ordering.
@@ -63,9 +62,6 @@ function seedBackupGraph(): array
         'updated_at' => now(),
     ]);
 
-    $todo = Todo::factory()->create(['unit_id' => $childUnit->id]);
-    DB::table('todos')->where('id', $todo->id)->update(['user_id' => $user->id]);
-
     $schedule = MaintenanceSchedule::create([
         'id' => 2001,
         'unit_id' => $childUnit->id,
@@ -78,9 +74,9 @@ function seedBackupGraph(): array
     DB::table('activity_logs')->insert([
         'user_id' => $user->id,
         'type' => 'created',
-        'subject_type' => Todo::class,
-        'subject_id' => $todo->id,
-        'description' => 'وظیفه ساخته شد',
+        'subject_type' => MaintenanceSchedule::class,
+        'subject_id' => $schedule->id,
+        'description' => 'زمان‌بندی ساخته شد',
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -88,21 +84,12 @@ function seedBackupGraph(): array
     DB::table('notifications')->insert([
         'id' => (string) Str::uuid(),
         'user_id' => $user->id,
-        'type' => 'todo_assigned',
-        'title' => 'وظیفه جدید',
-        'body' => 'یک وظیفه جدید دارید',
+        'type' => 'maintenance_due',
+        'title' => 'سررسید نگهداری',
+        'body' => 'یک برنامه نگهداری سررسید شده است',
         'icon' => 'o-bell',
         'color' => 'text-info',
         'is_read' => false,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-
-    DB::table('daily_reports')->insert([
-        'unit_id' => $childUnit->id,
-        'report_date' => now()->toDateString(),
-        'summary' => 'گزارش روزانه',
-        'generated_by' => $user->id,
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -113,7 +100,6 @@ function seedBackupGraph(): array
         'childUnit' => $childUnit,
         'person' => $person,
         'user' => $user,
-        'todo' => $todo,
         'schedule' => $schedule,
     ];
 }
@@ -127,7 +113,7 @@ test('a full backup restores every table without a foreign key error', function 
     $result = app(RestoreService::class)->restoreArchive($archive->path);
 
     expect($result->full)->toBeTrue();
-    expect($result->tables)->toHaveCount(24);
+    expect($result->tables)->toHaveCount(22);
 
     // Every table holds exactly what the file carried.
     foreach ($manifest['tables'] as $entry) {
@@ -138,11 +124,9 @@ test('a full backup restores every table without a foreign key error', function 
     expect(DB::table('users')->where('id', 1001)->where('n_code', '1234567890')->count())->toBe(1);
     expect(DB::table('persons')->where('n_code', '1234567890')->count())->toBe(1);
     expect(DB::table('maintenance_schedules')->where('id', 2001)->count())->toBe(1);
-    expect(DB::table('todos')->where('user_id', 1001)->count())->toBe(1);
     expect(DB::table('user_units')->where('user_id', 1001)->count())->toBe(1);
     expect(DB::table('notifications')->where('user_id', 1001)->count())->toBe(1);
     expect(DB::table('activity_logs')->where('user_id', 1001)->count())->toBe(1);
-    expect(DB::table('daily_reports')->where('generated_by', 1001)->count())->toBe(1);
 });
 
 test('a full restore drops the rows that were written after the backup', function () {
@@ -173,7 +157,7 @@ test('an archive that carries only some tables is refused as a full backup', fun
     $entries = $this->backupZipEntries($archive->path);
 
     // Two tables make the archive a FULL backup — but a full backup has to
-    // carry all 24 of them. The name carries a random suffix: the backup
+    // carry all 22 of them. The name carries a random suffix: the backup
     // directory is shared by the parallel test workers, and a fixed name
     // would let one worker overwrite another one's archive.
     $partial = $this->backupMakeZip(
@@ -243,16 +227,16 @@ test('a full restore leaves the sequences ready for the next create', function (
 test('a full restore inserts a table larger than one chunk', function () {
     $graph = seedBackupGraph();
 
-    // Put 3,000 todo rows in the database through the per-table restore,
+    // Put 3,000 activity-log rows in the database through the per-table restore,
     // then back the whole database up and restore it again: the full writer
     // must batch the bind parameters.
     app(RestoreService::class)->restoreArchive($this->backupMakeGeneratedZip(
-        storage_path('app/private/backup/full-wide-todos-'.Str::random(8).'.zip'),
-        'todos',
+        storage_path('app/private/backup/full-wide-activity-logs-'.Str::random(8).'.zip'),
+        'activity_logs',
         3_000,
     ));
 
-    expect(DB::table('todos')->count())->toBe(3_000);
+    expect(DB::table('activity_logs')->count())->toBe(3_000);
 
     $archive = app(BackupService::class)->exportAll();
     $manifest = $this->backupZipJson($archive->path, 'manifest.json');
@@ -262,14 +246,14 @@ test('a full restore inserts a table larger than one chunk', function () {
 
     expect($result->full)->toBeTrue();
     expect($result->rowCount)->toBe($expectedRows);
-    expect(DB::table('todos')->count())->toBe(3_000);
+    expect(DB::table('activity_logs')->count())->toBe(3_000);
 
     // The graph is back, in one piece.
     expect(DB::table('users')->where('id', 1001)->count())->toBe(1);
     expect(DB::table('maintenance_schedules')->where('id', $graph['schedule']->id)->count())->toBe(1);
     expect(DB::table('activity_logs')
         ->where('user_id', 1001)
-        ->count())->toBe(1);
+        ->count())->toBe(3_000);
 });
 
 test('a full restore refuses an archive whose table rows do not match the manifest count', function () {
@@ -325,7 +309,7 @@ test('a full restore accepts an older manifest without per-table row counts', fu
     $result = app(RestoreService::class)->restoreArchive($legacy);
 
     expect($result->full)->toBeTrue();
-    expect($result->tables)->toHaveCount(24);
+    expect($result->tables)->toHaveCount(22);
     expect(DB::table('users')->where('id', 1001)->count())->toBe(1);
 });
 

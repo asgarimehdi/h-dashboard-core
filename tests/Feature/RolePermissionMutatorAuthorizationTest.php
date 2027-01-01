@@ -236,7 +236,7 @@ test('cleanActivities is refused after manage_users is revoked', function () {
         ActivityLog::create([
             'user_id' => $user->id,
             'type' => 'test',
-            'subject_type' => 'todo',
+            'subject_type' => 'maintenance_schedule',
             'subject_id' => 1,
             'description' => 'گزارش قدیمی ۸۹۲',
         ]);
@@ -297,7 +297,6 @@ test('the mutator permission matches the page gate permission', function () {
         'resources/views/livewire/kargozini/tahsil.blade.php' => 'kargozini',
         'resources/views/livewire/kargozini/semat.blade.php' => 'kargozini',
         'resources/views/livewire/kargozini/radif.blade.php' => 'kargozini',
-        'resources/views/livewire/todo/todo.blade.php' => 'calendar',
         'resources/views/livewire/kargozini/person.blade.php' => 'manage_personnel',
     ];
 
@@ -326,7 +325,6 @@ test('AuthorizationException is not swallowed by the delete handlers', function 
         'resources/views/livewire/kargozini/tahsil.blade.php',
         'resources/views/livewire/kargozini/semat.blade.php',
         'resources/views/livewire/kargozini/radif.blade.php',
-        'resources/views/livewire/todo/todo.blade.php',
     ] as $file) {
         $contents = file_get_contents(base_path($file));
         $this->assertIsString($contents);

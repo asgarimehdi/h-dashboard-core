@@ -8,7 +8,7 @@
 
 ## E2E Testing (Playwright)
 
-**49 spec files** in `tests/e2e/` (`find tests/e2e -name '*.spec.ts' | wc -l`) — **48 on an ordinary PR**, because `theme/sweep-35.spec.ts` is ignored unless `SWEEP_35=1` (`playwright.config.ts:21`). For the test total run `npx playwright test --list` under a live e2e env — a static `test(` grep undercounts loop-generated suites, and the list needs the run-state env, so no absolute test count is recorded here. Covers auth, navigation, RBAC, CRUD for users/personnel/units, todo/calendar, maintenance, reports, GIS maps, dashboard, settings, search, activity log, tools, org chart, notifications and backup.
+**49 spec files** in `tests/e2e/` (`find tests/e2e -name '*.spec.ts' | wc -l`) — **48 on an ordinary PR**, because `theme/sweep-35.spec.ts` is ignored unless `SWEEP_35=1` (`playwright.config.ts:21`). For the test total run `npx playwright test --list` under a live e2e env — a static `test(` grep undercounts loop-generated suites, and the list needs the run-state env, so no absolute test count is recorded here. Covers auth, navigation, RBAC, CRUD for users/personnel/units, maintenance, reports, GIS maps, dashboard, settings, search, activity log, tools, org chart, notifications and backup.
 
 > CI runs the suite in the `e2e-1`/`e2e-2`/`e2e-3` shards of `.github/workflows/test.yml` — **blocking since #867** (the old informational ramp and its counter history are recorded in the job comments).
 

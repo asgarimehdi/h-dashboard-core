@@ -466,15 +466,15 @@ it('stops before any delete when out-of-run rows reference fixture resources', f
     DB::table('notifications')->insert([
         'id' => $notificationId,
         'user_id' => $accountId,
-        'type' => 'todo_assigned',
+        'type' => 'system_notice',
         'title' => 'External notification',
         'created_at' => now(),
         'updated_at' => now(),
     ]);
-    $todoId = DB::table('todos')->insertGetId([
-        'title' => 'External todo',
-        'start_at' => now(),
+    $populationId = DB::table('unit_populations')->insertGetId([
         'unit_id' => $unitId,
+        'year' => 1999,
+        'population' => 1,
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -491,17 +491,17 @@ it('stops before any delete when out-of-run rows reference fixture resources', f
     ])
         ->expectsOutputToContain('External rows reference fixture resources from this Run; refusing to delete any resource.')
         ->expectsOutputToContain('notifications')
-        ->expectsOutputToContain('todos')
+        ->expectsOutputToContain('unit_populations')
         ->assertExitCode(1);
 
     expect(cleanupCommandWriteQueries($queries))->toBe([])
         ->and(DB::table('notifications')->where('id', $notificationId)->exists())->toBeTrue()
-        ->and(DB::table('todos')->where('id', $todoId)->exists())->toBeTrue();
+        ->and(DB::table('unit_populations')->where('id', $populationId)->exists())->toBeTrue();
     cleanupCommandAssertManifestResourcesExist($run['manifest'], true);
     expect($registry->get($run['run_id'])['status'])->toBe('prepared');
 
     DB::table('notifications')->where('id', $notificationId)->delete();
-    DB::table('todos')->where('id', $todoId)->delete();
+    DB::table('unit_populations')->where('id', $populationId)->delete();
 
     $queries = [];
     $this->artisan('contract-fixtures:cleanup', [

@@ -25,7 +25,7 @@ class SendNotificationJobTest extends TestCase
             'Mention body',
             'at-sign',
             'text-blue-500',
-            '/todo'
+            '/dashboard'
         );
 
         $this->assertDatabaseHas('notifications', [

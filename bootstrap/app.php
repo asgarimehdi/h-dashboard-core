@@ -75,25 +75,24 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Issue #1692: the download removes its archive once it is sent, so any
         // archive still here is a leftover from a killed worker. 05:00 clears
-        // them daily, between archival and report generation.
+        // them daily, after archival.
         $schedule->command('backup:prune-archives')->dailyAt('05:00')->withoutOverlapping(60);
 
         // #2056: creation used to be manual-only while pruning was already
         // scheduled. 02:00 keeps it clear of the 04:00/04:30 weekly jobs and
         // the 05:00 sweep; it writes into backup/scheduled, which the sweep
         // cannot reach (non-recursive glob). 120 minutes matches the other
-        // dailies and exceeds a full 32-table export.
+        // dailies and exceeds a full registry export.
         $schedule->command('backup:create')->dailyAt('02:00')->withoutOverlapping(120);
 
         // #1759: a failed import now keeps its sheet for diagnosis; this bounds
-        // how long it lives. 05:15 sits between archival cleanup and report
-        // generation.
+        // how long it lives. 05:15 sits after archival cleanup.
         $schedule->command('imports:prune-sheets')->dailyAt('05:15')->withoutOverlapping(60);
 
         // #1820: /api/login mints a token on every call and no prior token is
         // revoked, so guard-expired rows accumulated in personal_access_tokens.
-        // 05:30 sits between imports:prune-sheets (05:15) and
-        // reports:generate-daily (06:00). Sanctum keeps its default 24h grace,
+        // 05:30 sits after imports:prune-sheets (05:15). Sanctum keeps its
+        // default 24h grace,
         // so a row is removed once created_at passes expiration+24h (48h with
         // the default 1440-minute token lifetime).
         $schedule->command('sanctum:prune-expired')->dailyAt('05:30')->withoutOverlapping(60);
@@ -101,21 +100,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // #2348: failed_jobs stores the full serialized payload plus exception
         // text (which may contain personal data), so it cannot grow forever.
         // Keep a 7-day (168h) window for inspection and prune daily at 05:45,
-        // between the 05:30 Sanctum prune and 06:00 report generation.
+        // after the 05:30 Sanctum prune.
         $schedule->command('queue:prune-failed', ['--hours' => 168])
             ->dailyAt('05:45')
             ->withoutOverlapping(60);
-
-        // Report generation — daily at 06:00 Tehran time
-        // Issue #1021: withoutOverlapping() so a slow run cannot stack on the
-        // next one. This stays a command rather
-        // than `->job(new GenerateDailyReportsJob)`: the job's queue connection
-        // is already pinned (#1010), but `redis-reports` is consumed only by the
-        // documented reports worker (install-guid.md §11), so a deployment with
-        // just the default worker would never run it.
-        $schedule->command('reports:generate-daily')
-            ->dailyAt('06:00')
-            ->withoutOverlapping(120);
 
         // Issue #2333: evaluate config/monitoring.php thresholds and write the
         // scheduler heartbeat row. Every five minutes keeps the stale-heartbeat

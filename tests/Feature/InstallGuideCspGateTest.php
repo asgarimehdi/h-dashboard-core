@@ -131,7 +131,7 @@ class InstallGuideCspGateTest extends TestCase
     {
         $section = $this->goLiveSection();
 
-        foreach (['/login', '/dashboard', '/hr-dashboard', '/todo'] as $page) {
+        foreach (['/login', '/dashboard', '/hr-dashboard', '/units'] as $page) {
             $this->assertStringContainsString($page, $section, "the soak must walk {$page}");
         }
 

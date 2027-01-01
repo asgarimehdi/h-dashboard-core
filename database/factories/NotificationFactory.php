@@ -17,7 +17,7 @@ class NotificationFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'type' => fake()->randomElement(['todo_assigned', 'maintenance_due', 'system_notice']),
+            'type' => fake()->randomElement(['maintenance_due', 'system_notice']),
             'title' => fake()->sentence(4),
             'body' => fake()->optional(0.8)->sentence(8),
             'icon' => fake()->randomElement(['o-bell', 'o-check', 'o-information-circle']),

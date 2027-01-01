@@ -24,16 +24,6 @@
 
     <div class="border-t border-base-200 pt-6">
         <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-calendar-days" class="w-5 h-5 text-warning" />
-            وظایف
-        </h4>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="badge badge-outline">calendar</span> <span class="text-base-content/70">تقویم کارها (وظایف)</span>
-        </div>
-    </div>
-
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
             <x-icon name="o-user-group" class="w-5 h-5 text-success" />
             پرسنل، کارگزینی و سازمان
         </h4>

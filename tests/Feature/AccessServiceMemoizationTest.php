@@ -135,7 +135,7 @@ class AccessServiceMemoizationTest extends TestCase
     {
         // #2339: the activity feed is manage_users-gated; grant it so this
         // render exercises every dashboard accessor, including the feed.
-        $result = $this->createUserWithUnit(['calendar', 'organization', 'manage_users']);
+        $result = $this->createUserWithUnit(['op-cache', 'organization', 'manage_users']);
         $this->actingAs($result['user']);
 
         $this->recordCacheReads();

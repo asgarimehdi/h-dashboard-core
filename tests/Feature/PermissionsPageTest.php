@@ -144,7 +144,7 @@ test('#1921: a non-admin can delete an unassigned permission', function () {
 });
 
 test('#1921: a non-admin cannot rename a permission it does not hold', function () {
-    ['user' => $actor] = $this->createUserWithUnit(['manage_roles', 'calendar']);
+    ['user' => $actor] = $this->createUserWithUnit(['manage_roles', 'op-cache']);
     $permission = Permission::findByName('manage_maintenance');
 
     Livewire::actingAs($actor)->test('permissions/index')
@@ -160,36 +160,36 @@ test('#1921: a non-admin cannot rename a permission it does not hold', function 
 });
 
 test('#1921: a non-admin cannot rename its own permission into a gate it does not hold', function () {
-    ['user' => $actor] = $this->createUserWithUnit(['manage_roles', 'calendar']);
+    ['user' => $actor] = $this->createUserWithUnit(['manage_roles', 'op-cache']);
 
     // Simulate the freed name: the pivot is keyed by permission id, so deleting
     // the seeded `organization` row directly is what the attack does first.
     Permission::findByName('organization')->delete();
 
-    $calendar = Permission::findByName('calendar');
+    $opCache = Permission::findByName('op-cache');
 
     Livewire::actingAs($actor)->test('permissions/index')
-        ->call('editPermission', $calendar->id)
+        ->call('editPermission', $opCache->id)
         ->set('name', 'organization')
         ->call('updatePermission')
         ->assertForbidden();
 
-    $this->assertDatabaseHas('permissions', ['id' => $calendar->id, 'name' => 'calendar']);
+    $this->assertDatabaseHas('permissions', ['id' => $opCache->id, 'name' => 'op-cache']);
     $this->assertDatabaseMissing('permissions', ['name' => 'organization']);
 });
 
 test('#1921: an admin can delete and rename a non-critical permission', function () {
     ['user' => $admin] = $this->createUserWithUnit(['manage_roles'], 'admin');
 
-    $calendar = Permission::findByName('calendar');
+    $opCache = Permission::findByName('op-cache');
 
     Livewire::actingAs($admin)->test('permissions/index')
-        ->call('editPermission', $calendar->id)
-        ->set('name', 'calendarrenamed')
+        ->call('editPermission', $opCache->id)
+        ->set('name', 'op-cacherenamed')
         ->call('updatePermission')
         ->assertHasNoErrors();
 
-    $this->assertDatabaseHas('permissions', ['id' => $calendar->id, 'name' => 'calendarrenamed']);
+    $this->assertDatabaseHas('permissions', ['id' => $opCache->id, 'name' => 'op-cacherenamed']);
 
     $organization = Permission::findByName('organization');
 
@@ -266,41 +266,41 @@ test('#2075: a permission rename is blocked without confirmation and applied wit
     Session::forget('auth.password_confirmed_at');
 
     ['user' => $admin] = $this->createUserWithUnit(['manage_roles'], 'admin');
-    $calendar = Permission::findByName('calendar');
+    $opCache = Permission::findByName('op-cache');
 
     Livewire::actingAs($admin)->test('permissions/index')
-        ->call('editPermission', $calendar->id)
-        ->set('name', 'calendarrenamed')
+        ->call('editPermission', $opCache->id)
+        ->set('name', 'op-cacherenamed')
         ->call('updatePermission')
         ->assertSet('showPasswordConfirmModal', true);
 
-    $this->assertDatabaseHas('permissions', ['id' => $calendar->id, 'name' => 'calendar']);
+    $this->assertDatabaseHas('permissions', ['id' => $opCache->id, 'name' => 'op-cache']);
 
     Livewire::actingAs($admin)->test('permissions/index')
-        ->call('editPermission', $calendar->id)
-        ->set('name', 'calendarrenamed')
+        ->call('editPermission', $opCache->id)
+        ->set('name', 'op-cacherenamed')
         ->set('confirmPassword', 'password')
         ->call('updatePermission')
         ->assertHasNoErrors();
 
-    $this->assertDatabaseHas('permissions', ['id' => $calendar->id, 'name' => 'calendarrenamed']);
+    $this->assertDatabaseHas('permissions', ['id' => $opCache->id, 'name' => 'op-cacherenamed']);
 });
 
 test('#2075: a label-only permission edit is not gated', function () {
     Session::forget('auth.password_confirmed_at');
 
     ['user' => $admin] = $this->createUserWithUnit(['manage_roles'], 'admin');
-    $calendar = Permission::findByName('calendar');
+    $opCache = Permission::findByName('op-cache');
 
     Livewire::actingAs($admin)->test('permissions/index')
-        ->call('editPermission', $calendar->id)
+        ->call('editPermission', $opCache->id)
         ->set('label', 'برچسب تازه')
         ->call('updatePermission')
         ->assertHasNoErrors()
         ->assertSet('showPasswordConfirmModal', false);
 
-    expect($calendar->fresh()->label)->toBe('برچسب تازه');
-    expect($calendar->fresh()->name)->toBe('calendar');
+    expect($opCache->fresh()->label)->toBe('برچسب تازه');
+    expect($opCache->fresh()->name)->toBe('op-cache');
 });
 
 test('#2075: deleting a permission is not gated', function () {

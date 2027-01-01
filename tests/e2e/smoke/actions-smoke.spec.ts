@@ -1,4 +1,4 @@
-import { test, expect, login, waitForLivewire, waitForToast } from '../shared/fixtures';
+import { test, expect, login, waitForLivewire } from '../shared/fixtures';
 
 /**
  * Action smoke suite — the main journeys, end to end.
@@ -20,7 +20,7 @@ import { test, expect, login, waitForLivewire, waitForToast } from '../shared/fi
  *   internals, so a passing test means the action really landed.
  * - No `networkidle` on map pages — Leaflet keeps fetching tiles, so the
  *   network never goes idle (see unit-map-boundary.spec.ts).
- * - Mutating tests (maintenance create, todo create, units-map save) use
+ * - Mutating tests (maintenance create, units-map save) use
  *   timestamped titles / fresh seeded data; the E2E DB is wiped every run.
  */
 
@@ -29,9 +29,7 @@ const DASHBOARD_STATS = [
   'پرسنل',
   'واحدها',
   'نقش‌ها',
-  'کل وظایف',
-  'در انتظار',
-  'انجام شده',
+  'فعالیت کل',
 ];
 
 test.describe('smoke — main journeys (actions, not just loads)', () => {
@@ -131,16 +129,16 @@ test.describe('smoke — main journeys (actions, not just loads)', () => {
     await expect(page.locator('body')).toContainText(title);
   });
 
-  test('todo report status filter reacts', async ({ page }) => {
-    await page.goto('/reports/todos');
+  test('persons report unit filter reacts', async ({ page }) => {
+    await page.goto('/reports/persons');
     await page.waitForLoadState('networkidle');
 
-    await expect(page.locator('body')).toContainText('گزارش وظایف');
+    await expect(page.locator('body')).toContainText('گزارش پرسنل');
     const filterUpdate = waitForLivewire(page);
-    await page.locator('select[wire\\:model\\.live="statusFilter"]').selectOption('completed');
+    await page.locator('select[wire\\:model\\.live="selectedUnitId"]').selectOption({ index: 1 });
     await filterUpdate;
-    await expect(page.locator('select[wire\\:model\\.live="statusFilter"]')).toHaveValue('completed');
-    await expect(page.locator('body')).toContainText('تکمیل شده');
+    await expect(page.locator('select[wire\\:model\\.live="selectedUnitId"]')).not.toHaveValue('');
+    await expect(page.locator('body')).toContainText('کل پرسنل');
   });
 
   test('units search narrows the list', async ({ page }) => {
@@ -154,43 +152,6 @@ test.describe('smoke — main journeys (actions, not just loads)', () => {
     await page.locator('input[wire\\:model\\.live\\.debounce="search"]').fill('zzz-no-such-unit-zzz');
     await searchUpdate;
     await expect(page.locator('.mary-table-pagination')).not.toHaveText(totalBefore);
-  });
-
-  test('todo create via modal shows a success toast', async ({ page }) => {
-    await page.goto('/todo');
-    await page.waitForLoadState('networkidle');
-
-    await page.getByRole('button', { name: 'تسک جدید' }).click();
-    await page.locator('input[wire\\:model="title"]').fill('تست اسمک تسک');
-    await page.waitForTimeout(500);
-
-    // The start-date input is readonly (Jalali picker): set the value via JS
-    // and dispatch the events wire:model.live listens to.
-    const startDateInput = page.locator('input[data-jdp]').first();
-    const dateUpdate = waitForLivewire(page);
-    await startDateInput.evaluate((el) => {
-      const input = el as HTMLInputElement;
-      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value',
-      )!.set!;
-      nativeInputValueSetter.call(input, '1405/07/01');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await dateUpdate;
-
-    await page.locator('input[type="time"]').first().fill('09:00');
-    const save = waitForLivewire(page);
-    // #2081: FullCalendar v7 renders events as `role="button"`, so an event
-    // title containing «ذخیره» collides with an unscoped `getByRole` (its
-    // string match is substring-based). Scope the modal control.
-    await page
-      .locator('dialog[open]')
-      .getByRole('button', { name: 'ذخیره', exact: true })
-      .click();
-    await save;
-    await waitForToast(page, 'با موفقیت ذخیره شد');
   });
 
   test('global search finds the admin user', async ({ page }) => {
@@ -219,19 +180,19 @@ test.describe('smoke — main journeys (actions, not just loads)', () => {
     });
   });
 
-  test('sidebar navigate swaps to the todo calendar without a reload', async ({ page }) => {
+  test('sidebar navigate swaps to global search without a reload', async ({ page }) => {
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
 
-    await page.locator('.drawer-side a[href="/todo"]').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('.drawer-side a[href="/search"]').waitFor({ state: 'visible', timeout: 10000 });
     await page.evaluate(() => {
       (window as unknown as { __smoke?: number }).__smoke = 1;
     });
-    await page.locator('.drawer-side a[href="/todo"]').click();
-    await page.waitForURL('**/todo');
+    await page.locator('.drawer-side a[href="/search"]').click();
+    await page.waitForURL('**/search');
     // A surviving marker proves a Livewire navigate swap, not a full reload.
     const marker = await page.evaluate(() => (window as unknown as { __smoke?: number }).__smoke);
     expect(marker).toBe(1);
-    await expect(page.getByRole('button', { name: 'تسک جدید' })).toBeVisible();
+    await expect(page.locator('input[placeholder^="حداقل"]')).toBeVisible();
   });
 });

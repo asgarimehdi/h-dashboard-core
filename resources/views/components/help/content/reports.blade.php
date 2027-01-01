@@ -5,7 +5,7 @@
             گزارش‌ها و آنالیتیکس
         </h4>
         <p class="text-sm text-base-content/70 leading-relaxed">
-            گزارش‌های آماری و بصری برای نظارت بر عملکرد واحدها، وظایف و پرسنل.
+            گزارش‌های آماری و بصری برای نظارت بر عملکرد واحدها و پرسنل.
         </p>
     </div>
 
@@ -19,18 +19,6 @@
             <li>توزیع نوع واحدها (بیمارستان، مرکز درمانی، دفاتر، ...)</li>
             <li>نمودار میله‌ای و دایره‌ای تعاملی</li>
             <li>نمایش روی نقشه با مرزها</li>
-        </ul>
-    </div>
-
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-calendar-days" class="w-5 h-5 text-success" />
-            گزارش وظایف
-        </h4>
-        <ul class="space-y-1 text-sm text-base-content/70 list-disc list-inside">
-            <li>نرخ تکمیل وظایف در واحدها</li>
-            <li>وظایف معوق و در انتظار</li>
-            <li>روند روزانه و توزیع وظایف بر اساس واحد</li>
         </ul>
     </div>
 

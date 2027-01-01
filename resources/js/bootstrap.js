@@ -6,7 +6,6 @@ import { registerAppComponents } from './app-components';
 import { registerMaryComponents } from './mary-components';
 import { setupPageScripts } from './page-scripts';
 import { setupReportCharts } from './report-charts';
-import { setupTodoCalendar } from './todo-calendar';
 import { setupDashboardCharts } from './dashboard-charts';
 import { setupMapLayers } from './map-layers';
 import { registerAuthBanner } from './api-fetch';
@@ -41,6 +40,5 @@ document.addEventListener('alpine:init', () => {
   setupMapLayers();
   setupPageScripts();
   setupReportCharts();
-  setupTodoCalendar();
   setupDashboardCharts();
 });

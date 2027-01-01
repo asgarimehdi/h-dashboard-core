@@ -2,10 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\Todo;
+use App\Models\Person;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Morilog\Jalali\Jalalian;
 use Tests\Support\Concerns\InteractsWithTestSetup;
@@ -17,7 +18,7 @@ use Tests\TestCase;
  * A daily trend clipped with `ORDER BY day ASC` + `LIMIT 30` returns the
  * *oldest* 30 days, so recent days are missing from the chart entirely; and
  * report pages that group the whole history render a different chart than
- * the same data clipped to the picked window. The advanced todos report is
+ * the same data clipped to the picked window. The advanced persons report is
  * the surviving daily-series surface these pins run against.
  */
 class ReportsDailyWindowTest extends TestCase
@@ -33,44 +34,55 @@ class ReportsDailyWindowTest extends TestCase
     }
 
     /**
-     * A todo pinned to one day: `end_at` equals `start_at` so the advanced
-     * report's overlap filter cannot leak it into a later range.
+     * A report actor whose own person row is backdated out of every window
+     * under test, so only the fixture persons are counted.
      */
-    protected function createTodoAt($user, string $title, \DateTimeInterface $day): Todo
+    protected function createReportUser()
     {
-        return Todo::create([
-            'title' => $title,
-            'unit_id' => $user->units()->first()->id,
-            'is_completed' => false,
-            'start_at' => $day,
-            'end_at' => $day,
+        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
+        DB::table('persons')->where('n_code', $user->n_code)
+            ->update(['created_at' => now()->subYears(2), 'updated_at' => now()->subYears(2)]);
+        $this->actingAs($user);
+
+        return $user;
+    }
+
+    /**
+     * A person pinned to one day through `created_at`, the advanced
+     * persons report's date column.
+     */
+    protected function createPersonAt($user, \DateTimeInterface $day): Person
+    {
+        return Person::factory()->create([
+            'u_id' => $user->units()->first()->id,
+            'created_at' => $day,
+            'updated_at' => $day,
         ]);
     }
 
     /**
-     * The advanced todos by-day series over an explicit range.
+     * The advanced persons by-day series over an explicit range.
      *
      * @return list<array{day: string, count: int}>
      */
     protected function advancedByDay(\DateTimeInterface $from, \DateTimeInterface $to): array
     {
         $component = Livewire::test('reports.advanced')
-            ->set('reportType', 'todos')
+            ->set('reportType', 'persons')
             ->set('dateFrom', Jalalian::fromCarbon($from)->format('Y/m/d'))
             ->set('dateTo', Jalalian::fromCarbon($to)->format('Y/m/d'));
 
         return $component->instance()->chartPayload()['byDay'];
     }
 
-    public function test_advanced_todos_chart_shows_the_most_recent_days_not_the_oldest(): void
+    public function test_advanced_persons_chart_shows_the_most_recent_days_not_the_oldest(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
         // 40 distinct days: more than the 30-day window, so a LIMIT applied
         // before the ORDER BY would keep the wrong end of the range.
         for ($i = 0; $i < 40; $i++) {
-            $this->createTodoAt($user, 'TREND-'.$i, now()->subDays(39 - $i)->startOfDay()->addHours(9));
+            $this->createPersonAt($user, now()->subDays(39 - $i)->startOfDay()->addHours(9));
         }
 
         $byDay = $this->advancedByDay(now()->subDays(29), now());
@@ -93,13 +105,12 @@ class ReportsDailyWindowTest extends TestCase
         );
     }
 
-    public function test_advanced_todos_chart_keeps_ascending_display_order(): void
+    public function test_advanced_persons_chart_keeps_ascending_display_order(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
-        $this->createTodoAt($user, 'OLD', now()->subDays(5)->startOfDay());
-        $this->createTodoAt($user, 'NEW', now()->startOfDay());
+        $this->createPersonAt($user, now()->subDays(5)->startOfDay());
+        $this->createPersonAt($user, now()->startOfDay());
 
         Cache::flush();
         $byDay = $this->advancedByDay(now()->subDays(29), now());
@@ -112,48 +123,37 @@ class ReportsDailyWindowTest extends TestCase
         }
 
         $this->assertSame($expected, array_column($byDay, 'day'), 'oldest first, so the line reads left to right');
-        $this->assertSame(1, $byDay[24]['count'], 'the 5-days-ago todo sits in its own slot');
-        $this->assertSame(1, $byDay[29]['count'], 'today holds the newest todo');
+        $this->assertSame(1, $byDay[24]['count'], 'the 5-days-ago person sits in its own slot');
+        $this->assertSame(1, $byDay[29]['count'], 'today holds the newest person');
         $this->assertSame(2, array_sum(array_column($byDay, 'count')));
     }
 
-    public function test_advanced_todos_chart_includes_days_without_todos_as_zero(): void
+    public function test_advanced_persons_chart_includes_days_without_persons_as_zero(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
-        $this->createTodoAt($user, 'ONE', now()->startOfDay());
+        $this->createPersonAt($user, now()->startOfDay());
 
         Cache::flush();
         $byDay = $this->advancedByDay(now()->subDays(29), now());
         $counts = array_column($byDay, 'count');
 
         $this->assertCount(30, $byDay, 'every day in the window has a slot');
-        $this->assertSame(1, array_sum($counts), 'only the one real todo is counted');
-        $this->assertContains(0, $counts, 'a day with no todos is a zero, not a gap');
+        $this->assertSame(1, array_sum($counts), 'only the one real person is counted');
+        $this->assertContains(0, $counts, 'a day with no persons is a zero, not a gap');
         $this->assertSame(29, count(array_keys($counts, 0, true)), 'the other 29 days are zero');
     }
 
-    public function test_reports_todos_by_day_fills_empty_days_over_the_chosen_range(): void
+    public function test_reports_advanced_by_day_fills_empty_days_over_a_future_ending_range(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
         $from = now()->subDays(6);
         $to = now()->addDays(1);
 
-        // end_at is set so this fixture pins the dated case; since #1792 the
-        // page's "to" filter also keeps todos with no due date (open-ended,
-        // not out of range).
-        Todo::create([
-            'title' => 'یک',
-            'unit_id' => $user->units()->first()->id,
-            'is_completed' => false,
-            'start_at' => now()->startOfDay(),
-            'end_at' => now()->startOfDay(),
-        ]);
+        $this->createPersonAt($user, now()->startOfDay());
 
-        $component = Livewire::test('reports.todos')
+        $component = Livewire::test('reports.advanced')
             ->set('dateFrom', Jalalian::fromCarbon($from)->format('Y/m/d'))
             ->set('dateTo', Jalalian::fromCarbon($to)->format('Y/m/d'));
 
@@ -183,15 +183,14 @@ class ReportsDailyWindowTest extends TestCase
      * a window that ends *after* today. The rebuilt axis ended today, so the
      * default page shipped the wrong range on first paint, with no user action.
      */
-    public function test_reports_todos_by_day_axis_follows_a_past_range(): void
+    public function test_reports_advanced_by_day_axis_follows_a_past_range(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
         $from = now()->subDays(40);
         $to = now()->subDays(35);
 
-        $component = Livewire::test('reports.todos')
+        $component = Livewire::test('reports.advanced')
             ->set('dateFrom', Jalalian::fromCarbon($from)->format('Y/m/d'))
             ->set('dateTo', Jalalian::fromCarbon($to)->format('Y/m/d'));
 
@@ -212,14 +211,13 @@ class ReportsDailyWindowTest extends TestCase
 
     public function test_reports_advanced_by_day_fills_empty_days_over_the_chosen_range(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
-        // One todo *outside* the picked range. The old test put its only todo
+        // One person *outside* the picked range. The old test put its only row
         // at `now()` and asserted four zeros for a `now()-4d..now()-1d` window,
         // which passed only because the buggy axis (`now()-3d..now()`) excluded
         // `now()` — the assertion certified the bug instead of catching it.
-        $this->createTodoAt($user, 'ADV-1', now()->startOfDay());
+        $this->createPersonAt($user, now()->startOfDay());
 
         $from = now()->subDays(4);
         $to = now()->subDays(1);
@@ -241,22 +239,21 @@ class ReportsDailyWindowTest extends TestCase
             end($days),
             'the last axis label is the picked to-day',
         );
-        $this->assertSame([0, 0, 0, 0], array_column($byDay, 'count'), 'the range really is empty of todos');
+        $this->assertSame([0, 0, 0, 0], array_column($byDay, 'count'), 'the range really is empty of persons');
     }
 
     /**
-     * Issue #866 — the same page, a range whose todo is genuinely inside it.
-     * With the axis rebuilt to end at today, a todo in a past window fell off
+     * Issue #866 — the same page, a range whose person is genuinely inside it.
+     * With the axis rebuilt to end at today, a person in a past window fell off
      * the axis and the «مجموع» card and the daily chart disagreed silently.
      */
-    public function test_reports_advanced_by_day_counts_a_todo_inside_a_past_range(): void
+    public function test_reports_advanced_by_day_counts_a_person_inside_a_past_range(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['manage_personnel']);
-        $this->actingAs($user);
+        $user = $this->createReportUser();
 
         $inRange = now()->subDays(37)->startOfDay();
-        $this->createTodoAt($user, 'ADV-IN', $inRange);
-        $this->createTodoAt($user, 'ADV-OUT', now()->startOfDay());
+        $this->createPersonAt($user, $inRange);
+        $this->createPersonAt($user, now()->startOfDay());
 
         $from = now()->subDays(40);
         $to = now()->subDays(35);
@@ -281,7 +278,7 @@ class ReportsDailyWindowTest extends TestCase
         $this->assertSame(
             1,
             array_sum(array_column($byDay, 'count')),
-            'the todo inside the picked range is on the chart',
+            'the person inside the picked range is on the chart',
         );
         $this->assertSame(
             $payload['total'],

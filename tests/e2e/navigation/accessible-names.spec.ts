@@ -112,7 +112,7 @@ const PAGES: { path: string; why: string }[] = [
   { path: '/permissions', why: 'create / edit / delete permission' },
   { path: '/roles', why: 'create / edit / delete role' },
   { path: '/units', why: 'create / edit / delete unit' },
-  { path: '/todo', why: 'create / edit / delete todo' },
+  { path: '/reports/persons', why: 'report filters' },
   { path: '/maintenance', why: 'create / save / cancel / edit / delete schedule' },
   { path: '/kargozini/persons', why: 'create / filter / reset / edit / delete person' },
   { path: '/kargozini/estekhdam', why: 'responsive create, save, cancel, edit, delete' },

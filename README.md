@@ -1,6 +1,6 @@
 # h-dashboard-core
 
-> هستهٔ داشبورد سازمانی: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب آن‌ها، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS و نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، کارها و تقویم (Todo)، نگهداری دوره‌ای، اعلان‌های عمومی، تم/رابط کاربری مشترک و پشتیبان‌گیری.
+> هستهٔ داشبورد سازمانی: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب آن‌ها، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS و نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، نگهداری دوره‌ای، اعلان‌های عمومی، تم/رابط کاربری مشترک و پشتیبان‌گیری.
 
 [![Tests](https://github.com/asgarimehdi/h-dashboard-core/actions/workflows/test.yml/badge.svg)](https://github.com/asgarimehdi/h-dashboard-core/actions/workflows/test.yml)
 
@@ -8,9 +8,9 @@
 
 ### Overview
 
-h-dashboard-core is the core Laravel application extracted from h-dashboard. It keeps authentication and role-based access, organizational units and their hierarchy, GIS infrastructure (provinces/counties, boundaries, PostGIS and reusable maps), HR/personnel, todos and calendar, periodic maintenance, generic notifications, the shared theme/UI, and backup/restore. Built with Livewire, MaryUI, and Tailwind CSS; Persian-first RTL UI with English translation (`lang/fa` + `lang/en`).
+h-dashboard-core is the core Laravel application extracted from h-dashboard. It keeps authentication and role-based access, organizational units and their hierarchy, GIS infrastructure (provinces/counties, boundaries, PostGIS and reusable maps), HR/personnel, periodic maintenance, generic notifications, the shared theme/UI, and backup/restore. Built with Livewire, MaryUI, and Tailwind CSS; Persian-first RTL UI with English translation (`lang/fa` + `lang/en`).
 
-**Removed functionality (not in core):** ticketing, diseases/patient registry, the GIS disease dashboard and heatmap, Zabbix monitoring, and hardware inventory/audit/import. Their routes, models, migrations, seeders, permissions and UI were removed in stages 1–4; see [`docs/core-removal-plan.md`](docs/core-removal-plan.md).
+**Removed functionality (not in core):** ticketing, diseases/patient registry, the GIS disease dashboard and heatmap, Zabbix monitoring, hardware inventory/audit/import, and todos/calendar (with the daily-reports chain). Their routes, models, migrations, seeders, permissions and UI were removed in stages 1–4 and 6; see [`docs/core-removal-plan.md`](docs/core-removal-plan.md).
 
 ### Tech Stack
 
@@ -23,7 +23,7 @@ h-dashboard-core is the core Laravel application extracted from h-dashboard. It 
 | Auth | Laravel Sanctum (session for web, bearer tokens for API) |
 | Tests | Pest, Playwright (e2e), Vitest (JS) |
 
-The backup registry covers **24 application tables** (`app/Support/Backup/TableRegistry.php`): activity logs and archives, boundaries, daily reports, employment/education/rank lookups, maintenance schedules, notifications, persons, regions, roles/permissions and their pivots, semats, todos, unit populations, unit types and type relationships, units, user-unit assignments, and users.
+The backup registry covers **22 application tables** (`app/Support/Backup/TableRegistry.php`): activity logs and archives, boundaries, employment/education/rank lookups, maintenance schedules, notifications, persons, regions, roles/permissions and their pivots, semats, unit populations, unit types and type relationships, units, user-unit assignments, and users.
 
 ### Quick Start
 
@@ -60,7 +60,7 @@ Background work needs its own processes, each in its own terminal: `php artisan 
 
 ```bash
 composer test                                  # full Pest suite
-composer test -- --filter=Todo                 # narrowed suite
+composer test -- --filter=Unit                 # narrowed suite
 npm test                                       # Vitest (tests/js/)
 bash scripts/e2e-test.sh                       # Playwright e2e (isolated DB)
 composer verify                                # full local gates before push

@@ -45,7 +45,6 @@ class ApiLoginConcurrencyTest extends TestCase
         'organization',
         'kargozini',
         'manage_personnel',
-        'calendar',
         'view_hr_dashboard',
         'manage_org_chart',
     ];

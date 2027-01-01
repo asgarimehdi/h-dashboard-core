@@ -6,7 +6,7 @@ import { test, expect, login } from '../shared/fixtures';
  * - The main dashboard carries no Highcharts; the HR dashboard renders
  *   #hrChartByUnit / #hrChartBySemat / #hrChartByTahsil / #hrChartByEstekhdam
  *   bar charts (.highcharts-root containers with .highcharts-point nodes).
- * - Task progress card "وضعیت وظایف" with % bar; recent activity "آخرین فعالیت‌ها"
+ * - Recent activity "آخرین فعالیت‌ها"
  *   with "مشاهده همه →" link to /activity-log.
  */
 
@@ -56,11 +56,6 @@ test.describe('dashboard charts', () => {
 
     expect(facts.color0).toBe('#2caffe');
     expect(facts.background).not.toBe('');
-  });
-
-  test('task progress bar renders', async ({ page }) => {
-    await expect(page.locator('body')).toContainText('وضعیت وظایف');
-    await expect(page.locator('body')).toContainText('%');
   });
 
   test('"مشاهده همه" links to activity log', async ({ page }) => {

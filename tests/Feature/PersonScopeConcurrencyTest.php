@@ -769,7 +769,6 @@ PHP;
 
         if ($unitIds !== []) {
             DB::table('user_units')->whereIn('unit_id', $unitIds)->delete();
-            DB::table('todos')->whereIn('unit_id', $unitIds)->delete();
             Person::whereIn('u_id', $unitIds)->delete();
 
             DB::table('units')->whereIn('id', $unitIds)->update(['parent_id' => null]);

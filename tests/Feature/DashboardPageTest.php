@@ -82,7 +82,6 @@ test('dashboard shows empty-scope message when no unit is accessible', function 
         ->assertStatus(200)
         ->assertSee('واحدی برای نمایش انتخاب نشده')
         ->assertSet('totalPersons', 0)
-        ->assertSet('totalTodos', 0)
         ->assertSet('totalUsers', 0)
         ->assertSet('totalRoles', 0);
 });
@@ -191,8 +190,8 @@ test('dashboard renders expected sections', function () {
 
     Livewire::test('dashboard')
         ->assertSee('داشبورد مدیریت اطلاعات سلامت')
-        ->assertSee('روند ایجاد تیکت‌ها')
-        ->assertSee('وضعیت وظایف');
+        ->assertSee('خلاصه امروز')
+        ->assertSee('فعالیت کل');
 });
 
 test('dashboard ships the Highcharts core and accessibility modules', function () {

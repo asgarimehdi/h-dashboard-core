@@ -150,22 +150,22 @@ class NotificationModelTest extends TestCase
 
         $notification = Notification::create([
             'user_id' => $user->id,
-            'type' => 'todo_assigned',
+            'type' => 'system_notice',
             'title' => 'کار جدید',
             'body' => 'یک کار ایجاد شد',
             'icon' => 'o-check-circle',
             'color' => 'text-success',
-            'url' => '/todo',
-            'data' => ['todo_id' => 1],
+            'url' => '/dashboard',
+            'data' => ['unit_id' => 1],
         ]);
 
-        $this->assertEquals('todo_assigned', $notification->type);
+        $this->assertEquals('system_notice', $notification->type);
         $this->assertEquals('کار جدید', $notification->title);
         $this->assertEquals('یک کار ایجاد شد', $notification->body);
         $this->assertEquals('o-check-circle', $notification->icon);
         $this->assertEquals('text-success', $notification->color);
-        $this->assertEquals('/todo', $notification->url);
-        $this->assertEquals(['todo_id' => 1], $notification->data);
+        $this->assertEquals('/dashboard', $notification->url);
+        $this->assertEquals(['unit_id' => 1], $notification->data);
     }
 
     // --- Casts ---

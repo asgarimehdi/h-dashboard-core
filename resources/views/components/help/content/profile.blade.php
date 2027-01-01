@@ -5,7 +5,7 @@
             پروفایل کاربری
         </h4>
         <p class="text-sm text-base-content/70 leading-relaxed">
-            صفحه پروفایل کاربری اطلاعات شخصی شما را نمایش می‌دهد. در این صفحه می‌توانید وظایف و فعالیت‌های خود را مشاهده کنید.
+            صفحه پروفایل کاربری اطلاعات شخصی شما را نمایش می‌دهد. در این صفحه می‌توانید فعالیت‌های خود را مشاهده کنید.
         </p>
     </div>
 
@@ -19,14 +19,6 @@
             <li>• واحد سازمانی و نقش‌ها قابل مشاهده است</li>
             <li>• می‌توانید رمز عبور خود را تغییر دهید</li>
         </ul>
-    </div>
-
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-calendar-days" class="w-5 h-5 text-primary" />
-            وظایف من
-        </h4>
-        <p class="text-sm text-base-content/70">وظایف ثبت‌شده برای شما با وضعیت انجام یا در انتظار.</p>
     </div>
 
     <div class="border-t border-base-200 pt-6">

@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Todo;
 use App\Models\Unit;
-use App\Models\User;
 use App\Services\DailySeries;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -88,25 +86,17 @@ class DailySeriesBetweenRangeTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-10-08 09:00:00'));
 
-        $user = User::factory()->create();
-        $unit = Unit::factory()->create();
-
         foreach (['2025-01-01' => 'OLD', '2025-03-01' => 'MID', '2026-10-01' => 'RECENT'] as $day => $code) {
-            $todo = Todo::create([
-                'title' => $code,
-                'start_at' => now(),
-                'user_id' => $user->id,
-                'unit_id' => $unit->id,
-            ]);
+            $row = Unit::create(['name' => $code]);
 
-            $todo->forceFill([
+            $row->forceFill([
                 'created_at' => Carbon::parse($day)->startOfDay(),
                 'updated_at' => Carbon::parse($day)->startOfDay(),
             ])->saveQuietly();
         }
 
         $counts = DailySeries::between(Carbon::parse('2025-01-01'), Carbon::parse('2025-03-02'))
-            ->counts(Todo::query(), 'created_at');
+            ->counts(Unit::query(), 'created_at');
 
         $days = array_column($counts, 'day');
 
@@ -140,18 +130,18 @@ class DailySeriesBetweenRangeTest extends TestCase
             $queries[] = $query;
         });
 
-        DailySeries::lastDays(7)->counts(Todo::query(), 'created_at');
+        DailySeries::lastDays(7)->counts(Unit::query(), 'created_at');
 
         $series = collect($queries)->first(fn ($query) => str_contains($query->sql, 'generate_series'));
 
         $this->assertNotNull($series, 'counts() must run one generate_series query');
         $this->assertMatchesRegularExpression(
-            '/"todos"\."created_at"\s*>=/',
+            '/"units"\."created_at"\s*>=/',
             $series->sql,
             'the aggregate subquery must bound the date column from below',
         );
         $this->assertMatchesRegularExpression(
-            '/"todos"\."created_at"\s*</',
+            '/"units"\."created_at"\s*</',
             $series->sql,
             'the aggregate subquery must bound the date column from above (exclusive)',
         );
@@ -169,29 +159,21 @@ class DailySeriesBetweenRangeTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-10-08 09:00:00'));
 
-        $user = User::factory()->create();
-        $unit = Unit::factory()->create();
-
         foreach ([
             '2026-10-01 23:59:59' => 'DAY_BEFORE',
             '2026-10-02 00:00:00' => 'FIRST_MIDNIGHT',
             '2026-10-08 23:59:59' => 'LAST_LATE',
             '2026-10-09 00:00:00' => 'AFTER',
         ] as $timestamp => $code) {
-            $todo = Todo::create([
-                'title' => $code,
-                'start_at' => now(),
-                'user_id' => $user->id,
-                'unit_id' => $unit->id,
-            ]);
+            $row = Unit::create(['name' => $code]);
 
-            $todo->forceFill([
+            $row->forceFill([
                 'created_at' => Carbon::parse($timestamp),
                 'updated_at' => Carbon::parse($timestamp),
             ])->saveQuietly();
         }
 
-        $counts = DailySeries::lastDays(7)->counts(Todo::query(), 'created_at');
+        $counts = DailySeries::lastDays(7)->counts(Unit::query(), 'created_at');
 
         $this->assertCount(7, $counts);
         $this->assertSame(

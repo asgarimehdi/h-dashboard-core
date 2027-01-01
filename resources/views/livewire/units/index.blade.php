@@ -791,8 +791,8 @@ return new class extends Component
         }
 
         // #949 steps 2–4: refuse, and say what is actually in the way.
-        // Five of the seven inbound FKs on `units` are not RESTRICT, so a delete
-        // here used to silently NULL `persons.u_id`, NULL `todos.unit_id` and
+        // Three of the five inbound FKs on `units` are not RESTRICT, so a delete
+        // here used to silently NULL `persons.u_id` and
         // CASCADE away `user_units` rows — orphaning 155 of 318 accounts from
         // the org tree while reporting a green toast. The counts, not this
         // component, decide what blocks: `UnitDeletionService` is shared with
@@ -837,7 +837,7 @@ return new class extends Component
      * #949 step 4 — the refusal names each blocking table and its count, in the
      * Persian the rest of this page is written in. The old text
      * («…زیرا در جدول دیگری استفاده شده است») described only the two RESTRICT
-     * rows and implied the five non-RESTRICT tables were protected — which
+     * rows and implied the three non-RESTRICT tables were protected — which
      * is exactly
      * the belief that made the delete destructive.
      */
@@ -847,7 +847,6 @@ return new class extends Component
             'children' => 'زیرمجموعه',
             'populations' => 'ردیف جمعیت',
             'persons' => 'پرسنل',
-            'todos' => 'وظیفه',
             'accounts' => 'حساب کاربری',
         ];
 
@@ -1022,7 +1021,7 @@ return new class extends Component
                               @click="$wire.modal = true" />
                     <x-ui.icon-button name="حذف واحد" icon="o-trash"
                               wire:click="deleteUnit({{ $unit->id }})"
-                              wire:confirm="حذف واحد تنها وقتی انجام می‌شود که هیچ پرسنل، وظیفه یا حساب کاربری‌ای به آن وابسته نباشد؛ در غیر این صورت حذف رد می‌شود و دلیل آن اعلام می‌گردد. اگر قصد بازنشستگی واحد را دارید، به‌جای حذف آن را غیرفعال کنید. مطمئن هستید؟"
+                              wire:confirm="حذف واحد تنها وقتی انجام می‌شود که هیچ پرسنل یا حساب کاربری‌ای به آن وابسته نباشد؛ در غیر این صورت حذف رد می‌شود و دلیل آن اعلام می‌گردد. اگر قصد بازنشستگی واحد را دارید، به‌جای حذف آن را غیرفعال کنید. مطمئن هستید؟"
                               spinner
                               class="btn-ghost btn-sm text-error" />
                 </div>

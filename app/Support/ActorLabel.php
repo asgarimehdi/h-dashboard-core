@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  * regardless of whether the foreign key itself is nullable. Two independent
  * producers reach that state, and they must not be conflated:
  *
- *  - `user_id` is genuinely null → a system-generated row, e.g. the todo
- *    `maintenance:generate-due` writes for an overdue maintenance schedule.
+ *  - `user_id` is genuinely null → a system-generated row written by a
+ *    scheduler/queue path with no acting user.
  *  - `user_id` still points at a row, but that `User` is soft-deleted → a real
  *    person whose account was deactivated by an admin.
  *
@@ -86,7 +86,7 @@ final class ActorLabel
 
     /**
      * Eager-load constraint for a `user` relation, used as:
-     *   `Todo::with(['user' => fn ($q) => ActorLabel::eagerLoadActor($q)])`
+     *   `ActivityLog::with(['user' => fn ($q) => ActorLabel::eagerLoadActor($q)])`
      *
      * Keeps soft-deleted users in the result — equivalent to `withTrashed()`,
      * which `SoftDeletingScope::addWithTrashed()` registers as the macro

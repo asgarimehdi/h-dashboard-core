@@ -514,7 +514,7 @@ test('create accepts an accessible unit (issue #835)', function () {
 
 test('org-wide schedules are rejected for every holder including admin (issues #835, #955)', function () {
     // Issue #955, decision الف: an org-wide maintenance schedule is not a
-    // product requirement (a generated todo needs a unit). The form requires
+    // product requirement (schedules are unit-scoped). The form requires
     // a unit for everyone — the #835 admin exception for writing null-unit
     // rows is gone. Legacy
     // null-unit rows remain listed (and command-guarded), they just cannot

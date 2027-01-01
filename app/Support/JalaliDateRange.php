@@ -10,7 +10,7 @@ use Morilog\Jalali\Jalalian;
  * into Carbon day bounds.
  *
  * Issue #1054 — this parse was re-implemented in five live places
- * (`reports/advanced`, `reports/todos`, `activity-log/index`, and the inline
+ * (`reports/advanced`, `activity-log/index`, and the inline
  * filter blocks). It lives here now.
  * `reports/persons` also carries a copy but never calls it; that dead copy is
  * deliberately left alone (#1054's separate follow-up).

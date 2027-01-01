@@ -5,9 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\ArchiveActivityLogsJob;
 use App\Jobs\CleanNotificationsJob;
 use App\Models\ActivityLog;
-use App\Models\DailyReport;
 use App\Models\Notification;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -101,23 +99,6 @@ class ToolsLivewireTest extends TestCase
             ->assertSet('stats.old_notifications', 1)
             ->assertSet('stats.total_activities', 1)
             ->assertSet('stats.total_notifications', 1);
-    }
-
-    // ==================== Daily report open count ====================
-
-    public function test_completed_todo_excluded_from_daily_open_count(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(['manage_users']);
-        $unit = $user->units()->first();
-
-        Todo::factory()->completed()->create(['unit_id' => $unit->id]);
-        Todo::factory()->pending()->create(['unit_id' => $unit->id]);
-
-        $this->artisan('reports:generate-daily')->assertSuccessful();
-
-        $report = DailyReport::where('unit_id', $unit->id)->first();
-        $this->assertNotNull($report);
-        $this->assertSame(1, $report->payload['open_todos']);
     }
 
     // ==================== Clean activities ====================

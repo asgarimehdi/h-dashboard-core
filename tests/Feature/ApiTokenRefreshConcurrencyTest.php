@@ -45,7 +45,6 @@ class ApiTokenRefreshConcurrencyTest extends TestCase
         'kargozini',
         'organization',
         'op-cache',
-        'calendar',
         'manage_users',
         'manage_roles',
         'manage_maintenance',

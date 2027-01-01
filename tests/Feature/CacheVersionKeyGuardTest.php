@@ -102,7 +102,7 @@ final class CacheVersionKeyGuardTest extends TestCase
         return [
             'get version (single quotes)' => ['version-literal', "Cache::get('hr_stats_version', 0)"],
             'get version (double quotes)' => ['version-literal', 'Cache::get("dashboard_version", 0)'],
-            'increment version' => ['version-literal', "Cache::increment('calendar_version')"],
+            'increment version' => ['version-literal', "Cache::increment('global_search_version')"],
             'version in data key (double)' => ['versioned-key-literal', 'Cache::remember("dashboard:stats:v{$v}", 300, fn () => 1)'],
             'version in data key (concat)' => ['versioned-key-literal', "Cache::remember('point_map:regions:v'.\$v, 300, fn () => 1)"],
             'version read in a data key' => ['versioned-key-literal', "Cache::get('unit_map:center_types:v'.\$v)"],

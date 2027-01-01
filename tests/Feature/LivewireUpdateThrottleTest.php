@@ -53,10 +53,10 @@ class LivewireUpdateThrottleTest extends TestCase
     {
         // Livewire::test() bypasses HTTP middleware, so use it only to mint a
         // real snapshot; the request below still goes through the route.
-        // #2288: `todo.todo`'s `boot()` guard requires `calendar`, and the
-        // admin role only receives permissions on `RoleSeeder` (this file
-        // seeds `PermissionSeeder` alone).
-        $component = Livewire::test('todo.todo');
+        // The dashboard needs no permission gate, so the snapshot mints
+        // cleanly for the admin-role fixture below (this file seeds
+        // `PermissionSeeder` alone, so the role itself grants nothing).
+        $component = Livewire::test('dashboard');
 
         return ['components' => [[
             'snapshot' => json_encode($component->snapshot),
@@ -75,7 +75,7 @@ class LivewireUpdateThrottleTest extends TestCase
 
     public function test_budget_is_capped_per_user_and_normal_use_is_ok(): void
     {
-        ['user' => $userA] = $this->createUserWithUnit(['calendar'], role: 'admin');
+        ['user' => $userA] = $this->createUserWithUnit(['op-cache'], role: 'admin');
         $this->actingAs($userA);
 
         // A real round trip inside the budget still succeeds.
@@ -92,7 +92,7 @@ class LivewireUpdateThrottleTest extends TestCase
             ->assertHeader('Retry-After');
 
         // The counter is per user, not global.
-        ['user' => $userB] = $this->createUserWithUnit(['calendar'], role: 'admin');
+        ['user' => $userB] = $this->createUserWithUnit(['op-cache'], role: 'admin');
         $this->actingAs($userB);
         $this->postUpdate($this->validPayload())->assertOk();
     }

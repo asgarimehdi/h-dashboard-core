@@ -13,23 +13,23 @@ Scheduled tasks are registered in `bootstrap/app.php` via `->withSchedule(...)` 
 | Command | Schedule | Class | Purpose |
 |---|---|---|---|
 | `cache:prune-stale` | hourly | `PruneStaleCache` | Resets all cache version counters (see **Cache Version Namespaces**) so stale versioned keys expire |
+| `maintenance:generate-due` | daily 03:00, `->withoutOverlapping(60)` | `GenerateDueMaintenance` | Reports due maintenance schedules (generation removed with the task/calendar module, stage 6) |
 | `data:archive` | weekly (Mon 04:00), `->withoutOverlapping(120)` + in-command lock | `ArchiveOldRecords` | Moves old `activity_logs` (>12 months) into `activity_log_archives` |
 | `activity:prune-null-actor` | weekly (Tue 04:00), `->withoutOverlapping(120)` | `PruneNullActorActivityLogs` | Deletes only `user_id IS NULL` `activity_logs` rows older than 90 days (#1809) |
 | `backup:prune-archives` | daily 05:00, `->withoutOverlapping(60)` | `PruneBackupArchives` | Removes backup archives left behind by a killed worker (#1692) |
-| `backup:create` | daily 02:00, `->withoutOverlapping(120)` + in-command lock | `CreateBackup` | Writes one full scheduled archive to `storage/app/private/backup/scheduled/` (24 registered tables), copies to the configured off-host disk, keeps the newest 14, records the attempt in `backup_runs`, and notifies admins after two consecutive failures (#2056, #2270) |
+| `backup:create` | daily 02:00, `->withoutOverlapping(120)` + in-command lock | `CreateBackup` | Writes one full scheduled archive to `storage/app/private/backup/scheduled/` (22 registered tables), copies to the configured off-host disk, keeps the newest 14, records the attempt in `backup_runs`, and notifies admins after two consecutive failures (#2056, #2270) |
 | `imports:prune-sheets` | daily 05:15, `->withoutOverlapping(60)` | `PruneImportSheets` | Removes failed import sheets older than `--days=7` (#1759) |
 | `sanctum:prune-expired` | daily 05:30, `->withoutOverlapping(60)` | `Laravel\Sanctum\Console\Commands\PruneExpired` | Deletes tokens the guard already rejects: `expires_at` more than 24h past, or `created_at` more than `expiration + 24h` (48h with the default 1440-minute lifetime) (#1820) |
 | `queue:prune-failed --hours=168` | daily 05:45, `->withoutOverlapping(60)` | `Illuminate\Queue\Console\PruneFailedJobsCommand` | Deletes `failed_jobs` rows older than 7 days (168h) so job payloads and exception text do not accumulate forever (#2348) |
-| `reports:generate-daily` | daily 06:00 | `GenerateDailyReports` | Builds `daily_reports` rows per unit, org-wide (no actor at 06:00 — see #836) |
 | `ops:check` | every 5 min, `->withoutOverlapping(5)` | `OpsCheck` | Evaluates `config/monitoring.php` thresholds, logs + notifies admins, writes `scheduler_heartbeats` (#2333) |
 
 
 **Implemented-command details (was placeholder before 2026-08-29):**
 
 - `data:archive` — chunks `activity_logs` older than `--months=12` (default), copies them to `activity_log_archives` (preserving `original_created_at`/`original_updated_at`) and deletes the originals. Supports `--dry-run`. Since #1305 it holds `Cache::lock('command:data:archive', 6h)` for the whole run: the schedule's `withoutOverlapping(120)` is only read on the `Schedule::run()` path, so a manual run would otherwise race a scheduled one and archive the same rows twice. A run that cannot take the lock warns, logs, and exits 0. Emergency manual runs release it with `Cache::lock('command:data:archive', 1)->forceRelease()` — there is deliberately no `--force` flag. Since #1696 `--months` must be an integer in `1..1200`; an invalid value (including a bare `--months`, which Symfony parses as `null`) exits 1 with a usage error **before** the lock is taken and before any query.
-- `backup:create` — writes one full archive into `storage/app/private/backup/scheduled/` via `BackupService::exportAll($directory)`, then keeps the newest 14 (`BackupService::SCHEDULED_RETENTION`). Holds `Cache::lock('command:backup:create', 6h)` for the whole run so a manual run cannot race the scheduled one (a run that cannot take the lock warns, logs, and exits 0). Every attempt writes a `backup_runs` row; the second consecutive failure notifies admins once per streak via `NotificationService::send` with a dedupe key built from the streak's first failure id. Supports `--dry-run`. The 05:00 leftover sweep globs the manual directory non-recursively, so it cannot delete these archives and scheduled retention cannot delete manual ones. Retention counts only complete, readable archives (exact name shape + `ZipArchive::CHECKCONS`); staged `*.part` files are excluded from the count and swept separately once older than `LEFTOVER_GRACE_HOURS` (6h, the lock's TTL). Since #2110 the backup page derives a read-only bookkeeping warning from the same directory (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`): a complete archive older than the 15-minute grace that is newer than the newest `backup_runs` row means the success row was lost, and more than 14 complete archives means the prune fell behind — both are log-only failures since #2082. `recordSuccess()` also calls `report($e)` (no-op without `SENTRY_LARAVEL_DSN`). Since #2270 a full archive carries all 24 registered tables, and every completed export is copied automatically to `backup.offhost.disk`/`backup.offhost.path` (`BACKUP_OFFHOST_DISK`/`BACKUP_OFFHOST_PATH`, empty disk = local only; credentials live in the disk's own env vars); a failed off-host copy throws so `backup:create` records a failure.
+- `backup:create` — writes one full archive into `storage/app/private/backup/scheduled/` via `BackupService::exportAll($directory)`, then keeps the newest 14 (`BackupService::SCHEDULED_RETENTION`). Holds `Cache::lock('command:backup:create', 6h)` for the whole run so a manual run cannot race the scheduled one (a run that cannot take the lock warns, logs, and exits 0). Every attempt writes a `backup_runs` row; the second consecutive failure notifies admins once per streak via `NotificationService::send` with a dedupe key built from the streak's first failure id. Supports `--dry-run`. The 05:00 leftover sweep globs the manual directory non-recursively, so it cannot delete these archives and scheduled retention cannot delete manual ones. Retention counts only complete, readable archives (exact name shape + `ZipArchive::CHECKCONS`); staged `*.part` files are excluded from the count and swept separately once older than `LEFTOVER_GRACE_HOURS` (6h, the lock's TTL). Since #2110 the backup page derives a read-only bookkeeping warning from the same directory (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`): a complete archive older than the 15-minute grace that is newer than the newest `backup_runs` row means the success row was lost, and more than 14 complete archives means the prune fell behind — both are log-only failures since #2082. `recordSuccess()` also calls `report($e)` (no-op without `SENTRY_LARAVEL_DSN`). Since #2270 a full archive carries all 22 registered tables, and every completed export is copied automatically to `backup.offhost.disk`/`backup.offhost.path` (`BACKUP_OFFHOST_DISK`/`BACKUP_OFFHOST_PATH`, empty disk = local only; credentials live in the disk's own env vars); a failed off-host copy throws so `backup:create` records a failure.
 
-> All app-owned scheduled commands except `cache:prune-stale` and `ops:check` accept `--dry-run` (plus `--unit` for reports) so CI/ops can preview without side effects; `sanctum:prune-expired` is Sanctum's command and `queue:prune-failed` is Laravel's, both taking `--hours` (default 24; the schedule pins 168 for failed jobs).
+> All app-owned scheduled commands except `cache:prune-stale` and `ops:check` accept `--dry-run` so CI/ops can preview without side effects; `sanctum:prune-expired` is Sanctum's command and `queue:prune-failed` is Laravel's, both taking `--hours` (default 24; the schedule pins 168 for failed jobs).
 
 
 Other commands: `NormalizePersianText` (one-off Persian normalization), plus the standard `migrate`, `db:seed`, `queue:listen` (see `composer.json` `dev` script).
@@ -97,57 +97,25 @@ All `/api/*` routes require `auth:sanctum` (Bearer token) **and a token ability*
 
 > `persons.phone` (#738) is free text, `string(20)` nullable, with **no format validation** (`nullable|string|max:20`) — `0912…`, `+98…` and `0912 345 6789` are all valid, so a regex would reject real rows.
 
-### Todo CRUD (`/api/todos`)
-
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/todos` | List with filters: `date`, `month`+`year`, `from`+`to`, `is_completed`, `per_page` (all date filters are Gregorian and match `start_at`) |
-| POST | `/api/todos` | Create |
-| GET | `/api/todos/{todo}` | Show |
-| PUT | `/api/todos/{todo}` | Update |
-| DELETE | `/api/todos/{todo}` | Delete |
-| POST | `/api/todos/{todo}/toggle-complete` | Toggle completion |
-
-
-Date filters (all Gregorian, all on `start_at`):
-- `?date=Y-m-d` — one day.
-- `?month=1..12&year=YYYY` — one Gregorian month; a lone `month` or `year` is a 200 no-op.
-- `?from=Y-m-d&to=Y-m-d` (#2146) — inclusive range, for a Persian month that spans two Gregorian months. Both bounds are required together, the format is strictly `Y-m-d`, `to >= from`, at most 62 calendar days counting both ends, and it cannot be combined with `date`/`month`/`year` — each violation is a 422. A Jalali date such as `1405/08/02` is a 422 here (the legacy `date` filter still returns 200 with 0 rows for it).
-
 ### Reports (`/api/reports`)
 
 | Method | URL | Description |
 |---|---|---|
 | GET | `/api/reports/units` | Unit statistics |
-| GET | `/api/reports/todos` | Todo statistics |
 
 #### The daily window (issue #736)
 
-history. One definition is shared by the API and every UI chart:
-
-| Param | Default | Range | Behaviour |
-|---|---|---|---|
-| `?days=` | `30` | 1–365 | Days back from today, inclusive of today (`days=1` is today alone) |
-| `?days=abc` | — | — | Falls back to 30 — a sloppy value still renders a chart |
-| `?days=0`, `?days=-5` | — | — | `422` — a zero/negative window is meaningless |
-| `?days=5000` | — | — | `422` — the cap keeps the query from growing with the table |
-
-`by_day` returns **one entry per day in the window, including days with no rows**, as
-`{"day": "YYYY/MM/DD" (Jalali), "count": 0}`. A missing day previously read as "no data" rather
-than "zero that day", so the line collapsed whenever the data was sparse.
-
-Implementation: `App\Services\DailySeries` materialises the window with `generate_series` and
-left-joins the caller's own aggregate, so it fills gaps in an existing (already filtered) query
-instead of re-deriving its filters. The API takes the window from `?days=`; the UI report pages
-pass their own date-from/date-to picker bounds — `DailySeries::between()` **keeps that range**
-(capped at `MAX_DAYS = 365`) rather than only its day count, so a past window charts the days the
-user picked instead of "N days ending today" (#866) — and the dashboard trend uses
-
-> Deliberately **not** read from `daily_reports`: that table is written by
-> `reports:generate-daily` at 06:00, so it is always a day behind, and a failed schedule
-> silently becomes a hole in the chart.
-
-filters on `completed_at IS NOT NULL`, and without it those queries full-scan.
+The UI advanced persons report covers **one defined window** (its
+date-from/date-to picker) and returns **one entry per day in it, including
+days with no rows**, as `{"day": "YYYY/MM/DD" (Jalali), "count": 0}`.
+`App\Services\DailySeries` materialises the window with `generate_series`
+and left-joins the caller's own aggregate, so it fills gaps in an
+already-filtered query instead of re-deriving its filters;
+`DailySeries::between()` **keeps the picked range** (capped at
+`MAX_DAYS = 365`) rather than only its day count (#866). Computed live
+from the caller's query, never from a pre-generated daily snapshot: a
+snapshot is always a day behind, and a failed schedule silently becomes
+a hole in the chart.
 
 ### HR (`/api/hr`)
 
@@ -360,7 +328,6 @@ Blade:
 
 - **Leaflet** — `leaflet.js`, `leaflet.draw.js`, `leaflet-routing-machine.min.js`
 - **Highcharts** — `highcharts.js`, `accessibility.js`
-- **FullCalendar** — v7 via npm/Vite (`resources/js/todo-calendar-fullcalendar.js`, dynamic chunk), classic theme, RTL/Farsi locale
 - **Jalali datepicker** — `jalalidatepicker.min.js` (`data-jdp` attribute)
 - **SweetAlert2** — via `Livewire.on('swal', ...)`
 
@@ -504,7 +471,7 @@ php artisan route:clear       # removes routes-v7.php — fixes the Livewire end
 composer test                 # RECOMMENDED: clears config+routes, then runs with XDEBUG_MODE=off
 # equivalent manual form:
 php artisan config:clear && php artisan route:clear && XDEBUG_MODE=off php artisan test
-# For a single file: XDEBUG_MODE=off php artisan test tests/Feature/TodoApiTest.php
+# For a single file: XDEBUG_MODE=off php artisan test tests/Feature/UnitApiTest.php
 ```
 - **Why `XDEBUG_MODE=off`:** Xdebug loads in `develop` mode; when Laravel's date validation (`after_or_equal:start_at` etc.) throws its *expected* parse exception, Xdebug tries to attach a `$xdebug_message` dynamic property to `DateMalformedStringException`, PHP 8.3 turns that into an `Error`, and it escapes Laravel's `catch (Exception)` → HTTP 500. Symptom: `Failed to parse time string (start_at) … timezone could not be found in the database` plus `Cannot create dynamic property DateMalformedStringException::$xdebug_message`. Not a code bug — env only.
 - **No pcov needed for normal runs** — `phpunit.xml` deliberately has **no `<coverage>` block** (see failure table below). Request coverage explicitly when you want it: `./vendor/bin/pest --parallel --coverage --min=80 --coverage-clover=coverage.xml` (what CI runs, with pcov installed).

@@ -42,18 +42,14 @@ class RoleSeeder extends Seeder
             ['name' => 'expert', 'guard_name' => 'web'],
             ['label' => 'کارشناس واحد']
         );
-        $expertRole->syncPermissions([
-            'calendar',
-        ]);
+        $expertRole->syncPermissions([]);
 
         // ۴. ایجاد نقش کاربر عادی
         $userRole = Role::firstOrCreate(
             ['name' => 'user', 'guard_name' => 'web'],
             ['label' => 'کاربر']
         );
-        $userRole->syncPermissions([
-            'calendar',
-        ]);
+        $userRole->syncPermissions([]);
 
         // Assign roles to demo users. #2322: ids 1..3 are the demo/device
         // accounts on a fresh non-production database only. A production

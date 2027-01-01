@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Exceptions\UnitWriteScopeException;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -12,18 +11,17 @@ use Illuminate\Support\Facades\DB;
 /**
  * #949 steps 2–3 — the impact report that has to run before any unit delete.
  *
- * Five counts, one service, two callers (`units.index::deleteUnit` and
+ * Four counts, one service, two callers (`units.index::deleteUnit` and
  * `UnitController::destroy`). It exists so the Livewire list and the JSON API
  * cannot drift apart on what "safe to delete" means — which is exactly how the
  * API became strictly weaker than the UI while both claimed to guard deletes.
  * Since #2272 the count and the delete both live in `delete()`, one transaction
  * with the unit row locked, so no write can land between the two.
  *
- * Two `ON DELETE SET NULL` tables are deliberately NOT counted:
+ * One `ON DELETE SET NULL` table is deliberately NOT counted:
  * `maintenance_schedules` (issue #876's approved contract — counting it here
- * would take that issue's decision away from it), plus `daily_reports`,
- * which is reporting history rather than live operational data. Of the five
- * non-RESTRICT inbound constraints, three are counted below.
+ * would take that issue's decision away from it). Of the three
+ * non-RESTRICT inbound constraints, two are counted below.
  * The #1791 count (`unit_populations`) is itself `RESTRICT` and stops the
  * delete at the database, so it is counted here to refuse it with a reason
  * instead.
@@ -35,7 +33,7 @@ class UnitDeletionService
      * with the unit row locked.
      *
      * `impact()` and `$unit->delete()` used to be two autocommit steps, so a
-     * `persons.u_id`, `todos.unit_id` or `user_units` write committing between
+     * `persons.u_id` or `user_units` write committing between
      * them was invisible to the counts and the delete silently NULLed or
      * CASCADEd it. Every foreign key that references `units` (SET NULL, CASCADE
      * or RESTRICT) takes a `FOR KEY SHARE` row lock on the referenced unit row
@@ -73,7 +71,7 @@ class UnitDeletionService
                 // Another delete won the lock after the caller bound the route.
                 // Nothing is left to count or destroy; report a clear impact,
                 // the same success the old delete on a vanished row produced.
-                return new UnitDeletionImpact(0, 0, 0, 0, 0);
+                return new UnitDeletionImpact(0, 0, 0, 0);
             }
 
             $freshScope = app(AccessService::class)->freshUncachedAccessibleUnitIds($actor);
@@ -102,10 +100,7 @@ class UnitDeletionService
                 ->where('unit_id', $unit->id)
                 ->count(),
             persons: Person::query()->where('u_id', $unit->id)->count(),
-            // SET NULL. #838 and #917 spent two issues deciding who owns a
-            // null-unit todo; a delete must not manufacture more of them.
-            todos: Todo::query()->where('unit_id', $unit->id)->count(),
-            // CASCADE — the only one of the five that destroys the row outright.
+            // CASCADE — the only one of the three that destroys the row outright.
             // `user_units` has a unique index on (user_id, unit_id), so a plain
             // count is already the number of distinct accounts.
             accounts: DB::table('user_units')->where('unit_id', $unit->id)->count(),

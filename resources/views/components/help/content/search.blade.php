@@ -5,7 +5,7 @@
             جستجوی کلی
         </h4>
         <p class="text-sm text-base-content/70 leading-relaxed">
-            در این صفحه می‌توانید در تمام محتوای سیستم جستجو کنید: کاربران، واحدها و وظایف.
+            در این صفحه می‌توانید در تمام محتوای سیستم جستجو کنید: کاربران و واحدها.
         </p>
     </div>
 
@@ -37,11 +37,4 @@
         <p class="text-sm text-base-content/70">جستجو در نام واحدهای سازمانی.</p>
     </div>
 
-    <div class="border-t border-base-200 pt-6">
-        <h4 class="font-bold text-base mb-3 flex items-center gap-2">
-            <x-icon name="o-calendar" class="w-5 h-5 text-warning" />
-            وظایف
-        </h4>
-        <p class="text-sm text-base-content/70">جستجو در عنوان وظایف روزانه.</p>
-    </div>
 </div>

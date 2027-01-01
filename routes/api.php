@@ -7,7 +7,6 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrgChartController;
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\ReportController;
-use App\Http\Controllers\Api\TodoController;
 use App\Http\Controllers\Api\UnitController;
 use App\Models\PersonalAccessToken as FamilyToken;
 use App\Models\Unit;
@@ -432,7 +431,6 @@ Route::middleware(['auth:sanctum', 'throttle:api-user'])->group(function () {
     // Report API routes — ability:reports:read (Issue #690)
     Route::middleware(['ability:reports:read', 'role_or_permission:manage_personnel'])->group(function () {
         Route::get('/reports/units', [ReportController::class, 'units']);
-        Route::get('/reports/todos', [ReportController::class, 'todos']);
     });
 
     // Person API routes — ability:persons:read (Issue #690)
@@ -444,23 +442,6 @@ Route::middleware(['auth:sanctum', 'throttle:api-user'])->group(function () {
             Route::post('/', [PersonController::class, 'store']);
             Route::put('/{person}', [PersonController::class, 'update']);
             Route::delete('/{person}', [PersonController::class, 'destroy']);
-        });
-    });
-
-    // Todo API routes — ability:todos:read|todos:write (Issue #690), writes nested under abilities:todos:write (#837)
-    Route::middleware(['ability:todos:read,todos:write', 'role_or_permission:calendar'])->group(function () {
-        Route::get('/todos', [TodoController::class, 'index']);
-        Route::get('/todos/{todo}', [TodoController::class, 'show'])
-            ->where('todo', '[0-9]{1,18}');
-
-        Route::middleware('abilities:todos:write')->group(function () {
-            Route::post('/todos', [TodoController::class, 'store']);
-            Route::put('/todos/{todo}', [TodoController::class, 'update'])
-                ->where('todo', '[0-9]{1,18}');
-            Route::delete('/todos/{todo}', [TodoController::class, 'destroy'])
-                ->where('todo', '[0-9]{1,18}');
-            Route::post('/todos/{todo}/toggle-complete', [TodoController::class, 'toggleComplete'])
-                ->where('todo', '[0-9]{1,18}');
         });
     });
 

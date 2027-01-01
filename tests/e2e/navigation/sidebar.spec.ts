@@ -25,7 +25,7 @@ const SECTION_TITLES = [
   'مدیریت',
 ];
 
-const STANDALONE_ITEMS = ['جستجوی کلی', 'صفحه اول', 'تقویم', 'پروفایل من', 'تنظیمات'];
+const STANDALONE_ITEMS = ['جستجوی کلی', 'صفحه اول', 'پروفایل من', 'تنظیمات'];
 
 test.describe('sidebar structure', () => {
   test('renders all 5 collapsible sections', async ({ page }) => {
@@ -98,7 +98,6 @@ test.describe('active state highlight', () => {
   const ACTIVE_MATRIX = [
     { path: '/dashboard', href: '/dashboard' },
     { path: '/search', href: '/search' },
-    { path: '/todo', href: '/todo' },
     { path: '/units', href: '/units' },
     { path: '/kargozini/persons', href: '/kargozini/persons' },
     { path: '/kargozini/estekhdams', href: '/kargozini/estekhdams' },
@@ -107,7 +106,6 @@ test.describe('active state highlight', () => {
     { path: '/maintenance', href: '/maintenance' },
     { path: '/reports/units', href: '/reports/units' },
     { path: '/reports/persons', href: '/reports/persons' },
-    { path: '/reports/todos', href: '/reports/todos' },
     { path: '/activity-log', href: '/activity-log' },
     { path: '/users', href: '/users' },
     { path: '/users?page=1', href: '/users' },        // کوئری نباید هایلایت را بشکند
@@ -153,11 +151,11 @@ test.describe('submenu open state (#1389)', () => {
     await expect(reportsDetails(page)).toHaveJSProperty('open', true);
   });
 
-  // A child entry that owns `/reports/todos` keeps `mary-active-menu`, so
+  // A child entry that owns `/reports/persons` keeps `mary-active-menu`, so
   // the section must still render open.
   test('submenu of a child page is open on full load', async ({ page }) => {
     await login(page);
-    await page.goto('/reports/todos');
+    await page.goto('/reports/persons');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(reportsDetails(page)).toHaveJSProperty('open', true);

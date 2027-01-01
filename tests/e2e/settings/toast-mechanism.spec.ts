@@ -17,7 +17,7 @@ import { test, expect, login, waitForLivewire, waitForToast, ROLE_ACCOUNTS, TEST
  *
  * Triggers:
  *  1. settings save     → success toast «تنظیمات ذخیره شد!»
- *  2. restore success   → success toast «بازگردانی «todos» انجام شد: N ردیف.»
+ *  2. restore success   → success toast «بازگردانی «notifications» انجام شد: N ردیف.»
  *  3. error toast       → error toast «برای بازگردانی جدول کاربران باید هشدار را تأیید کنید.»
  *
  * Load modes:
@@ -29,12 +29,13 @@ import { test, expect, login, waitForLivewire, waitForToast, ROLE_ACCOUNTS, TEST
  *              run the measured action
  *
  * `users` is deliberately never restored: a users/full restore replaces the
- * account table mid-test and would invalidate the acting admin. The `todos`
- * archive is read, restored and verified instead, and the `users` gate is used
+ * account table mid-test and would invalidate the acting admin. The
+ * `notifications` archive is read, restored and verified instead (it carries
+ * no account rows), and the `users` gate is used
  * only to trigger the error toast (no restore happens without confirmation).
  */
 
-const BACKUP_TABLE = 'todos';
+const BACKUP_TABLE = 'notifications';
 
 /**
  * A CSP refusal of `$this->js('toast(...)')` shows up as a console error, not

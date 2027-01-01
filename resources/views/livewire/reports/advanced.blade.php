@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Services\AccessService;
 use App\Services\CacheInvalidationServiceInterface;
@@ -24,7 +23,7 @@ return new class extends Component
 
     public bool $showHelpModal = false;
 
-    public string $reportType = 'todos';
+    public string $reportType = 'persons';
 
     public ?string $dateFrom = null;
 
@@ -135,18 +134,12 @@ return new class extends Component
 
     /**
      * Issue #915 — the status option list and the predicate whitelist are
-     * the same data, keyed by `reportType`. Todos reuse the
-     * `reports/todos.blade.php` values, and persons read theirs from
+     * the same data, keyed by `reportType`. Persons read theirs from
      * `PersonsExport::resolveStatus()` (`active|inactive|retired`).
      *
      * @var array<string, array<string, string>>
      */
     private const STATUS_OPTIONS = [
-        'todos' => [
-            'completed' => 'تکمیل شده',
-            'pending' => 'در انتظار',
-            'overdue' => 'سررسید گذشته',
-        ],
         'persons' => [
             'active' => 'فعال',
             'inactive' => 'غیرفعال',
@@ -163,7 +156,7 @@ return new class extends Component
      */
     public function statusOptions(): array
     {
-        return self::STATUS_OPTIONS[$this->reportType] ?? self::STATUS_OPTIONS['todos'];
+        return self::STATUS_OPTIONS[$this->reportType] ?? self::STATUS_OPTIONS['persons'];
     }
 
     /**
@@ -183,42 +176,25 @@ return new class extends Component
      * Issue #915 — a value picked under one report type must not survive
      * the switch to another type whose predicates mean something else (or
      * nothing at all). An unknown type (e.g. from a stale snapshot) falls
-     * back to the default `todos` report.
+     * back to the default `persons` report.
      */
     public function updatedReportType(): void
     {
-        if (! in_array($this->reportType, ['todos', 'persons'], true)) {
-            $this->reportType = 'todos';
+        if (! in_array($this->reportType, ['persons'], true)) {
+            $this->reportType = 'persons';
         }
         $this->statusFilter = 'all';
     }
 
     /**
-     * Issue #915 — apply the status clause for the current report type.
-     * Persons filter their real `status` column; todos map
-     * `completed|pending|overdue` onto the `is_completed`/`end_at`
-     * predicates from `reports/todos.blade.php:121-123`.
+     * Issue #915 — apply the status clause. Persons filter their real
+     * `status` column.
      *
      * @param  EloquentBuilder<covariant Model>|QueryBuilder  $query
      */
     private function applyStatusFilter(EloquentBuilder|QueryBuilder $query): void
     {
         if ($this->statusFilter === 'all') {
-            return;
-        }
-
-        if ($this->reportType === 'todos') {
-            $now = now();
-
-            match ($this->statusFilter) {
-                'completed' => $query->where('is_completed', true),
-                'pending' => $query->where('is_completed', false)
-                    ->where(fn ($q) => $q->whereNull('end_at')->orWhere('end_at', '>=', $now)),
-                'overdue' => $query->where('is_completed', false)
-                    ->whereNotNull('end_at')->where('end_at', '<', $now),
-                default => null,
-            };
-
             return;
         }
 
@@ -229,32 +205,32 @@ return new class extends Component
     public function reportData(): array
     {
         // A stale snapshot may still carry a retired report type; the
-        // default report is `todos`.
-        if (! in_array($this->reportType, ['todos', 'persons'], true)) {
-            $this->reportType = 'todos';
+        // default report is `persons`.
+        if (! in_array($this->reportType, ['persons'], true)) {
+            $this->reportType = 'persons';
         }
         $this->normalizeStatusFilter();
 
         $accessibleIds = app(AccessService::class)->accessibleUnitIds();
 
-        // Issue #1351 — both branches go through the versioned cache
-        // below; the persons branch has its own `report_persons` namespace
-        // with invalidation hooks on Person and the three lookup models.
+        // Issue #1351 — the payload goes through the versioned cache
+        // below, on the `report_persons` namespace with invalidation
+        // hooks on Person and the three lookup models.
         return $this->rememberReport($accessibleIds);
     }
 
     /**
-     * Issue #1282 — cache the whole todos/persons payload behind the
-     * existing versioned namespaces (#1351 adds `report_persons`).
+     * Issue #1282 — cache the whole persons payload behind the existing
+     * versioned namespace (`report_persons`, #1351).
      *
      * The filters, the query and `Unit::descendantIds()` all run inside the
      * closure so a cache hit costs zero report queries. The key carries every
      * input that changes the payload: scope hash (namespace version handles
-     * Todo/Person writes), from/to, the effective unit, the normalized status,
+     * Person writes), from/to, the effective unit, the normalized status,
      * and the hierarchy version for unit names and descendants.
      *
      * @param  array<int>  $accessibleIds
-     * @return array{total: int, byDay: array<int, array{day: string, count: int}>, byUnit: array<string, int>, details: array<string, int>|array{byEstekhdam: array<string, int>, byTahsil: array<string, int>, bySemat: array<string, int>}}
+     * @return array{total: int, byDay: array<int, array{day: string, count: int}>, byUnit: array<string, int>, details: array{byEstekhdam: array<string, int>, byTahsil: array<string, int>, bySemat: array<string, int>}}
      */
     private function rememberReport(array $accessibleIds): array
     {
@@ -265,13 +241,11 @@ return new class extends Component
 
         $cache = app(CacheInvalidationServiceInterface::class);
 
-        /** @var array{total: int, byDay: array<int, array{day: string, count: int}>, byUnit: array<string, int>, details: array<string, int>|array{byEstekhdam: array<string, int>, byTahsil: array<string, int>, bySemat: array<string, int>}} $data */
+        /** @var array{total: int, byDay: array<int, array{day: string, count: int}>, byUnit: array<string, int>, details: array{byEstekhdam: array<string, int>, byTahsil: array<string, int>, bySemat: array<string, int>}} $data */
         $data = $cache->remember(
-            $this->reportType === 'persons' ? 'report_persons' : 'report_todos',
+            'report_persons',
             ScopeCacheKey::hash($accessibleIds),
-            fn (): array => $this->reportType === 'persons'
-                ? $this->buildPersonsReport($accessibleIds, $from, $to, $range, $unitId)
-                : $this->buildReport($accessibleIds, $from, $to, $range, $unitId),
+            fn (): array => $this->buildPersonsReport($accessibleIds, $from, $to, $range, $unitId),
             10,
             [
                 'type' => $this->reportType,
@@ -281,16 +255,7 @@ return new class extends Component
                 'unit' => $unitId,
                 'status' => $this->statusFilter,
                 'hierarchy' => $cache->getVersion('unit_hierarchy'),
-                // Issue #1794 — a todo's report date changed from created_at to
-                // start_at, and nothing bumps the version on deploy, so the key
-                // must change to keep the pre-fix payload out of the 10-minute TTL.
-                'date_column' => $this->reportType === 'persons' ? 'created_at' : 'start_at',
-                // #1942 — the todos window predicate became overlap; the key
-                // changes so a pre-fix payload is not served for its 10-minute TTL.
-                'window' => 'overlap',
-                // #1872 — a null-unit todo belongs to its creator, so the todo
-                // payload is per-user. Persons keep the shared cache.
-                'uid' => $this->reportType === 'todos' ? auth()->id() : null,
+                'date_column' => 'created_at',
                 // #1922 — `byUnit` is keyed by "name (id)" now, not the bare
                 // name; nothing bumps the version on deploy, so the key changes
                 // to keep a pre-fix payload out of the 10-minute TTL.
@@ -299,84 +264,6 @@ return new class extends Component
         );
 
         return $data;
-    }
-
-    /**
-     * Build the uncached todos payload (the cache-miss path).
-     *
-     * @param  array<int>  $accessibleIds
-     * @param  array{0: Carbon, 1: Carbon}|null  $range
-     * @return array{total: int, byDay: array<int, array{day: string, count: int}>, byUnit: array<string, int>, details: array<string, int>}
-     */
-    private function buildReport(array $accessibleIds, ?Carbon $from, ?Carbon $to, ?array $range, ?int $unitId): array
-    {
-        $query = Todo::accessibleTo($accessibleIds, auth()->id());
-
-        // Issue #1794 — a todo's report date is its start date, not its creation date.
-        // buildReport() only serves todos (persons goes to buildPersonsReport()).
-        $dateColumn = 'start_at';
-
-        // فیلتر تاریخ (ورودی شمسی)
-        // #1942 — todos use overlap semantics: started on/before `to` and not
-        // ended before `from` (no end date = open-ended, #1792).
-        if ($to) {
-            $query->where($dateColumn, '<=', $to);
-        }
-        if ($from) {
-            $query->where(function ($q) use ($from) {
-                $q->whereNull('end_at')->orWhere('end_at', '>=', $from);
-            });
-        }
-
-        // فیلتر واحد (سلسله‌مراتبی)
-        if ($unitId) {
-            $descendantIds = Unit::descendantIds($unitId)->toArray();
-            $descendantIds[] = $unitId;
-            $query->whereIn('unit_id', $descendantIds);
-        }
-
-        // فیلتر وضعیت — نوع‌آگاه (#915): هر گزینه و predicate‌اش در
-        // STATUS_OPTIONS کنار هم زندگی می‌کنند؛ todos ستون status ندارد و
-        // روی is_completed/end_at نگاشت می‌شود.
-        $this->applyStatusFilter($query);
-
-        // Issue #736: materialise every day in the chosen range, zeros included,
-        // so a day with no rows is a zero rather than a missing column. The
-        // filtered $query is reused, so unit/status/date filters still apply.
-        $byDay = $range
-            ? array_map(
-                fn (array $row) => [
-                    'day' => JalaliDateFormatter::format(Carbon::parse($row['day'])),
-                    'count' => $row['count'],
-                ],
-                DailySeries::between($range[0], $range[1])->counts($query->clone(), $dateColumn)
-            )
-            : [];
-
-        $byUnit = (clone $query)
-            ->selectRaw('unit_id, count(*) as count')
-            ->groupBy('unit_id')
-            ->with('unit:id,name')
-            ->get()
-            // #1922 — the unit id keeps same-named units in separate buckets;
-            // a bare-name key silently overwrote one of them.
-            ->mapWithKeys(function ($item): array {
-                $label = $item->unit->name ?? 'نامشخص';
-                $unitId = $item->unit_id;
-
-                return [($unitId > 0 ? "{$label} ({$unitId})" : $label) => $item->count];
-            })
-            ->toArray();
-
-        $total = $query->count();
-        $details = [];
-
-        return [
-            'total' => $total,
-            'byDay' => $byDay,
-            'byUnit' => $byUnit,
-            'details' => $details,
-        ];
     }
 
     /**
@@ -411,8 +298,7 @@ return new class extends Component
         }
 
         // فیلتر وضعیت — نوع‌آگاه (#915): هر گزینه و predicate‌اش در
-        // STATUS_OPTIONS کنار هم زندگی می‌کنند؛ todos ستون status ندارد و
-        // روی is_completed/end_at نگاشت می‌شود.
+        // STATUS_OPTIONS کنار هم زندگی می‌کنند.
         $this->applyStatusFilter($query);
 
         $total = $query->count();
@@ -512,7 +398,6 @@ return new class extends Component
             <div>
                 <label class="font-bold text-xs">نوع گزارش</label>
                 <select class="select select-bordered select-sm w-full" wire:model.live="reportType">
-                    <option value="todos">وظایف</option>
                     <option value="persons">پرسنل</option>
                 </select>
             </div>

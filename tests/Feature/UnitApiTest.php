@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Api\UnitController;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
 use App\Models\UnitType;
@@ -420,24 +419,6 @@ class UnitApiTest extends TestCase
     // ==================== #949 step 5: API parity with the Livewire list ====================
 
     /**
-     * Step 5, first half: the API was strictly weaker than the UI. The UI
-     * counts dependent rows and refuses with a reason; the API must too.
-     */
-    public function test_user_cannot_delete_unit_with_todos_returns_422_not_500(): void
-    {
-        ['unit' => $unit] = $this->createUserWithUnit(['organization']);
-        $target = Unit::create(['name' => 'WithTodos', 'parent_id' => $unit->id]);
-        Todo::factory()->create(['unit_id' => $target->id]);
-        $user = User::first();
-        $token = $this->createApiToken($user, ['units:read', 'units:write']);
-
-        $response = $this->apiDelete("/api/units/{$target->id}", $token);
-
-        $response->assertStatus(422);
-        $this->assertDatabaseHas('units', ['id' => $target->id]);
-    }
-
-    /**
      * Step 5, second half: the API ignored the six non-RESTRICT FKs entirely,
      * so the mobile client could strip staff the web UI would have refused.
      * Same guard, same answer as `UnitsIndexLivewireTest`.
@@ -469,7 +450,8 @@ class UnitApiTest extends TestCase
         ['unit' => $unit] = $this->createUserWithUnit(['organization']);
         $target = Unit::create(['name' => 'Staffed', 'parent_id' => $unit->id]);
         Person::factory()->count(3)->create(['u_id' => $target->id]);
-        Todo::factory()->count(2)->create(['unit_id' => $target->id]);
+        UnitPopulation::create(['unit_id' => $target->id, 'year' => now()->year, 'population' => 100]);
+        UnitPopulation::create(['unit_id' => $target->id, 'year' => now()->year - 1, 'population' => 90]);
         $user = User::first();
         $token = $this->createApiToken($user, ['units:read', 'units:write']);
 
@@ -478,7 +460,7 @@ class UnitApiTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'message' => 'Cannot delete unit.',
-                'blockers' => ['persons' => 3, 'todos' => 2],
+                'blockers' => ['populations' => 2, 'persons' => 3],
             ]);
     }
 
@@ -678,7 +660,7 @@ class UnitApiTest extends TestCase
     }
 
     /**
-     * T4 (#2211): units use the same strict `per_page` contract as todos and
+     * T4 (#2211): units use the same strict `per_page` contract as persons and
      * notifications, so a sloppy value is a 422 rather than a silent fallback.
      */
     #[DataProvider('invalidPerPageProvider')]

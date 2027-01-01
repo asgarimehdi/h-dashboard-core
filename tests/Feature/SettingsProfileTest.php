@@ -2,8 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Todo;
-use App\Models\Unit;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,25 +104,27 @@ class SettingsProfileTest extends TestCase
             ->assertSet('user.id', $user->id);
     }
 
-    public function test_profile_shows_todo_stats(): void
+    public function test_profile_shows_only_the_viewers_own_activities(): void
     {
         ['user' => $user] = $this->createUserWithUnit();
-        $unit = Unit::first();
+        ['user' => $other] = $this->createUserWithUnit();
 
-        // Issue #893: the profile todo stats are owner-scoped, so the fixture
-        // has to attribute both rows to the
-        // viewer — a `todos` row with no owner is nobody's "my todo" and is
-        // correctly excluded. (Before the fix these rows counted because the
-        // query was `Todo::accessible()` with no owner predicate at all.)
-        Todo::factory()->completed()->create(['unit_id' => $unit->id, 'user_id' => $user->id]);
-        Todo::factory()->pending()->create(['unit_id' => $unit->id, 'user_id' => $user->id]);
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'type' => 'created',
+            'description' => 'فعالیت خودم',
+        ]);
+        ActivityLog::create([
+            'user_id' => $other->id,
+            'type' => 'created',
+            'description' => 'فعالیت دیگری',
+        ]);
 
         $this->actingAs($user);
 
         Livewire::test('profile.index')
-            ->assertSet('totalTodos', 2)
-            ->assertSet('completedTodos', 1)
-            ->assertSet('pendingTodos', 1);
+            ->assertSee('فعالیت خودم')
+            ->assertDontSee('فعالیت دیگری');
     }
 
     public function test_guest_redirected_from_profile(): void

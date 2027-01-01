@@ -134,29 +134,6 @@ class UsersPageTest extends TestCase
             ->assertHasErrors(['n_code']);
     }
 
-    // --- Todos page ---
-
-    public function test_todo_page_loads_for_authorized_user(): void
-    {
-        $user = $this->createAdminUser();
-        $user->givePermissionTo('calendar');
-        Session::put('current_unit_id', 1);
-
-        $this->actingAs($user);
-        Livewire::test('todo.todo')
-            ->assertStatus(200);
-    }
-
-    public function test_todo_page_returns_403_for_unauthorized_user(): void
-    {
-        $user = $this->createAdminUser();
-        // No calendar permission
-        Session::put('current_unit_id', 1);
-
-        $this->actingAs($user);
-        $this->get('/todo')->assertStatus(403);
-    }
-
     // --- Kargozini pages ---
 
     public function test_kargozini_pages_load_for_authorized_user(): void
@@ -200,6 +177,5 @@ class UsersPageTest extends TestCase
 
         Livewire::test('reports.advanced')->assertStatus(200);
         Livewire::test('reports.units')->assertStatus(200);
-        Livewire::test('reports.todos')->assertStatus(200);
     }
 }

@@ -65,10 +65,6 @@ class DatabaseSeeder extends Seeder
             $this->call(PersonUserFromDeviceSeeder::class);
         }
 
-        if (TodoSeeder::isAllowed()) {
-            $this->call(TodoSeeder::class);
-        }
-
         if (ActivityLogSeeder::isAllowed()) {
             $this->call(ActivityLogSeeder::class);
         }

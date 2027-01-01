@@ -73,7 +73,7 @@ final class ScopeFailOpenGuardTest extends TestCase
     private const KNOWN_FILES = [
         'app/Http/Controllers/Api/UnitsExportController.php',
         'resources/views/livewire/maintenance/index.blade.php',
-        'resources/views/livewire/reports/todos.blade.php',
+        'resources/views/livewire/reports/advanced.blade.php',
     ];
 
     /** Today 214 files; a floor catches an accidentally narrowed scan. */
@@ -122,9 +122,9 @@ final class ScopeFailOpenGuardTest extends TestCase
     public static function textualMentionSamples(): array
     {
         return [
-            'AccessibleTodo docblock' => ["<?php\n/**\n * Never guard it with\n * `->when(\$ids, fn (\$q) => \$q->whereIn(...))` — an empty array is falsy.\n */"],
+            'accessible-scope docblock' => ["<?php\n/**\n * Never guard it with\n * `->when(\$ids, fn (\$q) => \$q->whereIn(...))` — an empty array is falsy.\n */"],
             'PersonImport comment' => ["<?php\n// construction. Never re-add `if (! empty(\$this->accessibleUnitIds))`."],
-            'TodoController docblock' => ["<?php\n/**\n * never `when(\$ids, …)` or\n * `! empty(\$ids)`: `accessibleUnitIds()` is legitimately `[]`.\n */"],
+            'controller docblock' => ["<?php\n/**\n * never `when(\$ids, …)` or\n * `! empty(\$ids)`: `accessibleUnitIds()` is legitimately `[]`.\n */"],
             'users/index docblock' => ["<?php\n/**\n * there is no\n * `when(\$ids, …)` / `! empty(\$ids)` guard anywhere in this file.\n */"],
             'monitoring comment' => ["<?php\n// never `when(\$ids, …)`\n// or `! empty(\$ids)`: the fail-open spellings behind #813 /"],
         ];

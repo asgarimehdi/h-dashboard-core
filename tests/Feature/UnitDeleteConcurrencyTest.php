@@ -19,8 +19,8 @@ use Tests\TestCase;
 
 /**
  * #2272 — audit #2266 F-01: `UnitDeletionService::impact()` and the delete
- * itself used to be two separate autocommit steps, so a `persons.u_id`,
- * `todos.unit_id` or `user_units` row that committed between them was
+ * itself used to be two separate autocommit steps, so a `persons.u_id` or
+ * `user_units` row that committed between them was
  * invisible to the counts and the delete went ahead, silently NULLing or
  * CASCADing it while reporting success.
  *
@@ -67,7 +67,6 @@ try {
 
     match ($kind) {
         'person' => App\Models\Person::factory()->create(['u_id' => $unitId]),
-        'todo' => App\Models\Todo::factory()->create(['unit_id' => $unitId]),
         'account' => Illuminate\Support\Facades\DB::table('user_units')->insert([
             'user_id' => $userId,
             'unit_id' => $unitId,
@@ -158,7 +157,7 @@ exit(1);
 PHP;
 
     /**
-     * The regression test for F-01: a staff, todo or user_unit write that is
+     * The regression test for F-01: a staff or user_unit write that is
      * in flight when the API delete starts must be seen in the impact count
      * (delete refused, 422) — not committed into the gap and silently
      * NULLed/CASCADEd by a 200.
@@ -169,7 +168,6 @@ PHP;
     {
         return [
             'person (ON DELETE SET NULL)' => ['person', 'persons'],
-            'todo (ON DELETE SET NULL)' => ['todo', 'todos'],
             'account (ON DELETE CASCADE)' => ['account', 'accounts'],
         ];
     }
@@ -244,7 +242,6 @@ PHP;
 
             match ($kind) {
                 'person' => $this->assertDatabaseHas('persons', ['u_id' => $target->id]),
-                'todo' => $this->assertDatabaseHas('todos', ['unit_id' => $target->id]),
                 'account' => $this->assertDatabaseHas('user_units', [
                     'user_id' => $staff->id,
                     'unit_id' => $target->id,
@@ -572,7 +569,6 @@ PHP;
 
         if ($unitIds !== []) {
             DB::table('user_units')->whereIn('unit_id', $unitIds)->delete();
-            DB::table('todos')->whereIn('unit_id', $unitIds)->delete();
             Person::whereIn('u_id', $unitIds)->delete();
 
             foreach (array_reverse($unitIds) as $unitId) {

@@ -216,7 +216,7 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
     await expect(page.locator('body')).not.toContainText(fixture.units.c.name);
 
     // Server still holds no context: every unit-scoped page redirects back.
-    for (const path of ['/dashboard', '/todo', '/units']) {
+    for (const path of ['/dashboard', '/search', '/units']) {
       const response = await page.request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBe(302);
       expect(response.headers()['location'] ?? '', path).toContain('/select-context');
@@ -270,7 +270,7 @@ test.describe('multi-unit context selection and organization boundary (#2386)', 
 
     // The person HR unit A must not resurrect a context: gated pages redirect
     // every time, with no redirect loop into a selected context.
-    for (const path of ['/dashboard', '/todo', '/units']) {
+    for (const path of ['/dashboard', '/search', '/units']) {
       const response = await page.request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBe(302);
       expect(response.headers()['location'] ?? '', path).toContain('/select-context');

@@ -79,9 +79,6 @@ final class ApiContractTransformer implements DocumentTransformer
         'hr/analytics/vacancy-trend' => [
             ['name' => 'months', 'description' => 'Number of monthly buckets, oldest first (1-24). Defaults to 12.', 'default' => 12, 'minimum' => 1, 'maximum' => 24],
         ],
-        'reports/todos' => [
-            ['name' => 'days', 'description' => 'Length of the by-day window in days (1-365). Defaults to 30.', 'default' => 30, 'minimum' => 1, 'maximum' => 365],
-        ],
     ];
 
     /**
@@ -93,7 +90,6 @@ final class ApiContractTransformer implements DocumentTransformer
     private const PAGINATED_PATHS = [
         'hr/personnel' => 100,
         'persons' => 100,
-        'todos' => 100,
         'units' => 100,
         'notifications' => 100,
     ];
@@ -116,7 +112,7 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var list<string>
      */
     private const NUMERIC_PATH_PARAMETERS = [
-        'unit', 'todo', 'unitId',
+        'unit', 'unitId',
     ];
 
     /**
@@ -131,8 +127,6 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var array<string, array<string, list<string>>>
      */
     private const REQUEST_DATE_FIELDS = [
-        'post todos' => ['application/json' => ['start_at', 'end_at']],
-        'put todos/{todo}' => ['application/json' => ['start_at', 'end_at']],
     ];
 
     /**
@@ -167,8 +161,6 @@ final class ApiContractTransformer implements DocumentTransformer
         'put units/{unit}',
         'delete units/{unit}',
         'delete persons/{person}',
-        'put todos/{todo}',
-        'post todos/{todo}/toggle-complete',
     ];
 
     public function handle(OpenApi $document, OpenApiContext $context): void
@@ -765,47 +757,6 @@ final class ApiContractTransformer implements DocumentTransformer
                 if ($parameter->description === '') {
                     $parameter->description = 'Maximum number of root units returned initially (1-100). Defaults to 20.';
                 }
-            }
-        }
-
-        if ($key === 'todos') {
-            foreach ($this->queryParameters($operation, 'is_completed') as $parameter) {
-                $schema = $parameter->schema;
-                $type = $schema instanceof Schema ? $schema->type : null;
-
-                if ($type instanceof BooleanType) {
-                    // Omitted means "no filter"; never document it as false.
-                    $type->default = new MissingValue;
-                    $type->nullable = false;
-                } else {
-                    $parameter->setSchema(Schema::fromType(new BooleanType));
-                }
-
-                if ($parameter->description === '') {
-                    $parameter->description = 'Filter by completion state. Omit to return both completed and open todos.';
-                }
-            }
-
-            foreach (['month' => [1, 12], 'year' => [1, 9999]] as $name => [$min, $max]) {
-                foreach ($this->queryParameters($operation, $name) as $parameter) {
-                    $schema = $parameter->schema;
-                    $type = $schema instanceof Schema ? $schema->type : null;
-
-                    if ($type instanceof NumberType) {
-                        $type->type = 'integer';
-                        $type->nullable = true;
-                        $type->setMin($min)->setMax($max);
-                    } else {
-                        $replacement = new IntegerType;
-                        $replacement->nullable = true;
-                        $replacement->setMin($min)->setMax($max);
-                        $parameter->setSchema(Schema::fromType($replacement));
-                    }
-                }
-            }
-
-            foreach ($this->queryParameters($operation, 'date') as $parameter) {
-                $this->setTypeFormat($parameter, 'date');
             }
         }
 

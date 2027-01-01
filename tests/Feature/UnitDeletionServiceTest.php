@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
 use App\Models\User;
@@ -20,7 +19,7 @@ use Tests\TestCase;
  *
  * The `RESTRICT` inbound foreign keys are the only ones the database guards
  * by itself. The others do what the database tells them to, quietly:
- * `persons.u_id`, `todos.unit_id` → NULL, `user_units` → CASCADE.
+ * `persons.u_id` → NULL, `user_units` → CASCADE.
  * This service is the single place that knows what a delete would destroy, so
  * the Livewire list and the API controller cannot drift apart on it.
  *
@@ -121,17 +120,6 @@ class UnitDeletionServiceTest extends TestCase
         $this->assertSame(0, $impact->persons);
     }
 
-    public function test_todos_block_the_delete_and_are_counted(): void
-    {
-        $unit = Unit::factory()->create();
-        Todo::factory()->count(2)->create(['unit_id' => $unit->id]);
-
-        $impact = $this->impact($unit);
-
-        $this->assertSame(2, $impact->todos);
-        $this->assertArrayHasKey('todos', $impact->blockers());
-    }
-
     /**
      * `uu_unit_fk` is the only cascade of the six, and #949 measured it
      * destroying 155 of 318 accounts. `user_units` carries a unique index on
@@ -164,7 +152,7 @@ class UnitDeletionServiceTest extends TestCase
     }
 
     /**
-     * The whole point of the report: one delete must not silently reach five
+     * The whole point of the report: one delete must not silently reach four
      * tables. Every non-zero table has to appear, with its own count.
      */
     public function test_every_reachable_table_appears_in_the_blockers(): void
@@ -177,7 +165,6 @@ class UnitDeletionServiceTest extends TestCase
             'population' => 100,
         ]);
         $person = Person::factory()->create(['u_id' => $unit->id]);
-        Todo::factory()->create(['unit_id' => $unit->id]);
         $this->attachUserToUnit($person, $unit);
 
         $impact = $this->impact($unit);
@@ -186,7 +173,6 @@ class UnitDeletionServiceTest extends TestCase
             'children' => 1,
             'populations' => 1,
             'persons' => 1,
-            'todos' => 1,
             'accounts' => 1,
         ], $impact->blockers());
     }

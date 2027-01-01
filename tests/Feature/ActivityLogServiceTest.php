@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\ActivityLog;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Services\ActivityLogService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,12 +48,12 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $this->unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'وظیفه تست', 'unit_id' => $this->unit->id]);
+        $person = Person::factory()->create(['u_id' => $this->unit->id]);
 
-        $log = ActivityLogService::log('created', $todo, 'ایجاد وظیفه');
+        $log = ActivityLogService::log('created', $person, 'ایجاد پرسنل');
 
-        $this->assertEquals('App\Models\Todo', $log->subject_type);
-        $this->assertEquals($todo->id, $log->subject_id);
+        $this->assertEquals('App\Models\Person', $log->subject_type);
+        $this->assertEquals($person->id, $log->subject_id);
     }
 
     public function test_log_records_old_and_new_values(): void
@@ -96,9 +95,9 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $this->unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'وظیفه جدید', 'unit_id' => $this->unit->id]);
+        $person = Person::factory()->create(['u_id' => $this->unit->id]);
 
-        $log = ActivityLogService::created($todo);
+        $log = ActivityLogService::created($person);
 
         $this->assertEquals('created', $log->type);
         $this->assertStringContainsString('ایجاد', $log->description);
@@ -109,9 +108,9 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $this->unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'وظیفه', 'unit_id' => $this->unit->id]);
+        $person = Person::factory()->create(['u_id' => $this->unit->id]);
 
-        $log = ActivityLogService::created($todo, 'توضیح سفارشی');
+        $log = ActivityLogService::created($person, 'توضیح سفارشی');
 
         $this->assertEquals('توضیح سفارشی', $log->description);
     }
@@ -123,13 +122,13 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $this->unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'عنوان اصلی', 'unit_id' => $this->unit->id]);
+        $person = Person::factory()->create(['u_id' => $this->unit->id]);
 
-        $log = ActivityLogService::updated($todo, ['title' => 'عنوان اصلی'], ['title' => 'عنوان جدید']);
+        $log = ActivityLogService::updated($person, ['f_name' => 'نام اصلی'], ['f_name' => 'نام جدید']);
 
         $this->assertEquals('updated', $log->type);
-        $this->assertEquals(['title' => 'عنوان اصلی'], $log->old_values);
-        $this->assertEquals(['title' => 'عنوان جدید'], $log->new_values);
+        $this->assertEquals(['f_name' => 'نام اصلی'], $log->old_values);
+        $this->assertEquals(['f_name' => 'نام جدید'], $log->new_values);
     }
 
     // --- deleted ---
@@ -139,9 +138,9 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $this->unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'وظیفه حذف', 'unit_id' => $this->unit->id]);
+        $person = Person::factory()->create(['u_id' => $this->unit->id]);
 
-        $log = ActivityLogService::deleted($todo);
+        $log = ActivityLogService::deleted($person);
 
         $this->assertEquals('deleted', $log->type);
         $this->assertStringContainsString('حذف', $log->description);
@@ -152,9 +151,9 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $this->unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'وظیفه', 'unit_id' => $this->unit->id]);
+        $person = Person::factory()->create(['u_id' => $this->unit->id]);
 
-        $log = ActivityLogService::deleted($todo, 'حذف اجباری');
+        $log = ActivityLogService::deleted($person, 'حذف اجباری');
 
         $this->assertEquals('حذف اجباری', $log->description);
     }
@@ -255,10 +254,10 @@ class ActivityLogServiceTest extends TestCase
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create(['title' => 'a', 'unit_id' => $unit->id]);
+        $person = Person::factory()->create(['u_id' => $unit->id]);
 
         $log = ActivityLogService::updated(
-            $todo,
+            $person,
             ['password' => 'old', 'title' => 'a'],
             ['remember_token' => 'new', 'title' => 'b'],
         );

@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -58,7 +57,6 @@ test('search page starts with empty state', function () {
     Livewire::test('search.index')
         ->assertSet('query', '')
         ->assertSet('hasSearched', false)
-        ->assertSet('results.todos', [])
         ->assertSet('results.users', [])
         ->assertSet('results.units', []);
 });
@@ -86,7 +84,7 @@ test('single persian letter does not search, and the public method stays guarded
     $component = Livewire::test('search.index')
         ->set('query', 'ا')             // 1 character / 2 bytes
         ->assertSet('hasSearched', false)
-        ->assertSet('results', ['todos' => [], 'users' => [], 'units' => []]);
+        ->assertSet('results', ['users' => [], 'units' => []]);
 
     // Snapshot-reachable public method: the second guard must not run the search either.
     $component->call('search')
@@ -124,42 +122,32 @@ test('whitespace-only query does not search', function () {
 
 test('percent wildcards do not match every row', function () {
     $this->actingAs($this->user);
-    $this->user->givePermissionTo(['manage_users', 'organization', 'calendar']);
+    $this->user->givePermissionTo(['manage_users', 'organization']);
 
-    Todo::create([
-        'title' => 'QwxAlpha',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-    ]);
+    Unit::create(['name' => 'QwxAlpha', 'parent_id' => $this->unit->id]);
 
     $component = Livewire::test('search.index')->set('query', '%%')->call('search');
 
     expect($component->get('hasSearched'))->toBeTrue()
         ->and($component->get('results'))->toBe([
-            'todos' => [], 'users' => [], 'units' => [],
+            'users' => [], 'units' => [],
         ]);
 });
 
 test('underscore matches only a literal underscore', function () {
     $this->actingAs($this->user);
-    $this->user->givePermissionTo('calendar');
+    $this->user->givePermissionTo('organization');
 
-    foreach (['Qwx_One', 'QwxXOne'] as $title) {
-        Todo::create([
-            'title' => $title,
-            'start_at' => now(),
-            'unit_id' => $this->unit->id,
-            'user_id' => $this->user->id,
-        ]);
+    foreach (['Qwx_One', 'QwxXOne'] as $name) {
+        Unit::create(['name' => $name, 'parent_id' => $this->unit->id]);
     }
 
-    $todos = Livewire::test('search.index')
+    $units = Livewire::test('search.index')
         ->set('query', 'Qwx_O')
         ->call('search')
-        ->get('results.todos');
+        ->get('results.units');
 
-    expect(array_column($todos, 'title'))->toBe(['Qwx_One']);
+    expect(array_column($units, 'name'))->toBe(['Qwx_One']);
 });
 
 test('escaping does not fold persian variants', function () {
@@ -182,42 +170,43 @@ test('escaping does not fold persian variants', function () {
     }
 });
 
-test('search page filters todos by query', function () {
+test('search page filters units by query', function () {
     $this->actingAs($this->user);
-    $this->user->givePermissionTo('calendar');
+    $this->user->givePermissionTo('organization');
 
-    Todo::create([
-        'title' => 'تست جستجو',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-    ]);
+    Unit::create(['name' => 'واحد جستجو', 'parent_id' => $this->unit->id]);
 
     Livewire::test('search.index')
         ->set('query', 'جستجو')
         ->call('search')
-        ->assertSee('تست جستجو');
+        ->assertSee('واحد جستجو');
 });
 
-test('account without destination permissions sees no todos or users in search', function () {
+test('account without destination permissions sees no users or units in search', function () {
     $this->actingAs($this->user);
     $this->user->givePermissionTo('kargozini');
 
-    Todo::create([
-        'title' => 'گزارش محرمانه',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
+    $colleague = Person::create([
+        'n_code' => '9988776654',
+        'f_name' => 'محرمانه',
+        'l_name' => 'گزارش',
+        'u_id' => $this->unit->id,
+        's_id' => 1,
+        't_id' => 1,
+        'e_id' => 1,
+        'r_id' => 1,
     ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+    Unit::create(['name' => 'واحد محرمانه', 'parent_id' => $this->unit->id]);
 
     $results = Livewire::test('search.index')
         ->set('query', 'محرمانه')
         ->call('search')
         ->get('results');
 
-    expect($results['todos'])->toBe([])
-        ->and($results['users'])->toBe([])
-        ->and(json_encode($results))->not->toContain('گزارش محرمانه');
+    expect($results['users'])->toBe([])
+        ->and($results['units'])->toBe([])
+        ->and(json_encode($results))->not->toContain('محرمانه');
 });
 
 test('manage_users holder still sees users branch', function () {
@@ -244,7 +233,7 @@ test('manage_users holder still sees users branch', function () {
 
 test('search payload exposes only projected keys', function () {
     $this->actingAs($this->user);
-    $this->user->givePermissionTo(['manage_users', 'organization', 'calendar']);
+    $this->user->givePermissionTo(['manage_users', 'organization']);
 
     $colleague = Person::create([
         'n_code' => '1122334455',
@@ -260,13 +249,6 @@ test('search payload exposes only projected keys', function () {
     ]);
     User::factory()->create(['n_code' => $colleague->n_code]);
 
-    Todo::create([
-        'title' => 'Todo QwxProj',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-    ]);
-
     $results = Livewire::test('search.index')
         ->set('query', 'QwxProj')
         ->call('search')
@@ -278,11 +260,6 @@ test('search payload exposes only projected keys', function () {
         ->and($foundUser)->toHaveCount(2)
         ->and($foundUser['person'])->toHaveKeys(['f_name', 'l_name', 'semat'])
         ->and($foundUser['person'])->toHaveCount(3);
-
-    $todo = $results['todos'][0];
-    expect($todo)->toHaveKeys(['id', 'title', 'start_at', 'is_completed'])
-        ->and($todo)->toHaveCount(4)
-        ->and($todo)->not->toHaveKey('user_id');
 
     $payload = json_encode($results);
     expect($payload)->not->toContain('09120000000')
@@ -363,28 +340,36 @@ test('search cache keys keep two different scopes apart', function () {
 test('search cache keys keep two users with the same scope apart', function () {
     $other = User::factory()->create(['n_code' => '7000000003']);
     $other->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
-    $this->user->givePermissionTo('calendar');
-    $other->givePermissionTo('calendar');
+    // Same scope and same query, different destination gates: the cached
+    // payload of one viewer must never serve the other.
+    $this->user->givePermissionTo('manage_users');
+    $other->givePermissionTo('organization');
 
-    $mine = Todo::create(['title' => 'QwxOwner', 'start_at' => now(), 'unit_id' => null, 'user_id' => $this->user->id]);
-    $theirs = Todo::create(['title' => 'QwxOwner', 'start_at' => now(), 'unit_id' => null, 'user_id' => $other->id]);
+    $this->unit->update(['name' => 'واحد QwxOwner']);
+    $colleague = Person::create([
+        'n_code' => '7000000004', 'f_name' => 'QwxOwner', 'l_name' => 'همکار',
+        'u_id' => $this->unit->id, 's_id' => 1, 't_id' => 1, 'e_id' => 1, 'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
 
-    $idsFor = function (User $viewer): array {
+    $resultsFor = function (User $viewer): array {
         $this->actingAs($viewer);
 
-        return array_column(
-            Livewire::test('search.index')->set('query', 'QwxOwner')->call('search')->get('results.todos'),
-            'id'
-        );
+        return Livewire::test('search.index')->set('query', 'QwxOwner')->call('search')->get('results');
     };
 
-    expect($idsFor($this->user))->toBe([$mine->id])
-        ->and($idsFor($other))->toBe([$theirs->id]);
+    $mine = $resultsFor($this->user);
+    expect($mine['users'])->not->toBe([])
+        ->and($mine['units'])->toBe([]);
+
+    $theirs = $resultsFor($other);
+    expect($theirs['users'])->toBe([])
+        ->and($theirs['units'])->not->toBe([]);
 });
 
 test('search result links point to openable destinations', function () {
     $this->actingAs($this->user);
-    $this->user->givePermissionTo(['manage_users', 'organization', 'calendar']);
+    $this->user->givePermissionTo(['manage_users', 'organization']);
     $this->unit->update(['name' => 'واحد QwxLink']);
 
     $colleague = Person::create([
@@ -393,19 +378,11 @@ test('search result links point to openable destinations', function () {
     ]);
     User::factory()->create(['n_code' => $colleague->n_code]);
 
-    Todo::create([
-        'title' => 'کار QwxLink',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-    ]);
-
     Livewire::test('search.index')
         ->set('query', 'QwxLink')
         ->call('search')
         ->assertSeeHtml('href="/users"')
         ->assertSeeHtml('href="/units"')
-        ->assertSeeHtml('href="/todo"')
         ->assertDontSeeHtml('/profile?id=');
 });
 
@@ -428,20 +405,13 @@ test('search branches are gated by their destination permissions', function (
     ]);
     User::factory()->create(['n_code' => $colleague->n_code]);
 
-    Todo::create([
-        'title' => 'کار QwxGate',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-    ]);
-
     $component = Livewire::test('search.index')
         ->set('query', 'QwxGate')
         ->call('search');
 
     $results = $component->get('results');
 
-    foreach (['todos', 'users', 'units'] as $key) {
+    foreach (['users', 'units'] as $key) {
         if ($key === $visibleKey) {
             expect($results[$key])->not->toBe([]);
         } else {
@@ -453,7 +423,6 @@ test('search branches are gated by their destination permissions', function (
         'users' => 'href="/users"',
         'profile' => '/profile?id=',
         'units' => 'href="/units"',
-        'todo' => 'href="/todo"',
     ];
 
     foreach ($allLinks as $name => $link) {
@@ -470,28 +439,5 @@ test('search branches are gated by their destination permissions', function (
 })->with([
     'no permissions' => [[], null, 'none'],
     'organization only' => [['organization'], 'units', 'units'],
-    'calendar only' => [['calendar'], 'todos', 'todo'],
     'manage_users only' => [['manage_users'], 'users', 'users'],
-]);
-
-test('search marks completed todos', function (bool $completed) {
-    $this->actingAs($this->user);
-    $this->user->givePermissionTo('calendar');
-
-    Todo::create([
-        'title' => 'کار QwxStatus',
-        'start_at' => now(),
-        'unit_id' => $this->unit->id,
-        'user_id' => $this->user->id,
-        'is_completed' => $completed,
-    ]);
-
-    $component = Livewire::test('search.index')
-        ->set('query', 'QwxStatus')
-        ->call('search');
-
-    expect($component->get('results.todos.0.is_completed'))->toBe($completed);
-})->with([
-    'completed' => [true],
-    'pending' => [false],
 ]);

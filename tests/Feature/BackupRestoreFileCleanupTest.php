@@ -4,7 +4,6 @@ use App\Console\Commands\PruneStaleCache;
 use App\Exceptions\BackupValidationException;
 use App\Models\MaintenanceSchedule;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -34,12 +33,12 @@ beforeEach(function () {
 
 /**
  * The smallest graph the full restore needs: a unit type, a unit, a person,
- * the account bound to that person, and a todo.
+ * the account bound to that person, and a maintenance schedule.
  *
  * The name is unique on purpose: Pest loads every test file into one process,
  * so a helper that collides with a global of another file is a fatal error.
  *
- * @return array{0: UnitType, 1: Unit, 2: Person, 3: User, 4: Todo}
+ * @return array{0: UnitType, 1: Unit, 2: Person, 3: User, 4: MaintenanceSchedule}
  */
 function seedRestoreCleanupGraph(): array
 {
@@ -48,33 +47,33 @@ function seedRestoreCleanupGraph(): array
     $person = Person::factory()->create(['n_code' => '1234567890', 'u_id' => $unit->id]);
     $user = User::factory()->create(['id' => 1001, 'n_code' => $person->n_code]);
 
-    $todo = Todo::create([
-        'title' => 'وظیفه ماندنی',
+    $schedule = MaintenanceSchedule::create([
+        'title' => 'زمان‌بندی ماندنی',
         'unit_id' => $unit->id,
-        'user_id' => $user->id,
-        'is_completed' => false,
+        'frequency' => 'monthly',
+        'recurrence_interval' => 1,
     ]);
 
-    return [$unitType, $unit, $person, $user, $todo];
+    return [$unitType, $unit, $person, $user, $schedule];
 }
 
 test('a full restore keeps the rows its file carries and drops the rest', function () {
-    [, $unit, , $user, $todo] = seedRestoreCleanupGraph();
+    [, $unit, , , $schedule] = seedRestoreCleanupGraph();
 
     $archive = app(BackupService::class)->exportAll();
 
-    // Written AFTER the backup: no row of the file references this todo.
-    $dropped = Todo::create([
-        'title' => 'وظیفه حذف‌شدنی',
+    // Written AFTER the backup: no row of the file references this schedule.
+    $dropped = MaintenanceSchedule::create([
+        'title' => 'زمان‌بندی حذف‌شدنی',
         'unit_id' => $unit->id,
-        'user_id' => $user->id,
-        'is_completed' => false,
+        'frequency' => 'monthly',
+        'recurrence_interval' => 1,
     ]);
 
     app(RestoreService::class)->restoreArchive($archive->path);
 
-    expect(DB::table('todos')->where('id', $todo->id)->count())->toBe(1);
-    expect(DB::table('todos')->where('id', $dropped->id)->count())->toBe(0);
+    expect(DB::table('maintenance_schedules')->where('id', $schedule->id)->count())->toBe(1);
+    expect(DB::table('maintenance_schedules')->where('id', $dropped->id)->count())->toBe(0);
 });
 
 test('a full restore bumps every registered cache namespace once', function () {
@@ -114,52 +113,41 @@ test('a per-table units restore is refused when a live person references a dropp
     expect(DB::table('persons')->where('id', $person->id)->count())->toBe(1);
 });
 
-test('a per-table todos restore drops the rows it does not carry', function () {
-    [, $unit, , $user, $todo] = seedRestoreCleanupGraph();
-
-    $archive = app(BackupService::class)->exportTable('todos');
-
-    $dropped = Todo::create([
-        'title' => 'وظیفه حذف‌شدنی',
-        'unit_id' => $unit->id,
-        'user_id' => $user->id,
-        'is_completed' => false,
-    ]);
-
-    app(RestoreService::class)->restoreArchive($archive->path, 'todos');
-
-    expect(DB::table('todos')->where('id', $dropped->id)->count())->toBe(0);
-    expect(DB::table('todos')->where('id', $todo->id)->count())->toBe(1);
-});
-
-test('a per-table maintenance_schedules restore is refused when a live todo references a dropped schedule', function () {
-    [, $unit, , $user] = seedRestoreCleanupGraph();
+test('a per-table maintenance_schedules restore drops the rows it does not carry', function () {
+    [, $unit, , , $schedule] = seedRestoreCleanupGraph();
 
     $archive = app(BackupService::class)->exportTable('maintenance_schedules');
 
     $dropped = MaintenanceSchedule::create([
-        'unit_id' => $unit->id,
         'title' => 'زمان‌بندی حذف‌شدنی',
+        'unit_id' => $unit->id,
         'frequency' => 'monthly',
         'recurrence_interval' => 1,
     ]);
-    $todo = Todo::create([
-        'title' => 'وظیفه وابسته',
-        'unit_id' => $unit->id,
-        'user_id' => $user->id,
-        'schedule_id' => $dropped->id,
-        'is_completed' => false,
-    ]);
 
-    expect(fn () => app(RestoreService::class)->restoreArchive($archive->path, 'maintenance_schedules'))
+    app(RestoreService::class)->restoreArchive($archive->path, 'maintenance_schedules');
+
+    expect(DB::table('maintenance_schedules')->where('id', $dropped->id)->count())->toBe(0);
+    expect(DB::table('maintenance_schedules')->where('id', $schedule->id)->count())->toBe(1);
+});
+
+test('a per-table unit_types restore is refused when a live unit references a dropped type', function () {
+    seedRestoreCleanupGraph();
+
+    $archive = app(BackupService::class)->exportTable('unit_types');
+
+    $dropped = UnitType::create(['name' => 'نوع حذف‌شدنی']);
+    $child = Unit::create(['name' => 'واحد وابسته', 'unit_type_id' => $dropped->id]);
+
+    expect(fn () => app(RestoreService::class)->restoreArchive($archive->path, 'unit_types'))
         ->toThrow(BackupValidationException::class);
 
-    expect(DB::table('maintenance_schedules')->where('id', $dropped->id)->count())->toBe(1);
-    expect(DB::table('todos')->where('id', $todo->id)->count())->toBe(1);
+    expect(DB::table('unit_types')->where('id', $dropped->id)->count())->toBe(1);
+    expect(DB::table('units')->where('id', $child->id)->count())->toBe(1);
 });
 
 test('a rejected archive does not change any row', function () {
-    [, , , , $todo] = seedRestoreCleanupGraph();
+    [, , , , $schedule] = seedRestoreCleanupGraph();
 
     $archive = app(BackupService::class)->exportAll();
     $entries = $this->backupZipEntries($archive->path);
@@ -173,12 +161,12 @@ test('a rejected archive does not change any row', function () {
         $entries
     );
 
-    $before = DB::table('todos')->count();
+    $before = DB::table('maintenance_schedules')->count();
 
     expect(fn () => app(RestoreService::class)->restoreArchive($broken))
         ->toThrow(BackupValidationException::class);
 
     // Validation runs before the first write, so every row has to survive.
-    expect(DB::table('todos')->count())->toBe($before);
-    expect(DB::table('todos')->where('id', $todo->id)->count())->toBe(1);
+    expect(DB::table('maintenance_schedules')->count())->toBe($before);
+    expect(DB::table('maintenance_schedules')->where('id', $schedule->id)->count())->toBe(1);
 });

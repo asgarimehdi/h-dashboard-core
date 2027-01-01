@@ -8,7 +8,7 @@ This is a single-context Laravel application. There is no `CONTEXT.md` or `CONTE
 
 ## Vocabulary
 
-Use the terms the codebase and these docs already use (unit, person, todo, boundary, scope) in issue titles, proposals, and test names alike. Do not drift to synonyms, and do not coin a name for a concept the project has not named: an unnamed concept is a signal to check the issue history first, not to invent language.
+Use the terms the codebase and these docs already use (unit, person, boundary, scope) in issue titles, proposals, and test names alike. Do not drift to synonyms, and do not coin a name for a concept the project has not named: an unnamed concept is a signal to check the issue history first, not to invent language.
 
 ## Where decisions live - and what outranks what
 

@@ -365,32 +365,12 @@ class ApiLoginTest extends TestCase
             'notifications:read', 'notifications:write',
             'units:read', 'units:write',
             'persons:read', 'persons:write',
-            'todos:read', 'todos:write',
             'hr:read',
             'gis:read',
             'reports:read',
         ];
 
         $this->assertEquals($expectedAbilities, $token->abilities);
-    }
-
-    public function test_user_with_calendar_gets_todos_abilities(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(['calendar']);
-
-        $response = $this->postJson('/api/login', [
-            'n_code' => $user->n_code,
-            'password' => 'password',
-        ]);
-
-        $response->assertOk();
-
-        $token = $user->tokens()->latest()->first();
-
-        $this->assertNotNull($token);
-        $this->assertContains('todos:read', $token->abilities);
-        $this->assertContains('todos:write', $token->abilities);
-        $this->assertContains('notifications:read', $token->abilities);
     }
 
     public function test_user_with_organization_gets_units_abilities(): void

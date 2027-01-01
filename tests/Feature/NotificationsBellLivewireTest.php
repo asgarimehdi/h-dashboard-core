@@ -87,15 +87,15 @@ class NotificationsBellLivewireTest extends TestCase
 
         Notification::create([
             'user_id' => $user->id,
-            'type' => 'todo_assigned',
+            'type' => 'system_notice',
             'title' => 'کار جدید',
-            'url' => '/todo',
+            'url' => '/dashboard',
             'is_read' => false,
         ]);
 
         Livewire::test('notifications.bell')
             ->call('toggleDropdown')
-            ->assertSeeHtml('href="/todo"')
+            ->assertSeeHtml('href="/dashboard"')
             ->assertSeeHtml('openNotification');
     }
 
@@ -111,7 +111,7 @@ class NotificationsBellLivewireTest extends TestCase
             '/\\evil.example/phish',
             'javascript:alert(1)',
             'data:text/html,<script>alert(1)</script>',
-            'todo',
+            'dashboard',
         ];
 
         foreach ($unsafeUrls as $index => $unsafeUrl) {
@@ -142,16 +142,16 @@ class NotificationsBellLivewireTest extends TestCase
 
         $notif = Notification::create([
             'user_id' => $user->id,
-            'type' => 'todo_assigned',
+            'type' => 'system_notice',
             'title' => 'کار جدید',
-            'url' => '/todo',
+            'url' => '/dashboard',
             'is_read' => false,
         ]);
 
         Livewire::test('notifications.bell')
             ->assertSet('unreadCount', 1)
             ->call('openNotification', $notif->id)
-            ->assertRedirect('/todo')
+            ->assertRedirect('/dashboard')
             ->assertSet('unreadCount', 0);
 
         $this->assertDatabaseHas('notifications', [
@@ -191,9 +191,9 @@ class NotificationsBellLivewireTest extends TestCase
 
         $notif = Notification::create([
             'user_id' => $otherUser->id,
-            'type' => 'todo_assigned',
+            'type' => 'system_notice',
             'title' => 'کار کاربر دیگر',
-            'url' => '/todo',
+            'url' => '/dashboard',
             'is_read' => false,
         ]);
 

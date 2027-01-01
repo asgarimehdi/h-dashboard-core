@@ -128,7 +128,7 @@ class BackupExportThrottleTest extends TestCase
 
         // The cheaper table download spends the same group budget.
         for ($i = 1; $i <= self::LIMIT; $i++) {
-            $this->get($this->signedBackupUrl('backup.table', ['table' => 'todos']))->assertOk()->assertDownload();
+            $this->get($this->signedBackupUrl('backup.table', ['table' => 'notifications']))->assertOk()->assertDownload();
         }
 
         // `full` was never called, but the group budget is already spent.

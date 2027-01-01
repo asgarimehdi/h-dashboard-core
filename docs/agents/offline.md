@@ -21,7 +21,7 @@
   provider in the default configuration. A non-empty `TILE_URL_TEMPLATE` is the
   only way to point tiles at a different source (for example public OSM or a
   same-origin proxy). Leaflet, draw, routing-machine, jalalidatepicker,
-  FullCalendar (v7, bundled by Vite since #2081), Highcharts, the Vazirmatn
+  Highcharts, the Vazirmatn
   font, the Vite bundle and Livewire are all served by this application.
   One hidden exception: `/op` (served from the Composer package
   `amnuts/opcache-gui`, `vendor/amnuts/opcache-gui/index.php`) pulls
@@ -61,8 +61,7 @@ row carries `file:line` and local/external, never a general description.
 | 10 | `config/map.php:27-31` | definition | `tile_url_template` composed by `App\Support\MapGateway` from `MAP_SERVER_*` + `MAP_TILES_*` | source of truth | `MAP_SERVER_*` + `MAP_TILES_*`; `TILE_URL_TEMPLATE` override |
 | 11 | `resources/views/livewire/maps/route.blade.php:15-16,58` | JS + fetch | Leaflet/LRM local; OSRM `config('map.routing_url')` (`MAP_ROUTING_PATH`, `/routing`) | local/internal | `MAP_SERVER_*` + `MAP_ROUTING_*` |
 | 12 | `resources/views/livewire/maps/route2.blade.php:22-24,96` | JS + fetch | Leaflet/LRM local; geocoding `config('map.geocoding_url')` (`/nominatim`); OSRM same `routing_url` | local/internal | `MAP_SERVER_*` + `MAP_GEOCODING_*` / `MAP_ROUTING_*` |
-| 15 | `resources/js/todo-calendar.js` dynamic `import('./todo-calendar-fullcalendar')` (#2081) | JS + CSS | Vite async chunk `public/build/assets/todo-calendar-fullcalendar-*.js` / `*.css` | local, /todo only | — |
-| 16 | `resources/views/livewire/dashboard.blade.php:655-656`, `reports/advanced.blade.php:672-673`, `reports/{persons,units,todos}.blade.php`, `hr/dashboard.blade.php:172`, `it/network-traffic-chart.blade.php:55` | JS | `js/chart/highcharts.js` (+ `accessibility.js` only on dashboard/advanced) | local | — |
+| 16 | `resources/views/livewire/dashboard.blade.php:655-656`, `reports/advanced.blade.php:672-673`, `reports/{persons,units}.blade.php`, `hr/dashboard.blade.php:172`, `it/network-traffic-chart.blade.php:55` | JS | `js/chart/highcharts.js` (+ `accessibility.js` only on dashboard/advanced) | local | — |
 | 17 | `vendor/amnuts/opcache-gui/index.php:536-538` | CDN scripts | `cdnjs.cloudflare.com` → React 18 / ReactDOM 18 / axios | **external — `/op`, local-only** | — (needs a code change; separate issue) |
 | 18 | `public/js/leaflet/leaflet-routing-machine.min.js` | library default | `router.project-osrm.org`, `api.mapbox.com` | external defaults, overridden on both pages via `serviceUrl` | `MAP_SERVER_*` + `MAP_ROUTING_*` |
 
@@ -83,11 +82,6 @@ sha256 and a `min_safe` floor per file, plus a canary `highcharts` entry in `pac
 vendored file without updating that manifest turns the suite red — do not delete the test
 or the canary to make a bump pass (#1978).
 
-FullCalendar is the exception since #2081: v7 is ESM-only and is no longer vendored, so it
-is consumed from npm/Vite and pinned exactly in `package.json` `devDependencies`. The same
-test guards it — a missing canary or a version below the 7.x floor fails the suite, so a
-silent slide back to the maintenance 6.x line or a range (`^`/`~`) is caught.
-
 ## Offline matrix
 
 Two different questions hide behind "does it work offline":
@@ -100,7 +94,7 @@ Two different questions hide behind "does it work offline":
 
 | Page group | Works in mode (a) | Empty / broken |
 |---|---|---|
-| Reports (Highcharts, jalalidatepicker, FullCalendar) | fully | — |
+| Reports (Highcharts, jalalidatepicker) | fully | — |
 | 6 non-routing map pages: `/maps/county`, `/maps/unit`, `/maps/point`, `/map`, `/reports/map-no-boundary`, `/units/{id}/map` | UI, pan/zoom, popup, GeoJSON layers from the server, draw | **basemap grey/empty** (tiles from the internal Gateway) |
 | `/maps/route` | route if the internal OSRM is up | no basemap; without internal OSRM the route is not computed (unrelated to the internet) |
 | `/maps/route2` | route + geocoding if internal OSRM/Nominatim are up | no basemap; without internal Nominatim address search does not work |
@@ -220,7 +214,7 @@ after a hard load of each page:
   `app.blade.php:405` really is a comment, yet the `livewire:init` listener at `:412-415`
   calls `Swal.fire` with no other provider anywhere in source or `public/build/assets`;
   it throws `ReferenceError`, so every `dispatch('swal', …)` is a silent no-op — the 11
-  `:374`, `:387`, `:416`, `:431`, `:449`, `:460`, `:579`), plus `todo/todo.blade.php:253`
+  `:374`, `:387`, `:416`, `:431`, `:449`, `:460`, `:579`)
   touches no code.
 - **Automated guard:** `tests/Feature/NoExternalRuntimeAssetsTest.php` (issue #1307) pins the
   table above — three entries in `self::ALLOWLIST` plus the one in `self::VENDORED_DEFAULTS`

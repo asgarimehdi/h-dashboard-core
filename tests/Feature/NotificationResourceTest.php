@@ -15,13 +15,13 @@ it('transforms all expected fields', function () {
     $user = User::factory()->create();
     $notification = Notification::factory()->create([
         'user_id' => $user->id,
-        'type' => 'todo_assigned',
-        'title' => 'New todo assigned',
-        'body' => 'You have a new todo',
+        'type' => 'system_notice',
+        'title' => 'System notice',
+        'body' => 'You have a system notice',
         'icon' => 'o-check-circle',
         'color' => '#ff0000',
-        'url' => '/todo',
-        'data' => ['todo_id' => 1],
+        'url' => '/dashboard',
+        'data' => ['notice_id' => 1],
         'is_read' => false,
         'read_at' => null,
     ]);
@@ -33,8 +33,8 @@ it('transforms all expected fields', function () {
         'id', 'type', 'title', 'body', 'icon', 'color', 'url', 'data',
         'is_read', 'read_at', 'created_at',
     ]);
-    expect($array['type'])->toBe('todo_assigned');
-    expect($array['title'])->toBe('New todo assigned');
+    expect($array['type'])->toBe('system_notice');
+    expect($array['title'])->toBe('System notice');
     expect($array['is_read'])->toBeFalse();
     expect($array['read_at'])->toBeNull();
 });

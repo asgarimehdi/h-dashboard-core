@@ -17,7 +17,7 @@ test.describe('HR API endpoints', () => {
   test.beforeAll(async () => {
     // Create a Sanctum token with all needed abilities
     const output = execSync(
-      `php tests/e2e/create-token.php ${TEST_USER.nCode} "hr:read,units:read,persons:read,todos:read,gis:read"`,
+      `php tests/e2e/create-token.php ${TEST_USER.nCode} "hr:read,units:read,persons:read,gis:read"`,
       { cwd: process.cwd(), encoding: 'utf-8' }
     ).trim();
     token = output;

@@ -73,7 +73,6 @@ Pest is the test runner. Uses **Livewire 4.4**, separate PostgreSQL test databas
 | File | Tests | Purpose |
 |---|---|---|
 | `tests/Feature/ApiAbilityTest.php` | 66 | Real Bearer tokens per ability (#690) |
-| `tests/Feature/TodoLivewireTest.php` | 37 | Todo Livewire component |
 | `tests/Feature/PersonsExportTest.php` | 39 | Personnel export (12 columns, filters, breadcrumb) |
 | `tests/Feature/UnitsExportTest.php` | 25 | Units Excel export (8 columns incl. «شهرستان») |
 | `tests/Unit/PersianNormalizerTest.php` | 11 | `normalizeForSearch`, `escapeLikeWildcards`, `normalizeForQuery` |
@@ -112,7 +111,7 @@ php artisan route:clear       # removes routes-v7.php — fixes Livewire endpoin
 ```bash
 composer test                 # RECOMMENDED: clears config+routes, runs with XDEBUG_MODE=off
 # For a single file:
-XDEBUG_MODE=off php artisan test tests/Feature/TodoApiTest.php
+XDEBUG_MODE=off php artisan test tests/Feature/UnitApiTest.php
 ```
 
 ### Common failure → cause

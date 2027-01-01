@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\DB;
  * `persons.u_id` and the linked user's `user_units.is_primary` are one
  * invariant: after a transfer both point at the new unit, and both writes
  * commit or roll back together. The API controller did a bare
- * `$person->update()`, so `primaryUnit()` kept the old unit and
- * `TodoController`'s fallback put new todos there.
+ * `$person->update()`, so `primaryUnit()` kept pointing at the old unit.
  *
  * No-op contract: when the payload does not change `u_id` (absent or equal),
  * nothing is written to `user_units` and no access cache is invalidated.

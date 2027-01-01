@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Services\Backup\BackupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,8 +19,9 @@ beforeEach(function () {
  * and "stream the table": at 20k rows the row-at-once read needs ~85 MB,
  * the chunked read ~2 MB.
  */
-function seedTodos(int $rows): void
+function seedActivityLogs(int $rows): void
 {
+    $userId = User::factory()->create()->id;
     $batch = 1000;
 
     for ($offset = 0; $offset < $rows; $offset += $batch) {
@@ -29,13 +31,13 @@ function seedTodos(int $rows): void
             $number = $offset + $index;
 
             $chunk[] = [
-                'title' => 'streaming fixture row '.$number,
-                'start_at' => '2026-01-01 00:00:00',
-                'is_completed' => false,
+                'user_id' => $userId,
+                'type' => 'test',
+                'description' => 'streaming fixture row '.$number,
             ];
         }
 
-        DB::table('todos')->insert($chunk);
+        DB::table('activity_logs')->insert($chunk);
     }
 }
 
@@ -43,7 +45,7 @@ test('a table export streams its rows instead of loading the whole table', funct
     $rows = 20_000;
     $chunkSize = 500;
 
-    seedTodos($rows);
+    seedActivityLogs($rows);
 
     $selects = [];
     DB::listen(function ($query) use (&$selects): void {
@@ -54,7 +56,7 @@ test('a table export streams its rows instead of loading the whole table', funct
     memory_reset_peak_usage();
     $base = memory_get_usage(true);
 
-    $archive = app(BackupService::class)->exportTable('todos');
+    $archive = app(BackupService::class)->exportTable('activity_logs');
 
     $peak = memory_get_peak_usage(true);
 
@@ -62,19 +64,19 @@ test('a table export streams its rows instead of loading the whole table', funct
 
     // The memory bound alone is environment-sensitive, so the chunk count is
     // asserted structurally as well: the table is read in `limit 500` pages.
-    $todoSelects = array_values(array_filter(
+    $logSelects = array_values(array_filter(
         $selects,
         fn (string $sql): bool => str_starts_with(strtolower(ltrim($sql)), 'select')
-            && str_contains($sql, 'from "todos"')
+            && str_contains($sql, 'from "activity_logs"')
     ));
 
-    expect(count($todoSelects))->toBeGreaterThanOrEqual((int) ceil($rows / $chunkSize));
+    expect(count($logSelects))->toBeGreaterThanOrEqual((int) ceil($rows / $chunkSize));
 
-    foreach ($todoSelects as $sql) {
+    foreach ($logSelects as $sql) {
         expect(strtolower($sql))->toContain('limit '.$chunkSize);
     }
 
-    expect($this->backupZipJson($archive->path, 'todos.json'))->toHaveCount($rows);
+    expect($this->backupZipJson($archive->path, 'activity_logs.json'))->toHaveCount($rows);
 
     @unlink($archive->path);
 });

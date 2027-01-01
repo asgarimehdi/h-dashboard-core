@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\DB;
  * output depends only on the window, never on how the data happens to be
  * distributed.
  *
- * Deliberately not read from `daily_reports`: that table is written by
- * `reports:generate-daily` at 06:00, so it is always a day behind, and a failed
- * schedule silently becomes a hole in the chart.
+ * Computed live from the caller's query, never from a pre-generated
+ * daily snapshot: a snapshot is always a day behind, and a failed
+ * schedule would silently become a hole in the chart.
  */
 class DailySeries
 {

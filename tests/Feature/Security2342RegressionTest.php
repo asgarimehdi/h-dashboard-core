@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\Todo;
+use App\Models\MaintenanceSchedule;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -27,8 +27,8 @@ beforeEach(function () {
 // preserved equivalent: the person n_code uniqueness check is global by
 // design, so there is no scoped duplicate response left to pin.)
 
-test('todo create refuses a stale session unit instead of recording it', function () {
-    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit(['calendar']);
+test('maintenance create refuses a stale session unit instead of recording it', function () {
+    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit(['manage_maintenance']);
     $this->actingAs($actor);
 
     // The actor holds the unit when the page mounts, then membership is
@@ -38,33 +38,37 @@ test('todo create refuses a stale session unit instead of recording it', functio
     Session::put('current_unit_id', $staleUnit->id);
     app(AccessService::class)->clearCache($actor);
 
-    $component = Livewire::test('todo.todo')
-        ->set('title', 'کار جلسه قدیمی')
-        ->set('start_date_picker', '1405/07/01');
+    $component = Livewire::test('maintenance.index')
+        ->set('title', 'نگهداری جلسه قدیمی')
+        ->set('frequency', 'monthly')
+        ->set('recurrenceInterval', 1)
+        ->set('unitId', $staleUnit->id);
 
     $actor->units()->detach($staleUnit->id);
     app(AccessService::class)->clearCache($actor);
 
-    $component->call('save');
+    $component->call('createSchedule');
 
-    expect(Todo::query()->count())->toBe(0);
-    $this->assertDatabaseMissing('todos', ['unit_id' => $staleUnit->id]);
+    expect(MaintenanceSchedule::query()->count())->toBe(0);
+    $this->assertDatabaseMissing('maintenance_schedules', ['unit_id' => $staleUnit->id]);
 });
 
-test('todo create still records the held session unit on the normal path', function () {
-    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit(['calendar']);
+test('maintenance create still records the held session unit on the normal path', function () {
+    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit(['manage_maintenance']);
     $this->actingAs($actor);
     Session::put('current_unit_id', $actorUnit->id);
     app(AccessService::class)->clearCache($actor);
 
-    Livewire::test('todo.todo')
-        ->set('title', 'کار عادی جلسه')
-        ->set('start_date_picker', '1405/07/01')
-        ->call('save')
+    Livewire::test('maintenance.index')
+        ->set('title', 'نگهداری عادی جلسه')
+        ->set('frequency', 'monthly')
+        ->set('recurrenceInterval', 1)
+        ->set('unitId', $actorUnit->id)
+        ->call('createSchedule')
         ->assertHasNoErrors();
 
-    $this->assertDatabaseHas('todos', [
-        'title' => 'کار عادی جلسه',
+    $this->assertDatabaseHas('maintenance_schedules', [
+        'title' => 'نگهداری عادی جلسه',
         'unit_id' => $actorUnit->id,
     ]);
 });

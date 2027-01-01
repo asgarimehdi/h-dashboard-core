@@ -12,12 +12,12 @@ import type { Page } from '@playwright/test';
  * Probed DOM facts (not guessed):
  * - Sidebar sections = `.drawer-side summary` (collapsible), menu items = `.drawer-side a[href]`
  * - Forbidden navigation returns HTTP 403 with body "403 ... access rights"
- * - admin sidebar has 5 sections; unit_manager 2; expert/user 0 (تقویم is a plain item)
+ * - admin sidebar has 5 sections; unit_manager 2; expert/user 0 (zero permissions)
  */
 
 // Sidebar section titles each role should see (subset of the admin's 5).
 // NOTE: «گزارش‌ها» requires `manage_personnel`/`manage_users` — expert/user
-// (calendar only) see no collapsible section at all, just the تقویم item.
+// (zero permissions since stage 6) see no collapsible section at all.
 const EXPECTED_SECTIONS: Record<string, string[]> = {
   admin: [
     'منابع انسانی', 'مدیریت سازمان', 'ابزارهای مدیریتی', 'گزارش‌ها', 'مدیریت',

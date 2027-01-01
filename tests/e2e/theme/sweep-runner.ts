@@ -428,29 +428,29 @@ export async function sweepTheme(page: Page, theme: string, recorder: SweepRecor
   await capture(page, theme, 'maps', options);
 
   // ---- 7. Charts ---------------------------------------------------------
-  await page.goto('/reports/todos');
+  await page.goto('/reports/persons');
   await page.waitForLoadState('networkidle');
   await setTheme(page, theme);
-  await waitForChart(page, theme, '#statusChart svg');
+  await waitForChart(page, theme, '#tahsilChart svg');
   await page.waitForTimeout(400);
 
   // The palette is theme-aware, so read the rendered series colour instead of
   // hard-coding a hex (a stale hex would silently measure the wrong colour).
-  const statusFill = await computedColor(page, '#statusChart .highcharts-point', 'fill');
+  const statusFill = await computedColor(page, '#tahsilChart .highcharts-point', 'fill');
   recorder.add(
     theme,
-    'reports status slice',
-    await measureColorOn(page, 'reports status slice', statusFill, '#statusChart', {
+    'reports tahsil slice',
+    await measureColorOn(page, 'reports tahsil slice', statusFill, '#tahsilChart', {
       x: 8,
       y: 8,
     }),
     3
   );
-  const unitFill = await computedColor(page, '#unitChart .highcharts-point', 'fill');
+  const unitFill = await computedColor(page, '#sematChart .highcharts-point', 'fill');
   recorder.add(
     theme,
-    'reports unit slice',
-    await measureColorOn(page, 'reports unit slice', unitFill, '#unitChart', { x: 8, y: 8 }),
+    'reports semat slice',
+    await measureColorOn(page, 'reports semat slice', unitFill, '#sematChart', { x: 8, y: 8 }),
     3
   );
 

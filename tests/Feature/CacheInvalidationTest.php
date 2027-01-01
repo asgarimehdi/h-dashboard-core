@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Services\CacheInvalidationService;
 use Database\Seeders\PermissionSeeder;
@@ -30,19 +29,19 @@ it('invalidates GIS cache on unit create', function () {
     expect(Cache::get('gis_version'))->toBeGreaterThan(1);
 });
 
-it('detects N+1 queries in todo list', function () {
+it('detects N+1 queries in person list', function () {
     // Build the user and rows outside the measured closure: factory setup
     // issues its own queries which must not count toward the N+1 assertion
-    // for the todo list endpoint itself.
+    // for the person list endpoint itself.
     $this->seed(PermissionSeeder::class);
     $this->seedLookupTables();
-    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['calendar']);
-    Todo::factory()->count(5)->create(['unit_id' => $unit->id, 'user_id' => $user->id]);
+    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['kargozini']);
+    Person::factory()->count(5)->create(['u_id' => $unit->id]);
 
-    // Expected: permission/scope lookups, todo list (paginated count + data)
+    // Expected: permission/scope lookups, person list (paginated count + data)
     // and the eager-loaded unit. No per-row query => no N+1.
     $this->assertNoNPlusOne(function () use ($user) {
-        $this->actingAs($user)->getJson('/api/todos')->assertOk();
+        $this->actingAs($user)->getJson('/api/persons')->assertOk();
     }, 10);
 });
 
@@ -139,20 +138,20 @@ it('does not double bump when a DB::afterCommit callback increments the service'
 
 it('flushes a repeated batch increment once immediately and once after commit', function () {
     $service = app(CacheInvalidationService::class);
-    Cache::set('report_todos_version', 10);
+    Cache::set('report_persons_version', 10);
     Cache::set('gis_version', 10);
 
     DB::transaction(function () use ($service) {
         $service->batch(function () use ($service) {
-            $service->increment('report_todos');
-            $service->increment('report_todos');
+            $service->increment('report_persons');
+            $service->increment('report_persons');
             $service->increment('gis');
         });
 
-        expect($service->getVersion('report_todos'))->toBe(11)
+        expect($service->getVersion('report_persons'))->toBe(11)
             ->and($service->getVersion('gis'))->toBe(11);
     });
 
-    expect($service->getVersion('report_todos'))->toBe(12)
+    expect($service->getVersion('report_persons'))->toBe(12)
         ->and($service->getVersion('gis'))->toBe(12);
 });

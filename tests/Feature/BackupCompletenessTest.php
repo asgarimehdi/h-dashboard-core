@@ -3,8 +3,8 @@
 use App\Console\Commands\PruneStaleCache;
 use App\Exceptions\BackupValidationException;
 use App\Models\BackupRun;
+use App\Models\Notification;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -52,7 +52,7 @@ afterEach(function () {
  * Smallest complete graph the restore service requires, with a real direct
  * user permission so every Spatie table carries at least one row.
  *
- * @return array{0: Unit, 1: Person, 2: User, 3: Todo}
+ * @return array{0: Unit, 1: Person, 2: User, 3: Notification}
  */
 function seedBackupCompletenessGraph(): array
 {
@@ -62,15 +62,14 @@ function seedBackupCompletenessGraph(): array
 
     $user = User::factory()->create(['id' => 1901, 'n_code' => $person->n_code]);
     $user->assignRole('admin');
-    $user->givePermissionTo('calendar');
+    $user->givePermissionTo('op-cache');
 
-    $todo = Todo::factory()->create([
-        'title' => 'وظیفه کامل بودن بک‌آپ',
-        'unit_id' => $unit->id,
+    $notification = Notification::factory()->create([
+        'title' => 'اعلان کامل بودن بک‌آپ',
         'user_id' => $user->id,
     ]);
 
-    return [$unit, $person, $user, $todo];
+    return [$unit, $person, $user, $notification];
 }
 
 /**
@@ -142,7 +141,7 @@ test('a full restore brings every spatie grant back', function () {
     // The restoration cleared Spatie's permission cache: restored grants take
     // effect immediately instead of waiting for the cache TTL.
     expect(User::find($user->id)?->hasRole('admin'))->toBeTrue();
-    expect(User::find($user->id)?->can('calendar'))->toBeTrue();
+    expect(User::find($user->id)?->can('op-cache'))->toBeTrue();
 });
 
 test('a restore removes stale rows and invalidates caches after commit', function () {
@@ -151,7 +150,7 @@ test('a restore removes stale rows and invalidates caches after commit', functio
     $archive = app(BackupService::class)->exportAll();
 
     // A row written after the export is stale on restore.
-    $stale = Todo::factory()->create(['title' => 'وظیفه کهنه', 'user_id' => $user->id]);
+    $stale = Notification::factory()->create(['title' => 'اعلان کهنه', 'user_id' => $user->id]);
 
     $cache = app(CacheInvalidationServiceInterface::class);
     $before = [];
@@ -166,7 +165,7 @@ test('a restore removes stale rows and invalidates caches after commit', functio
 
     app(RestoreService::class)->restoreArchive($archive->path);
 
-    expect(DB::table('todos')->where('id', $stale->id)->count())->toBe(0);
+    expect(DB::table('notifications')->where('id', $stale->id)->count())->toBe(0);
 
     foreach ($before as $namespace => $version) {
         expect($cache->getVersion($namespace))
@@ -176,23 +175,23 @@ test('a restore removes stale rows and invalidates caches after commit', functio
     expect(Cache::has($registrar->cacheKey))->toBeFalse();
 });
 
-test('a per-table todos backup carries and restores its rows', function () {
-    [, , , $todo] = seedBackupCompletenessGraph();
+test('a per-table notifications backup carries and restores its rows', function () {
+    [, , , $notification] = seedBackupCompletenessGraph();
 
-    $archive = app(BackupService::class)->exportTable('todos');
+    $archive = app(BackupService::class)->exportTable('notifications');
     $entries = $this->backupZipEntries($archive->path);
 
-    expect($entries)->toHaveKey('todos.json');
+    expect($entries)->toHaveKey('notifications.json');
     // A one-table archive stays per-table: it carries no manifest, so the
     // reader does not mistake it for a full backup.
     expect($entries)->not->toHaveKey('manifest.json');
 
-    DB::table('todos')->where('id', $todo->id)->delete();
-    expect(DB::table('todos')->where('id', $todo->id)->count())->toBe(0);
+    DB::table('notifications')->where('id', $notification->id)->delete();
+    expect(DB::table('notifications')->where('id', $notification->id)->count())->toBe(0);
 
     app(RestoreService::class)->restoreArchive($archive->path);
 
-    expect(DB::table('todos')->where('id', $todo->id)->value('title'))->toBe($todo->title);
+    expect(DB::table('notifications')->where('id', $notification->id)->value('title'))->toBe($notification->title);
 });
 
 test('nested archive entries are never extracted or written', function () {
@@ -228,8 +227,8 @@ test('a restore refuses an archive missing a manifest table before any write', f
     $archive = app(BackupService::class)->exportAll();
     $entries = $this->backupZipEntries($archive->path);
 
-    expect($entries)->toHaveKey('todos.json');
-    unset($entries['todos.json']);
+    expect($entries)->toHaveKey('notifications.json');
+    unset($entries['notifications.json']);
 
     $incomplete = $this->backupMakeZip(
         storage_path('app/private/backup/incomplete-'.Str::random(8).'.zip'),
@@ -248,7 +247,7 @@ test('a restore refuses an archive missing a manifest table before any write', f
     });
 
     expect(fn () => app(RestoreService::class)->restoreArchive($incomplete))
-        ->toThrow(BackupValidationException::class, 'todos');
+        ->toThrow(BackupValidationException::class, 'notifications');
 
     expect($writes)->toBeEmpty('The incomplete archive must be refused before ANY database write.');
     expect(DB::table('model_has_roles')->where('model_id', $user->id)->count())->toBe(0);
@@ -335,10 +334,10 @@ test('a scheduled backup records a successful run and a complete manifest', func
 test('a per-table export records its exact row count', function () {
     seedBackupCompletenessGraph();
 
-    $archive = app(BackupService::class)->exportTable('todos');
+    $archive = app(BackupService::class)->exportTable('notifications');
 
-    expect($archive->tables)->toBe([['table' => 'todos', 'rows' => DB::table('todos')->count()]]);
-    expect($archive->rowCount())->toBe(DB::table('todos')->count());
+    expect($archive->tables)->toBe([['table' => 'notifications', 'rows' => DB::table('notifications')->count()]]);
+    expect($archive->rowCount())->toBe(DB::table('notifications')->count());
 });
 
 test('per-table composite-key spatie tables restore exactly', function (string $table) {

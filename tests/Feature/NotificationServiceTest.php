@@ -71,21 +71,21 @@ class NotificationServiceTest extends TestCase
 
         $notification = NotificationService::send(
             userId: $user->id,
-            type: 'todo_assigned',
-            title: 'وظیفه جدید',
-            body: 'یک وظیفه جدید ایجاد شد',
+            type: 'system_notice',
+            title: 'اعلان جدید',
+            body: 'یک اعلان جدید ایجاد شد',
             icon: 'o-check-circle',
             color: 'text-warning',
-            url: '/todo',
-            data: ['todo_id' => 1]
+            url: '/dashboard',
+            data: ['notice_id' => 1]
         );
 
         $this->assertDatabaseHas('notifications', [
             'icon' => 'o-check-circle',
             'color' => 'text-warning',
-            'url' => '/todo',
+            'url' => '/dashboard',
         ]);
-        $this->assertEquals(['todo_id' => 1], $notification->data);
+        $this->assertEquals(['notice_id' => 1], $notification->data);
     }
 
     public function test_send_defaults(): void

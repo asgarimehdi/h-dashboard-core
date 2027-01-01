@@ -4,16 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UnitScopedRequest;
-use App\Models\Todo;
 use App\Models\Unit;
-use App\Rules\ReportDays;
 use App\Services\CacheInvalidationServiceInterface;
-use App\Services\DailySeries;
-use App\Support\JalaliDateFormatter;
 use App\Support\ScopeCacheKey;
-use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 
 class ReportController extends Controller
@@ -57,83 +50,5 @@ class ReportController extends Controller
         }, 10);
 
         return response()->json($data);
-    }
-
-    /**
-     * @response array{completed: int, pending: int, overdue: int, by_day: list<array{day: string, count: int}>, by_unit: array<string, int>}
-     */
-    public function todos(UnitScopedRequest $request): JsonResponse
-    {
-        $days = $this->days($request);
-        $accessibleIds = $request->accessibleIds();
-        $userId = $request->user()->id;
-        $scopeHash = ScopeCacheKey::hash($accessibleIds);
-
-        $data = $this->cache->remember('report_todos', $scopeHash, function () use ($accessibleIds, $userId, $days) {
-            $now = now();
-            // Null-unit contract (#838): a null-unit todo belongs to its creator,
-            // so the aggregate payload is per-user, not scope-only.
-            $query = Todo::accessibleTo($accessibleIds, $userId);
-
-            // Single query: completed/pending/overdue via conditional aggregation (was 3 count queries)
-            $stats = (clone $query)
-                ->selectRaw(
-                    'SUM(CASE WHEN is_completed THEN 1 ELSE 0 END) as completed, '
-                    .'SUM(CASE WHEN NOT is_completed THEN 1 ELSE 0 END) as pending, '
-                    .'SUM(CASE WHEN NOT is_completed AND end_at IS NOT NULL AND end_at < ? THEN 1 ELSE 0 END) as overdue',
-                    [$now]
-                )
-                ->first();
-
-            $byDay = $this->dailySeries($days, $query, 'start_at');
-
-            $byUnit = Todo::accessibleTo($accessibleIds, $userId)
-                ->selectRaw('COALESCE(units.name, ?) as unit_name, COUNT(*) as count', ['نامشخص'])
-                ->leftJoin('units', 'todos.unit_id', '=', 'units.id')
-                ->groupBy('unit_name')
-                ->pluck('count', 'unit_name')
-                ->toArray();
-
-            return [
-                'completed' => (int) $stats->completed,
-                'pending' => (int) $stats->pending,
-                'overdue' => (int) $stats->overdue,
-                'by_day' => $byDay,
-                'by_unit' => $byUnit,
-            ];
-        }, 10, ['days' => $days, 'uid' => $userId]);
-
-        return response()->json($data);
-    }
-
-    /**
-     * Resolve and validate the `?days=` window (default 30, cap 365).
-     *
-     * The UI and the API used to disagree about what a daily chart covered —
-     * the UI clipped to 30 while the API aggregated the whole history — so both
-     * now take the window from here.
-     */
-    private function days(UnitScopedRequest $request): int
-    {
-        $request->validate(['days' => ['sometimes', new ReportDays]]);
-
-        return DailySeries::resolveDays($request->query('days'));
-    }
-
-    /**
-     * Daily counts as Jalali labels, one entry per day in the window.
-     *
-     * @param  EloquentBuilder<covariant Model>  $query  Already scoped to the caller's units
-     * @return array<int, array{day: string, count: int}>
-     */
-    private function dailySeries(int $days, EloquentBuilder $query, string $dateColumn): array
-    {
-        return array_map(
-            fn (array $row) => [
-                'day' => JalaliDateFormatter::format(Carbon::parse($row['day'])),
-                'count' => $row['count'],
-            ],
-            DailySeries::lastDays($days)->counts($query, $dateColumn)
-        );
     }
 }

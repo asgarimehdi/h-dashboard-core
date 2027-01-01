@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitPopulation;
 use App\Models\UnitType;
@@ -1084,13 +1083,12 @@ class UnitsIndexLivewireTest extends TestCase
      * staff row. `persons.u_id` stays set, so `applyOrgScope()` keeps matching
      * and the assets behind those people stay reachable.
      */
-    public function test_deactivating_unit_keeps_its_person_and_todo(): void
+    public function test_deactivating_unit_keeps_its_person(): void
     {
         ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
         $this->actingAs($user);
 
         $person = Person::factory()->create(['u_id' => $unit->id]);
-        $todo = Todo::factory()->create(['unit_id' => $unit->id]);
 
         Livewire::test('units.index')->call('setInactive', $unit->id, false);
 
@@ -1099,7 +1097,6 @@ class UnitsIndexLivewireTest extends TestCase
         // The whole point: retiring a unit is not a delete. Nothing is nulled,
         // nothing cascades, the assets are still attached to their owner.
         $this->assertDatabaseHas('persons', ['n_code' => $person->n_code, 'u_id' => $unit->id]);
-        $this->assertDatabaseHas('todos', ['id' => $todo->id, 'unit_id' => $unit->id]);
     }
 
     /**
@@ -1231,13 +1228,11 @@ class UnitsIndexLivewireTest extends TestCase
             'region_id' => 2, 'parent_id' => $unit->id,
         ]);
         $person = Person::factory()->create(['u_id' => $target->id]);
-        $todo = Todo::factory()->create(['unit_id' => $target->id]);
 
         Livewire::test('units.index')->call('deleteUnit', $target->id);
 
         $this->assertDatabaseHas('units', ['id' => $target->id]);
         $this->assertDatabaseHas('persons', ['n_code' => $person->n_code, 'u_id' => $target->id]);
-        $this->assertDatabaseHas('todos', ['id' => $todo->id, 'unit_id' => $target->id]);
     }
 
     /**
@@ -1256,31 +1251,15 @@ class UnitsIndexLivewireTest extends TestCase
             'region_id' => 2, 'parent_id' => $unit->id,
         ]);
         Person::factory()->count(3)->create(['u_id' => $target->id]);
-        Todo::factory()->count(2)->create(['unit_id' => $target->id]);
+        UnitPopulation::create(['unit_id' => $target->id, 'year' => now()->year, 'population' => 100]);
+        UnitPopulation::create(['unit_id' => $target->id, 'year' => now()->year - 1, 'population' => 90]);
 
         $component = Livewire::test('units.index')->call('deleteUnit', $target->id);
 
         $title = $this->toastContaining($component, 'پرسنل');
         $this->assertStringContainsString('3', $title);
-        $this->assertStringContainsString('وظیفه', $title);
+        $this->assertStringContainsString('ردیف جمعیت', $title);
         $this->assertStringContainsString('2', $title);
-    }
-
-    public function test_delete_unit_with_todos_is_refused(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['organization']);
-        $this->actingAs($user);
-
-        $target = Unit::create([
-            'name' => 'واحد دارای وظیفه', 'unit_type_id' => 5,
-            'region_id' => 2, 'parent_id' => $unit->id,
-        ]);
-        Todo::factory()->create(['unit_id' => $target->id]);
-
-        Livewire::test('units.index')->call('deleteUnit', $target->id);
-
-        $this->assertDatabaseHas('units', ['id' => $target->id]);
-        $this->assertDatabaseHas('todos', ['unit_id' => $target->id]);
     }
 
     /**

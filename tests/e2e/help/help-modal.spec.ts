@@ -102,7 +102,7 @@ test.describe('help modal', () => {
     await page.locator(HELP_BUTTON).first().click();
     await expect(page.locator(MODAL)).toHaveClass(/modal-open/);
     await expect(page.locator(MODAL_BODY)).toBeVisible();
-    await expect(page.locator(MODAL_BODY)).toContainText('سررسید و وظیفهٔ خودکار');
+    await expect(page.locator(MODAL_BODY)).toContainText('برنامه‌های تکرارشوندهٔ نگهداری');
     await expect(page.locator(MODAL_BODY)).not.toContainText('داشبورد مدیریت اطلاعات سلامت');
   });
 

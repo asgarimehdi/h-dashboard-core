@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\ReportController;
-use App\Models\Todo;
 use App\Models\Unit;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,33 +55,4 @@ class ReportApiTest extends TestCase
         $response->assertStatus(200);
         $this->assertGreaterThanOrEqual(1, $response->json('total'));
     }
-
-    public function test_todos_report_returns_summary(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        Todo::create(['title' => 'Done', 'unit_id' => $unit->id, 'is_completed' => true, 'start_at' => now(), 'end_at' => now()]);
-        Todo::create(['title' => 'Pending', 'unit_id' => $unit->id, 'is_completed' => false, 'start_at' => now()]);
-        $token = $this->createApiToken($user);
-
-        $response = $this->apiGet('/api/reports/todos', $token);
-
-        $response->assertStatus(200)
-            ->assertJsonStructure(['completed', 'pending', 'overdue', 'by_day', 'by_unit']);
-    }
-
-    public function test_todos_report_by_day_uses_jalali_dates(): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_personnel']);
-        Todo::create(['title' => 'Task', 'unit_id' => $unit->id, 'is_completed' => false, 'start_at' => now()]);
-        $token = $this->createApiToken($user);
-
-        $response = $this->apiGet('/api/reports/todos', $token);
-
-        $response->assertStatus(200);
-        $byDay = $response->json('by_day');
-        if (count($byDay) > 0) {
-            $this->assertMatchesRegularExpression('/^\d{4}\/\d{2}\/\d{2}$/', $byDay[0]['day']);
-        }
-    }
-
 }

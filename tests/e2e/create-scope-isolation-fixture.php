@@ -1,11 +1,11 @@
 <?php
 
 /**
- * E2E fixture for issue #2390 — GIS and todo scope isolation.
+ * E2E fixture for issue #2390 — GIS and person scope isolation.
  *
  * Creates two independent org units, each with its own user (direct
- * `organization` + `calendar` permissions and a single `user_units`
- * membership) and its own todo in that unit. Outputs JSON describing the
+ * `organization` + `kargozini` permissions and a single `user_units`
+ * membership) and its own person in that unit. Outputs JSON describing the
  * fixture.
  *
  * Usage:
@@ -31,11 +31,6 @@ $app->make(Kernel::class)->bootstrap();
  */
 function deleteFixture(array $data): void
 {
-    $todoIds = array_values(array_filter([
-        $data['todoA']['id'] ?? null,
-        $data['todoB']['id'] ?? null,
-    ], static fn ($id): bool => is_numeric($id)));
-
     $userIds = array_values(array_filter([
         $data['userA']['id'] ?? null,
         $data['userB']['id'] ?? null,
@@ -51,11 +46,7 @@ function deleteFixture(array $data): void
         $data['unitB']['id'] ?? null,
     ], static fn ($id): bool => is_numeric($id)));
 
-    DB::transaction(function () use ($todoIds, $userIds, $nCodes, $unitIds): void {
-        if ($todoIds !== []) {
-            DB::table('todos')->whereIn('id', $todoIds)->delete();
-        }
-
+    DB::transaction(function () use ($userIds, $nCodes, $unitIds): void {
         if ($userIds !== []) {
             DB::table('model_has_permissions')
                 ->where('model_type', User::class)
@@ -111,7 +102,6 @@ if (! is_string($password) || $password === '') {
 }
 
 $token = bin2hex(random_bytes(4));
-$today = now()->toDateString();
 
 $tahsilId = (int) (DB::table('tahsils')->value('id') ?? 1);
 $estekhdamId = (int) (DB::table('estekhdams')->value('id') ?? 1);
@@ -122,7 +112,6 @@ $fixture = ['token' => $token];
 
 DB::transaction(function () use (
     $token,
-    $today,
     $password,
     $tahsilId,
     $estekhdamId,
@@ -159,8 +148,8 @@ DB::transaction(function () use (
     }
 
     $identitySpecs = [
-        'A' => ['unitKey' => 'unitA', 'userKey' => 'userA', 'todoKey' => 'todoA'],
-        'B' => ['unitKey' => 'unitB', 'userKey' => 'userB', 'todoKey' => 'todoB'],
+        'A' => ['unitKey' => 'unitA', 'userKey' => 'userA', 'personKey' => 'personA'],
+        'B' => ['unitKey' => 'unitB', 'userKey' => 'userB', 'personKey' => 'personB'],
     ];
 
     foreach ($identitySpecs as $suffix => $spec) {
@@ -204,17 +193,8 @@ DB::transaction(function () use (
             'unitId' => $unitId,
         ];
 
-        $todoId = (int) DB::table('todos')->insertGetId([
-            'title' => "E2E scope todo {$suffix} {$token}",
-            'start_at' => now(),
-            'unit_id' => $unitId,
-            'user_id' => $userId,
-            'is_completed' => false,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $fixture[$spec['todoKey']] = ['id' => $todoId];
+        // The person row above is the per-unit scope probe.
+        $fixture[$spec['personKey']] = ['nCode' => $nCode, 'unitId' => $unitId];
     }
 });
 
@@ -222,7 +202,7 @@ app(PermissionRegistrar::class)->forgetCachedPermissions();
 
 foreach (['userA', 'userB'] as $userKey) {
     $user = User::query()->findOrFail($fixture[$userKey]['id']);
-    $user->givePermissionTo(['organization', 'calendar']);
+    $user->givePermissionTo(['organization', 'kargozini']);
 }
 
 app(PermissionRegistrar::class)->forgetCachedPermissions();

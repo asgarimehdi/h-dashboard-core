@@ -19,8 +19,7 @@ interface CspViolation {
 
 const PAGES = [
   '/dashboard',
-  '/todo',
-  '/reports/todos',
+  '/reports/persons',
   '/units',
   '/settings',
   '/kargozini/persons',
@@ -63,7 +62,7 @@ test.describe('CSP audit (#1281)', () => {
     enforcing = csp['content-security-policy'] !== undefined;
   });
 
-  // Nine pages × (networkidle + 1.5s) leaves almost no headroom under
+  // Eight pages × (networkidle + 1.5s) leaves almost no headroom under
   // Playwright's 30s default — adding /hr-dashboard (#1536) pushed the walk
   // over it, and the run failed on budget rather than on a violation. Raise the
   // budget; the assertion itself is unchanged.

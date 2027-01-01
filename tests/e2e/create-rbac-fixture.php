@@ -8,9 +8,9 @@
  *   php tests/e2e/create-rbac-fixture.php inspect <role_name>
  *
  * `create` builds an isolated unit/person/user attached to a fresh role that
- * holds only `calendar`. The E2E spec grants `organization` through the
+ * holds only `op-cache`. The E2E spec grants `organization` through the
  * real /roles UI and then revokes it; removing the only permission would hit
- * the form's `permissions required` rule, so `calendar` keeps the role valid.
+ * the form's `permissions required` rule, so `op-cache` keeps the role valid.
  *
  * Output is JSON only (no logging).
  */
@@ -60,9 +60,9 @@ if (! $password) {
 
 app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
-$calendar = Permission::firstOrCreate(['name' => 'calendar'], ['label' => 'تقویم کارها']);
+$opCache = Permission::firstOrCreate(['name' => 'op-cache'], ['label' => 'دسترسی به کش سرور']);
 $organization = Permission::firstOrCreate(['name' => 'organization'], ['label' => 'ساختار سازمانی']);
-if (! $calendar instanceof Permission || ! $organization instanceof Permission) {
+if (! $opCache instanceof Permission || ! $organization instanceof Permission) {
     fwrite(STDERR, "Required permissions are missing\n");
     exit(1);
 }
@@ -75,7 +75,7 @@ do {
 } while (Role::where('name', $prefix)->orWhere('label', 'نقش تست '.$prefix)->exists());
 
 $role = Role::create(['name' => $prefix, 'label' => 'نقش تست '.$prefix, 'guard_name' => 'web']);
-$role->syncPermissions([$calendar->name]);
+$role->syncPermissions([$opCache->name]);
 
 $adminRole = Role::findByName('admin', 'web');
 

@@ -33,7 +33,6 @@ class SidebarPermissionsTest extends TestCase
         '/maintenance' => ['manage_maintenance'],
         '/reports/units' => ['manage_personnel'],
         '/reports/persons' => ['manage_personnel'],
-        '/reports/todos' => ['manage_personnel'],
         '/reports/map-no-boundary' => ['manage_personnel'],
         '/hr-dashboard' => ['view_hr_dashboard'],
         '/hr/org-chart' => ['manage_org_chart', 'view_hr_dashboard'],
@@ -43,7 +42,6 @@ class SidebarPermissionsTest extends TestCase
         '/kargozini/tahsils' => ['kargozini'],
         '/kargozini/semats' => ['kargozini'],
         '/units' => ['organization'],
-        '/todo' => ['calendar'],
         '/roles' => ['manage_roles'],
         '/permissions' => ['manage_roles'],
         // Issue #897: /search stays visible to EVERY authenticated account
@@ -53,12 +51,12 @@ class SidebarPermissionsTest extends TestCase
         // lists every known permission: each holder sees it, and the
         // unrelated-permission loop below stays vacuous. When adding a new
         // permission to this map, append it here too.
-        '/search' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/search' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
         // Universal account links, same treatment as /search above.
-        '/dashboard' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
-        '/profile' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
-        '/settings' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
-        '/users/changepassword' => ['kargozini', 'organization', 'op-cache', 'calendar', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/dashboard' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/profile' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/settings' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/users/changepassword' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
     ];
 
     protected function setUp(): void
@@ -150,7 +148,7 @@ class SidebarPermissionsTest extends TestCase
     public function test_a_perm_without_any_of_the_required_ones_gets_403(): void
     {
         // مدیریت گزارش‌ها، ابزارها و تعمیرات نباید با مجوزی دیگر باز شود.
-        ['user' => $user] = $this->createUserWithUnit(['calendar']);
+        ['user' => $user] = $this->createUserWithUnit(['op-cache']);
 
         foreach (['/reports/units', '/tools', '/maintenance', '/units', '/hr-dashboard'] as $path) {
             $this->actingAs($user)->get($path)->assertStatus(403);
@@ -167,7 +165,7 @@ class SidebarPermissionsTest extends TestCase
         $this->assertStringContainsString('href="/op"', $local);
 
         // و بدون مجوز، حتی در محیط محلی هم لینک نیست.
-        $noPermission = $this->sidebarFor(['calendar'], 'local');
+        $noPermission = $this->sidebarFor([], 'local');
         $this->assertStringNotContainsString('href="/op"', $noPermission);
     }
 
@@ -213,12 +211,12 @@ class SidebarPermissionsTest extends TestCase
             'فقط manage_maintenance' => [['manage_maintenance'], ['/tools' => false, '/maintenance' => true]],
             'فقط op-cache' => [['op-cache'], ['/tools' => false, '/maintenance' => false]],
             'هر دو' => [['manage_users', 'manage_maintenance'], ['/tools' => true, '/maintenance' => true]],
-            'هیچ‌کدام' => [['calendar'], ['/tools' => false, '/maintenance' => false]],
+            'هیچ‌کدام' => [[], ['/tools' => false, '/maintenance' => false]],
         ];
 
         foreach ($cases as $label => [$permissions, $expected]) {
             $html = $this->sidebarFor($permissions);
-            $groupExpected = $permissions !== ['calendar'];
+            $groupExpected = $permissions !== [];
 
             $this->assertSame($groupExpected, str_contains($html, 'ابزارهای مدیریتی'),
                 "دیده‌شدن گروه «ابزارهای مدیریتی» برای «{$label}» اشتباه است.");

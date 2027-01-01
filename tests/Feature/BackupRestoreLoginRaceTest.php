@@ -59,7 +59,7 @@ class BackupRestoreLoginRaceTest extends TestCase
             'n_code' => '1111111111',
             'password' => Hash::make('password'),
         ]);
-        $oldToken = $user->createToken('flutter-app', ['todos:read']);
+        $oldToken = $user->createToken('flutter-app', ['persons:read']);
         $this->resyncSequence('users');
 
         // The file replaces account 7391 with the OTHER person (n_code B).

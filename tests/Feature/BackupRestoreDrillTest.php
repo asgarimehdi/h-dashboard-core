@@ -2,7 +2,6 @@
 
 use App\Models\MaintenanceSchedule;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -38,7 +37,7 @@ afterEach(function () {
 });
 
 /**
- * @return array{0: User, 1: Todo}
+ * @return array{0: User, 1: MaintenanceSchedule}
  */
 function seedBackupRestoreDrillGraph(): array
 {
@@ -57,15 +56,7 @@ function seedBackupRestoreDrillGraph(): array
         'recurrence_interval' => 1,
     ]);
 
-    $todo = Todo::create([
-        'title' => 'وظیفه تمرین بازیابی',
-        'unit_id' => $unit->id,
-        'user_id' => $user->id,
-        'schedule_id' => $schedule->id,
-        'is_completed' => false,
-    ]);
-
-    return [$user, $todo];
+    return [$user, $schedule];
 }
 
 /**
@@ -104,7 +95,7 @@ function backupRestoreDrillConnection(array $connection, string $database): PDO
 }
 
 test('a full backup restores into a temporary database and path with its rows and grants', function () {
-    [$user, $todo] = seedBackupRestoreDrillGraph();
+    [$user, $schedule] = seedBackupRestoreDrillGraph();
 
     $expectedCounts = [];
     foreach (app(TableRegistry::class)->tables() as $table) {
@@ -186,7 +177,7 @@ test('a full backup restores into a temporary database and path with its rows an
             );
         }
 
-        expect($result['tables'])->toHaveCount(24);
+        expect($result['tables'])->toHaveCount(22);
         expect($result['rowCount'])->toBe(array_sum($expectedCounts));
 
         $drill = backupRestoreDrillConnection($connection, $database);
@@ -215,9 +206,9 @@ test('a full backup restores into a temporary database and path with its rows an
         $statement->execute([User::class, $user->id, 'manage_maintenance']);
         expect((int) $statement->fetchColumn())->toBe(1);
 
-        $statement = $drill->prepare('SELECT title FROM todos WHERE id = ?');
-        $statement->execute([$todo->id]);
-        expect($statement->fetchColumn())->toBe('وظیفه تمرین بازیابی');
+        $statement = $drill->prepare('SELECT title FROM maintenance_schedules WHERE id = ?');
+        $statement->execute([$schedule->id]);
+        expect($statement->fetchColumn())->toBe('زمان‌بندی تمرین بازیابی');
     } finally {
         $drill = null;
 

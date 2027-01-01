@@ -910,7 +910,6 @@ PHP;
 
         if ($unitIds !== []) {
             DB::table('user_units')->whereIn('unit_id', $unitIds)->delete();
-            DB::table('todos')->whereIn('unit_id', $unitIds)->delete();
             Person::whereIn('u_id', $unitIds)->delete();
 
             // A pre-fix cycle makes `units_parent_fk` block deletion; break

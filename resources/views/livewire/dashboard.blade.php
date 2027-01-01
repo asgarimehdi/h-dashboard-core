@@ -2,7 +2,6 @@
 
 use App\Models\ActivityLog;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -18,17 +17,9 @@ return new class extends Component
 
     public int $totalUnits = 0;
 
-    public int $totalTodos = 0;
-
-    public int $pendingTodos = 0;
-
-    public int $completedTodos = 0;
-
     public int $totalRoles = 0;
 
     // آمار امروز
-    public int $todayTodos = 0;
-
     public int $todayActivities = 0;
 
     public bool $showHelpModal = false;
@@ -50,7 +41,6 @@ return new class extends Component
         $accessibleIds = app(AccessService::class)->accessibleUnitIds();
         $this->emptyScope = $accessibleIds === [];
         $scopeKey = \App\Support\ScopeCacheKey::hash($accessibleIds);
-        $userId = auth()->id();
         // Issue #1872: `[]` must compile to `0 = 1`, never to `IN ()`
         // (invalid SQL) and never to a dropped predicate (fail-open, #819).
         $idList = implode(',', array_fill(0, count($accessibleIds), '?'));
@@ -61,10 +51,9 @@ return new class extends Component
         $cache = app(\App\Services\CacheInvalidationServiceInterface::class);
 
         // Scoped stats — consolidated with PostgreSQL FILTER
-        // #1872: the empty-scope early return is gone. Persons/units
-        // already fail closed via `0 = 1`; only the todo counters are
-        // user-dependent (a null-unit todo belongs to its creator, #838).
-        $stats = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds, $unitIn, $userId) {
+        // #1872: the empty-scope early return is gone; persons/units
+        // fail closed via `0 = 1`.
+        $stats = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds, $unitIn) {
             // Persons + Units + Users in one shot.
             // #2053: the user total is scoped by the same predicate the
             // dashboard already uses for "users I can see" (#849 pattern):
@@ -85,27 +74,12 @@ return new class extends Component
                           )) AS total_users
             ", array_merge($accessibleIds, $accessibleIds, $accessibleIds, $accessibleIds));
 
-            // Todos: total, pending, completed
-            // #1872 — same null-unit contract as Todo::accessibleTo(): a
-            // unit-less todo belongs to its creator. `user_id = NULL` is never
-            // true in Postgres, so a null actor stays fail-closed.
-            $todoRow = DB::selectOne("
-                SELECT
-                    COUNT(*) AS total_todos,
-                    COUNT(*) FILTER (WHERE is_completed = false) AS pending_todos,
-                    COUNT(*) FILTER (WHERE is_completed = true) AS completed_todos
-                FROM todos WHERE ({$unitIn('unit_id')} OR (unit_id IS NULL AND user_id = ?))
-            ", array_merge($accessibleIds, [$userId]));
-
             return [
                 'totalPersons' => (int) ($row->total_persons ?? 0),
                 'totalUnits' => (int) ($row->total_units ?? 0),
                 'totalUsers' => (int) ($row->total_users ?? 0),
-                'totalTodos' => (int) ($todoRow->total_todos ?? 0),
-                'pendingTodos' => (int) ($todoRow->pending_todos ?? 0),
-                'completedTodos' => (int) ($todoRow->completed_todos ?? 0),
             ];
-        }, 5, ['segment' => 'stats', 'uid' => $userId]);
+        }, 5, ['segment' => 'stats']);
 
         $this->totalUsers = $stats['totalUsers'];
 
@@ -116,11 +90,10 @@ return new class extends Component
         // hides the card.
         $this->totalRoles = auth()->user()?->can('manage_roles') ? Role::count() : 0;
 
-        // Today stats — 1 consolidated query
-        // #1872: no empty-scope early return — only todo counts are
-        // user-dependent, and todayActivities fails closed on its own
-        // (`whereIn` on `[]` compiles to `0 = 1`).
-        $todayStats = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds, $userId) {
+        // Today stats
+        // #1872: no empty-scope early return — todayActivities fails
+        // closed on its own (`whereIn` on `[]` compiles to `0 = 1`).
+        $todayStats = $cache->remember('dashboard', $scopeKey, function () use ($accessibleIds) {
             $today = now()->startOfDay()->toDateTimeString();
             // #1057: this is an ACCESS list, not a display list. Soft-deleted
             // users inside the unit scope keep their audit rows; widening only
@@ -135,20 +108,14 @@ return new class extends Component
             $userIdStr = $userIds ? implode(',', $userIds) : '0';
 
             return [
-                'todayTodos' => Todo::accessibleTo($accessibleIds, $userId)
-                    ->where('created_at', '>=', $today)->count(),
                 'todayActivities' => ActivityLog::whereIn('user_id', $userIds)
                     ->where('created_at', '>=', $today)->count(),
             ];
-        }, 2, ['segment' => 'today', 'uid' => $userId]);
+        }, 2, ['segment' => 'today']);
 
         $this->totalPersons = $stats['totalPersons'];
         $this->totalUnits = $stats['totalUnits'];
-        $this->totalTodos = $stats['totalTodos'];
-        $this->pendingTodos = $stats['pendingTodos'];
-        $this->completedTodos = $stats['completedTodos'];
 
-        $this->todayTodos = $todayStats['todayTodos'];
         $this->todayActivities = $todayStats['todayActivities'];
     }
 
@@ -253,56 +220,14 @@ return new class extends Component
         @endcan
     </div>
 
-    {{-- نمودار پیشرفت وظایف --}}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        {{-- کارت آمار وظایف --}}
-        <x-card shadow>
-            <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
-                <x-icon name="o-calendar-days" class="w-5 h-5 text-primary" />
-                وضعیت وظایف
-            </h3>
-            <div class="space-y-4">
-                @php
-                    $todoPercent = $totalTodos > 0 ? round(($completedTodos / $totalTodos) * 100) : 0;
-                @endphp
-                <div>
-                    <div class="flex justify-between text-xs mb-1">
-                        <span>انجام شده</span>
-                        <span class="font-bold">{{ $completedTodos }} / {{ $totalTodos }} ({{ $todoPercent }}%)</span>
-                    </div>
-                    <div class="w-full bg-base-200 rounded-full h-3">
-                        <div id="todo-progress-fill" :style="{ width: '{{ $todoPercent }}%' }" class="bg-success h-3 rounded-full transition-all duration-500"></div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-3 gap-4 pt-4 border-t border-base-200">
-                    <div class="text-center">
-                        <div class="text-2xl font-bold text-info">{{ $totalTodos }}</div>
-                        <div class="text-xs text-base-content/50">کل وظایف</div>
-                    </div>
-                    <div class="text-center">
-                        <div class="text-2xl font-bold text-warning">{{ $pendingTodos }}</div>
-                        <div class="text-xs text-base-content/50">در انتظار</div>
-                    </div>
-                    <div class="text-center">
-                        <div class="text-2xl font-bold text-success">{{ $completedTodos }}</div>
-                        <div class="text-xs text-base-content/50">انجام شده</div>
-                    </div>
-                </div>
-            </div>
-        </x-card>
-
+    <div class="grid grid-cols-1 gap-4 mb-6">
         {{-- خلاصه امروز --}}
         <x-card shadow>
             <h3 class="font-bold text-sm mb-4 flex items-center gap-2">
                 <x-icon name="o-sun" class="w-5 h-5 text-warning" />
                 خلاصه امروز
             </h3>
-            <div class="grid grid-cols-2 gap-4">
-                <div class="text-center p-3 bg-success/10 rounded-xl">
-                    <div class="text-2xl font-bold text-success">{{ $todayTodos }}</div>
-                    <div class="text-xs text-base-content/50">وظیفه جدید</div>
-                </div>
+            <div class="grid grid-cols-1 gap-4">
                 <div class="text-center p-3 bg-warning/10 rounded-xl">
                     <div class="text-2xl font-bold text-warning">{{ $todayActivities }}</div>
                     <div class="text-xs text-base-content/50">فعالیت کل</div>

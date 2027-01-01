@@ -124,7 +124,7 @@ Additive pagination convention, owner-approved in #2211 (F03):
   remain `Resource::collection($paginator)` envelopes; Unit/Person keep their
   `{data, links, meta}` shape.
 - #2293 completed the strict `per_page` contract across the remaining list
-  `/api/todos` max 100, `/api/hr/personnel` max 100, and
+  `/api/hr/personnel` max 100, and
   and HR personnel now also return the `{data, links, meta}` envelope with
   `withQueryString()` so links preserve filters and the page window.
 - Notifications' `since` cursor mode is not a page sequence: it keeps

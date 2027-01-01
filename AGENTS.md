@@ -10,7 +10,7 @@
 
 ## Project Overview
 
-h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, todos/calendar, periodic maintenance, generic notifications, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, and hardware inventory. Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
+h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, periodic maintenance, generic notifications, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware inventory, and todos/calendar (stage 6, with the daily-reports chain). Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
 
 ### Tech Stack
 
@@ -85,7 +85,7 @@ Each line is the whole rule; the link holds the detail and the evidence.
 - **x-select key mapping:** MaryUI defaults to `optionValue='id'` / `optionLabel='name'`; for `value`/`label` options pass `option-value="value" option-label="label"`, or every `<option>` renders **empty** (#706). Build the list in a component method (`typeOptions()`); a bare `$typeOptions` is undefined in Blade.
 - **Modal:** `x-modal` with `close-on-backdrop`
 - **Test Review Rule:** Every code change MUST include test review. Before finalizing: (1) check if existing tests cover the changed code, (2) add/update tests for new behavior, bug fixes, or contract changes. No code change ships without corresponding test coverage verification.
-- **Factories:** 10 factories exist under `database/factories/`; `created_at` is not fillable — back-date with `forceFill([...])->saveQuietly()`.
+- **Factories:** 9 factories exist under `database/factories/`; `created_at` is not fillable — back-date with `forceFill([...])->saveQuietly()`.
 - **Formatting:** run `vendor/bin/pint --dirty --format agent` before finalizing PHP changes.
 - **Tinker:** `php artisan tinker --execute '...'` — single quotes to prevent shell expansion. Prefer `database-query`/`database-schema` Boost MCP over raw SQL.
 - **Artisan:** New migrations use `YYYY_MM_DD_000001_description.php` (sequential daily counter); pass `--no-interaction`.
@@ -96,7 +96,7 @@ Each line is the whole rule; the link holds the detail and the evidence.
 ```bash
 composer test         # ensure-test-app-key (only if .env.testing has none) + config:clear + route:clear + XDEBUG_MODE=off php artisan test
 composer verify       # FULL gates: preflight + APP_KEY + view:clear + pint --test + JS gates + phpstan + suite  ← run before push
-composer verify tests/Feature/TodoLivewireTest.php   # same FULL gates; only the *test* step is narrowed
+composer verify tests/Feature/UnitsIndexLivewireTest.php   # same FULL gates; only the *test* step is narrowed
 composer verify:fast <path>   # local TDD loop: Pint on <path> only, PHPStan skipped — NOT CI-equivalent
 composer dev          # concurrently: php artisan serve + queue:listen + npm run dev
 composer pint         # Pint --dirty --format agent (auto-staged PHP)

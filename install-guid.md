@@ -1,6 +1,6 @@
 # Installation Guide — Health Dashboard (Nginx + PHP-FPM)
 
-> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, todo/calendar, periodic maintenance, generic notifications, shared theme/UI and backup (24-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix and hardware are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
+> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, periodic maintenance, generic notifications, shared theme/UI and backup (22-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware and todo/calendar are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
 
 Full setup guide for deploying **h-dashboard** (Laravel 13 + Livewire 4) on a bare
 Ubuntu server with native **nginx** and **PHP-FPM**. PostgreSQL (PostGIS) and Redis
@@ -461,7 +461,7 @@ The app pins its long-running jobs to their own queue connections
 `app/Jobs/`), and each of those connections pushes onto its own Redis list
 (`queues:maintenance`, `queues:reports`) — the default worker never reads them.
 **All three connections need a worker**: without the second and third, retention
-and the daily reports are pushed and then never executed.
+and the person/unit imports are pushed and then never executed.
 
 `--timeout` is only the fallback for a job that does not declare its own
 `$timeout` (Laravel always prefers the job's property). Keep it **below** the
@@ -473,7 +473,7 @@ second worker picks the same job up and the work runs twice.
 |---|---|---|---|---|
 | `h-dashboard-queue` | `redis` | notifications | 90s | 60s |
 | `h-dashboard-queue-maintenance` | `redis-maintenance` | activity-log + notification retention | 360s | 300s |
-| `h-dashboard-queue-reports` | `redis-reports` | daily reports | 660s | 600s |
+| `h-dashboard-queue-reports` | `redis-reports` | person/unit imports | 660s | 600s |
 
 Create `/etc/systemd/system/h-dashboard-queue.service`:
 
@@ -534,8 +534,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now h-dashboard-queue h-dashboard-queue-maintenance h-dashboard-queue-reports
 ```
 
-Scheduler cron (`crontab -e` as the app user) — runs recurring todos, due
-maintenance, archives, daily reports:
+Scheduler cron (`crontab -e` as the app user) — runs due-maintenance
+checks, archives and retention:
 
 ```cron
 * * * * * cd /home/dashboard/h-dashboard && php artisan schedule:run >> storage/logs/scheduler.log 2>&1
@@ -573,16 +573,16 @@ API: `POST /api/login`, `routes/api.php:30-38`).
   creates three demo accounts in `database/seeders/UsersTableSeeder.php`, the
   device-derived staff accounts from
   `database/seeders/PersonUserFromDeviceSeeder.php`, and demo
-  todos/activity rows. `RoleSeeder` gives user ids 1–3 the `admin`
+  activity rows. `RoleSeeder` gives user ids 1–3 the `admin`
   role. Log in with one of the demo national codes and the shared demo
   password defined in `UsersTableSeeder`. These are demo credentials only:
   never seed a production database this way, never reuse that password, and
   treat the seeders' values as public.
 - **Production install** (`APP_ENV=production`): **the seed is reference data
   only.** `UsersTableSeeder`, `PersonUserFromDeviceSeeder`,
-  `TodoSeeder` and `ActivityLogSeeder` each refuse to run in production
+  `ActivityLogSeeder` refuses to run in production
   (`isAllowed()`), so the seed creates **zero user/staff accounts** and
-  **zero demo todos/activity rows** — also on every re-seed. Reference
+  **zero demo activity rows** — also on every re-seed. Reference
   data (boundaries, lookups, unit types/units, persons) still seeds, and `RoleSeeder` still creates the roles and
   permissions; it no longer promotes user ids 1–3 in production, so a re-seed
   cannot grant `admin` to an existing account. Consequently the seed creates
@@ -663,8 +663,8 @@ failure this section exists to prevent.
 ### 13.1 Report-only soak — before handoff (minutes, not weeks)
 
 Log in and walk the pages the CI gate covers — `/login`, `/dashboard`, `/map`,
-`/hr-dashboard`, plus `/todo`,
-`/reports/todos`, `/units` and `/settings` — then read the report backlog:
+`/hr-dashboard`, plus `/reports/advanced`,
+`/units` and `/settings` — then read the report backlog:
 
 ```bash
 grep 'csp-report' storage/logs/laravel-*.log | tail -n 50

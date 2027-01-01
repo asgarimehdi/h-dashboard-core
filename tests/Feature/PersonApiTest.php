@@ -238,8 +238,8 @@ class PersonApiTest extends TestCase
      * #1896: an API transfer must move the linked user's primary unit too.
      *
      * `persons.u_id` and `user_units.is_primary` are one invariant; before the
-     * fix the pivot kept the old unit, so `TodoController`'s fallback created
-     * new todos there and the moved user's scope stayed on the old unit.
+     * fix the pivot kept the old unit, so the moved user's scope stayed on
+     * the old unit.
      */
     public function test_update_person_transfer_syncs_linked_users_primary_unit(): void
     {

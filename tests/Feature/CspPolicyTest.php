@@ -48,9 +48,9 @@ describe('CspPolicy', function () {
         expect($csp)->toContain("img-src 'self' data: blob: https:");
     });
 
-    it('no longer allows data: fonts after the FullCalendar v7 migration (#2081)', function () {
-        // v7 ships CSS as a file and the classic theme carries no data: font,
-        // so the phase-1 `font-src 'self' data:` exception is gone.
+    it('no longer allows data: fonts (#2081)', function () {
+        // The classic theme carries no data: font, so the phase-1
+        // `font-src 'self' data:` exception is gone.
         $csp = CspPolicy::for('N');
         expect($csp)->toContain("font-src 'self'");
         expect($csp)->not->toContain("font-src 'self' data:");

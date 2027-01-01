@@ -57,7 +57,6 @@ class PerPageValidationTest extends TestCase
     {
         return [
             'units' => ['/api/units', 'organization', ['units:read']],
-            'todos' => ['/api/todos', 'calendar', ['todos:read']],
             'persons' => ['/api/persons', 'kargozini', ['persons:read']],
             'hr personnel' => ['/api/hr/personnel', 'view_hr_dashboard', ['hr:read']],
         ];
@@ -109,7 +108,7 @@ class PerPageValidationTest extends TestCase
     /**
      * Every `per_page` endpoint rejects junk instead of falling back: units and
      * persons moved to the strict T4 contract in #2211, and #2293 completed the
-     * remaining endpoints (todos, hr personnel, notifications).
+     * remaining endpoints (hr personnel, notifications).
      *
      * @return array<string, array{0: string, 1: string, 2: array<int, string>}>
      */
@@ -117,7 +116,6 @@ class PerPageValidationTest extends TestCase
     {
         return [
             'units' => ['/api/units', 'organization', ['units:read']],
-            'todos' => ['/api/todos', 'calendar', ['todos:read']],
             'persons' => ['/api/persons', 'kargozini', ['persons:read']],
             'hr personnel' => ['/api/hr/personnel', 'view_hr_dashboard', ['hr:read']],
         ];

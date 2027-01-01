@@ -808,7 +808,7 @@ class PersonLivewireTest extends TestCase
     {
         // #1803: each transfer marked the new unit primary and never cleared
         // the old one, so the linked user accumulated primaries forever and
-        // TodoController's fallback picked one nondeterministically.
+        // the primary-unit fallback picked one nondeterministically.
         $nCode = (string) fake()->unique()->numerify('##########');
         $person = PersonModel::create($this->personData(['n_code' => $nCode]));
         $linkedUser = User::create(['n_code' => $nCode, 'password' => Hash::make('password')]);

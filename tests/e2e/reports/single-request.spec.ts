@@ -3,7 +3,7 @@ import { test, expect, login } from '../shared/fixtures';
 /**
  * Issue #1042 — a filter change used to fire a second `$wire.chartPayload()`
  * Livewire method request on top of the `wire:model.live` render that had
- * already computed the same aggregates. The three report scripts now read a
+ * already computed the same aggregates. The report scripts now read a
  * server-rendered `data-chart` payload (like `reports/persons`, #858), so one
  * filter change must cost exactly one `/livewire/update` request.
  *
@@ -37,24 +37,6 @@ test.describe('reports filter changes cost one request', () => {
 
     await select.selectOption('completed');
     await page.waitForTimeout(2500); // let any second request land
-
-    expect(LIVE_UPDATES(requests).length, 'one filter change must fire exactly one Livewire update').toBe(1);
-  });
-
-  test('todos report: changing the status filter fires a single Livewire update', async ({ page }) => {
-    await login(page);
-    await page.goto('/reports/todos');
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(1500); // let Highcharts finish its first render
-
-    const requests: string[] = [];
-    page.on('request', (req) => {
-      if (req.method() === 'POST') requests.push(req.url());
-    });
-
-    const select = page.locator('select[wire\\:model\\.live="reportType"]');
-    await select.selectOption('completed');
-    await page.waitForTimeout(2500);
 
     expect(LIVE_UPDATES(requests).length, 'one filter change must fire exactly one Livewire update').toBe(1);
   });

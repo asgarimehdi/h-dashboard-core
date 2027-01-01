@@ -19,9 +19,7 @@ use Tests\TestCase;
  * 4. a page loads `js/…` that is not a recorded vendored file,
  * 5. the `highcharts` canary in `package.json` and the vendored Highcharts disagree —
  *    that canary is what keeps the advisory feed (Dependabot + `npm audit` in the
- *    js-lint job) pointed at the library we actually ship. Since #2081 FullCalendar
- *    is consumed from npm (v7 is ESM-only), its canary is checked against the
- *    7.x floor rather than against a vendored hash.
+ *    js-lint job) pointed at the library we actually ship.
  * 6. a pinned file carries an advisory the project formally accepted but cannot
  *    patch — the acceptance lives in `accepted_advisories`, scoped to the exact
  *    pinned `version`, so any bump invalidates it and forces re-review (#2125).
@@ -330,38 +328,6 @@ final class VendoredAssetsVersionTest extends TestCase
             ['مدخل accepted_advisories نامعتبر است (نسخه‌محور و مستند باشد):'],
             $problems,
         )));
-    }
-
-    /**
-     * #2081: FullCalendar 7.x is ESM-only, so it left `public/js/` and is now a
-     * real npm dependency consumed by Vite. There is no vendored file left to
-     * hash-pin, but the exact `devDependencies.fullcalendar` entry is still the
-     * surface Dependabot/`npm audit` watch — and a `^`/`~` range could quietly
-     * slide the calendar back onto (or below) the maintenance 6.x line. Pin the
-     * major exactly as #2065 did for the old 6.1.22 bundle: full 1.2.3, >= 7.
-     */
-    public function test_fullcalendar_canary_pins_the_v7_line(): void
-    {
-        $package = json_decode(File::get(base_path('package.json')), true, 512, JSON_THROW_ON_ERROR);
-        $devDependencies = is_array($package) && is_array($package['devDependencies'] ?? null)
-            ? $package['devDependencies']
-            : [];
-
-        $canary = $devDependencies['fullcalendar'] ?? null;
-
-        if (! is_string($canary)) {
-            $canary = null;
-        }
-
-        expect($canary)->not->toBeNull(
-            'canary «fullcalendar» در package.json devDependencies حذف شده — بدون آن npm audit/Dependabot دوباره مهاجرت ۷.x را نمی‌بیند.',
-        );
-
-        expect($canary)->toMatch('/^\d+\.\d+\.\d+$/', 'canary باید پین دقیق باشد (بدون ^/~)، وگرنه audit نسخهٔ واقعاً مصرف‌شده را نمی‌سنجد.');
-
-        expect(version_compare($canary, '7.0.0', '>='))->toBeTrue(
-            "نسخهٔ canary ({$canary}) زیر خط ۷.x است — خط ۶.x فقط maintenance است و نباید دوباره انتخاب شود.",
-        );
     }
 
     private function relativePath(string $path): string

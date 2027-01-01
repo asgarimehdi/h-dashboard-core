@@ -1,6 +1,6 @@
 # Health Dashboard — Database Schema Reference
 
-> **Status:** core schema reference. Ticketing, disease/patient, Zabbix and hardware tables were removed with their modules; the backup registry (`app/Support/Backup/TableRegistry.php`) covers 24 application tables. Column/constraint detail below was verified against a live PostgreSQL instance on 2026-12-12 and cross-checked against `database/migrations/`; re-verify against a fresh `php artisan migrate` from an empty database after schema changes.
+> **Status:** core schema reference. Ticketing, disease/patient, Zabbix, hardware and todo/calendar (with daily reports) tables were removed with their modules; the backup registry (`app/Support/Backup/TableRegistry.php`) covers 22 application tables. Column/constraint detail below was verified against a live PostgreSQL instance on 2026-12-12 and cross-checked against `database/migrations/`; re-verify against a fresh `php artisan migrate` from an empty database after schema changes.
 >
 > **This file is the schema reference.** `AGENTS.md` keeps the one-line rules an agent needs;
 > this file keeps the full data contract. If a migration changes the schema, update this file
@@ -102,7 +102,7 @@ tables are in the backup registry.
 
 
 
-**Work management** — `todos`, `maintenance_schedules`, `daily_reports`
+**Work management** — `maintenance_schedules`
 
 **Notifications, audit and operations** — `notifications`, `activity_logs`,
 `activity_log_archives`, `backup_runs`, `import_runs`, `scheduler_heartbeats`,
@@ -583,45 +583,7 @@ subtree sum, never an upper-layer row.
 > - The base-type-only rule is an application invariant (`BaseUnitTypes::IDS`), not a database
 >   subtree, so a row on an upper-layer unit would be ignored rather than double-counted.
 
-### 4.3 Work management: tasks and maintenance
-
-#### `todos` — tasks
-
-Tasks, optionally attached to a unit and a user. `start_at` is mandatory; `end_at` and completion
-are optional.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | bigint | no | `nextval(todos_id_seq)` | PK |
-| `title` | varchar(255) | no | — |  |
-| `start_at` | timestamp(0) | no | — |  |
-| `end_at` | timestamp(0) | yes | — |  |
-| `is_completed` | boolean | no | `false` |  |
-| `unit_id` | bigint | yes | — | FK → `units.id` |
-| `created_at` | timestamp(0) | yes | — |  |
-| `updated_at` | timestamp(0) | yes | — |  |
-| `user_id` | bigint | yes | — | FK → `users.id` |
-
-- **Primary key:** (`id`)
-- **Foreign key:** `unit_id` → `units.id` — ON DELETE SET NULL
-- **Foreign key:** `user_id` → `users.id` — ON DELETE SET NULL
-- `todos_completed_created_idx` — btree (is_completed, created_at)
-- `todos_completed_end_at_idx` — btree (is_completed, end_at)
-- `todos_created_at_index` — btree (created_at)
-- `todos_start_at_idx` — btree (start_at)
-- `todos_title_trgm_idx` — gin (title `gin_trgm_ops`)
-- `todos_unit_completed_idx` — btree (unit_id, is_completed)
-- `todos_unit_id_index` — btree (unit_id)
-- `todos_updated_at_index` — btree (updated_at)
-- `todos_user_id_index` — btree (user_id)
-
-> **Notes**
->
-> - `start_at` is NOT NULL; `end_at` is optional and may precede `start_at` (no CHECK).
-> - `is_completed` is a boolean; completion time is not stored.
-> - There is no template or recurrence column: `template_id`, `recurrence_rule`, `recurrence_interval`
->   and `last_generated_at` were added and then dropped on 2026-11-25 (§9), so a generated todo carries
->   no link to its template.
+### 4.3 Work management: maintenance
 
 #### `maintenance_schedules` — recurring maintenance templates
 
@@ -649,35 +611,6 @@ no DB CHECK.
 > - `frequency` is a free string (`daily` / `weekly` / `monthly` in the UI); no CHECK.
 > - `last_generated_at` is the idempotency marker, `next_due_at` is the scheduler's due probe (indexed).
 >   deleting history.
-
-#### `daily_reports` — per-unit per-day report snapshots
-
-Generated per-unit, per-day report snapshot. The unique `(unit_id, report_date)` is the race guard
-for `reports:generate-daily`; `unit_id IS NULL` rows (orphaned after a unit delete) are exempt
-because PostgreSQL treats NULLs as distinct.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | bigint | no | `nextval(daily_reports_id_seq)` | PK |
-| `unit_id` | bigint | yes | — | FK → `units.id`, U |
-| `report_date` | date | no | — | U |
-| `summary` | text | yes | — |  |
-| `payload` | json | yes | — |  |
-| `generated_by` | bigint | yes | — | FK → `users.id` |
-| `created_at` | timestamp(0) | yes | — |  |
-| `updated_at` | timestamp(0) | yes | — |  |
-
-- **Primary key:** (`id`)
-- **Foreign key:** `unit_id` → `units.id` — ON DELETE SET NULL
-- **Foreign key:** `generated_by` → `users.id` — ON DELETE SET NULL
-- **Unique:** (`unit_id`, `report_date`)
-- `daily_reports_report_date_unit_id_index` — btree (report_date, unit_id)
-
-> **Notes**
->
-> - `payload` is a JSON snapshot, `summary` is the rendered text.
-> - Both FKs are SET NULL: reports outlive the unit and the generating user.
-
 
 ### 4.4 Notifications, audit and operations
 
@@ -1228,12 +1161,6 @@ erDiagram
         bigint id PK
         bigint user_id
     }
-    DAILY_REPORTS {
-        bigint id PK
-        bigint unit_id FK
-        bigint generated_by FK
-        date report_date
-    }
     IMPORT_RUNS {
         bigint id PK
         varchar token
@@ -1258,8 +1185,6 @@ erDiagram
     USERS ||--o{ NOTIFICATIONS : "user_id (CASCADE)"
     USERS |o--o{ ACTIVITY_LOGS : "user_id (SET NULL)"
     ACTIVITY_LOGS |o..o{ ACTIVITY_LOG_ARCHIVES : "cold storage (no FK)"
-    UNITS |o--o{ DAILY_REPORTS : "unit_id (SET NULL)"
-    USERS |o--o{ DAILY_REPORTS : "generated_by (SET NULL)"
     USERS |o--o{ IMPORT_RUNS : "user_id (SET NULL)"
 ```
 
@@ -1346,14 +1271,13 @@ it these indexes cannot be created and `LIKE '%term%'` search degrades to a sequ
 | `activity_log_archives.old_values`, `.new_values` | `json` | archived copy |
 | `users.settings` | `json` | user preferences |
 | `notifications.data` | `json` | notification payload |
-| `daily_reports.payload` | `json` | report snapshot |
 | `import_runs.error_messages` | `json` | per-row errors |
 
 ---
 
 ## 7. Delete and update behaviour
 
-Complete matrix of the 52 foreign keys, grouped by the effect on the **referencing** row.
+Complete matrix of the foreign keys, grouped by the effect on the **referencing** row.
 
 ### `ON DELETE CASCADE` — the child row is deleted with the parent
 
@@ -1375,10 +1299,8 @@ Because `users` is soft-deleted, the user cascades only fire on a hard delete.
 | Child | FK | Parent |
 |---|---|---|
 | `persons` | `persons_u_id_foreign_units` | `units` (`ON UPDATE CASCADE`) |
-| `todos` | `todos_unit_fk`, `todos_user_id_foreign` | `units`, `users` |
 | `task_activities` | `ta_tounit_fk`, `ta_touser_fk` | `units`, `users` |
 | `maintenance_schedules` | `maint_sched_unit_fk` | `units` |
-| `daily_reports` | `daily_report_unit_fk`, `daily_report_user_fk` | `units`, `users` |
 | `activity_logs` | `activity_logs_user_id_foreign` | `users` |
 | `import_runs` | `import_runs_user_id_foreign` | `users` |
 
@@ -1431,8 +1353,8 @@ confused with an older snapshot, and so nobody recreates them.
 | `users.email`, `users.name` | **never existed** | `users` has `n_code`, `password`, `deleted_at`, `remember_token`, `timestamps`, `settings`, `session_epoch`. Login is `n_code` + password. |
 | `regions.unit_type_id` | **never existed** | `regions` has a free-string `type`; unit types belong to `units.unit_type_id`. |
 | `persons.semat_id` | **never existed** | The job-title FK column is `persons.s_id`; `semat_id` is only an HTTP/query alias. |
-| `todos.recurrence_rule`, `recurrence_interval`, `last_generated_at` | **dropped** (2026-11-25) | Added 2026-08-29, removed when recurring todos moved to `maintenance_schedules`. |
-| `todos.template_id` | **dropped** (2026-11-25) | Added 2026-11-22 to record a generated todo's template, removed three days later. Generated todos no longer carry a template identity. |
+| `todos` table | **removed** (stage 6) | The whole task/calendar module was removed from core, including its migrations, the `calendar` permission and the `todos:read`/`todos:write` abilities. Earlier column drops (recurrence/template, 2026-11-25) are subsumed. |
+| `daily_reports` table | **removed** (stage 6) | Removed with the task module; its payload was only the open-task count. |
 
 Migration timestamps are part of the names; the dates above are the filename dates, not deployment
 dates.
@@ -1475,9 +1397,8 @@ database), because a naive replay of `Schema::create()` calls will miss them:
    province/county tree and the polygon data; these are data rows, not migrations.
 9. **Application-level invariants** that the database does **not** enforce. The full list is §10.4;
    the schema-relevant ones are: `units.boundary_id` is not unique although the model treats it as
-   one-to-one; `persons.u_id` and `user_units` can disagree (only the "one primary per user" rule is
-   enforced, by a partial index); and `daily_reports` uniqueness exempts `unit_id IS NULL` rows by
-   SQL semantics.
+   one-to-one; and `persons.u_id` and `user_units` can disagree (only the "one primary per user" rule is
+   enforced, by a partial index).
 10. **Timestamps have no database defaults.** A reconstruction that inserts rows with raw SQL must
     write `created_at`/`updated_at` itself or accept `NULL`.
 
@@ -1486,7 +1407,7 @@ database), because a naive replay of `Schema::create()` calls will miss them:
 | Requirement | Where it is answered |
 |---|---|
 | Create the database | §1 (engine, extensions, encoding, schema) |
-| Create all tables and columns | §4 (37 tables, types, nullability, defaults) |
+| Create all tables and columns | §4 (35 tables, types, nullability, defaults) |
 | Reproduce constraints and indexes | §4 bullets, §6.4, §7, §8 |
 | Recreate foreign keys | §7 (with delete/update rules) |
 | Configure PostGIS columns and indexes | §6.1–§6.3 |

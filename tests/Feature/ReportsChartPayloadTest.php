@@ -12,7 +12,7 @@ use Tests\TestCase;
 /**
  * Issue #1042 — every report filter change used to fire a second
  * `$wire.chartPayload()` Livewire method request on top of the render that had
- * already computed the same aggregates. The three charts now read a
+ * already computed the same aggregates. The charts now read a
  * server-rendered `data-chart` payload that morphs with the component, exactly
  * like `reports/persons` (#858).
  *
@@ -39,7 +39,6 @@ class ReportsChartPayloadTest extends TestCase
     {
         return [
             'units' => ['reports.units', 'unitsChartData', ['byType']],
-            'todos' => ['reports.todos', 'todosChartData', ['byStatus', 'byUnit']],
             'advanced' => ['reports.advanced', 'advancedChartData', ['byDay', 'byUnit', 'details']],
         ];
     }
@@ -68,7 +67,7 @@ class ReportsChartPayloadTest extends TestCase
 
     public function test_the_report_scripts_no_longer_call_the_chart_payload_method(): void
     {
-        foreach (['units', 'todos', 'advanced'] as $report) {
+        foreach (['units', 'advanced'] as $report) {
             $source = file_get_contents(resource_path("views/livewire/reports/{$report}.blade.php"));
 
             $this->assertStringNotContainsString(

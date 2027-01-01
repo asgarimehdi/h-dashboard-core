@@ -28,19 +28,16 @@
     <link rel="stylesheet" href="{{ asset('css/other/jalalidatepicker.min.css') }}" />
 
 
-    {{-- Issues #984 / #1018 / #1182: Leaflet, jalalidatepicker, leaflet.draw,
-         leaflet-routing-machine and FullCalendar are page-specific. Loading them
-         here cost ~914 KB of render-blocking JS for the three plugin/calendar
-         libraries (~85% of the global JS payload) on top of ~167 KB for Leaflet
-         core + jalalidatepicker — on every page, including the ones that never
+    {{-- Issues #984 / #1018 / #1182: Leaflet, jalalidatepicker, leaflet.draw
+         and leaflet-routing-machine are page-specific. Loading them here cost
+         ~914 KB of render-blocking JS for the plugin libraries (~85% of the
+         global JS payload) on top of ~167 KB for Leaflet core +
+         jalalidatepicker — on every page, including the ones that never
          touch a map or a Persian date field. Each page now loads what it needs
-         with `@assets` (also from #1182 — see below). FullCalendar v7 is the
-         one exception: it is a Vite dynamic chunk imported from the eager
-         module instead (#2081 — v7 ships ESM only):
+         with `@assets` (also from #1182 — see below):
            units/map                -> leaflet core + leaflet.draw
            reports/map-no-boundary  -> leaflet core
-           activity-log/index, reports/advanced, reports/todos,
-           todo/todo
+           activity-log/index, reports/advanced
                                     -> jalalidatepicker
          Two rules for whoever moves the next library:
          1. It goes on the HOST page, never inside `maps/map.blade.php` — the
@@ -52,9 +49,6 @@
             <body>, and on navigate Livewire morphs the body and runs Alpine
             BEFORE evaluating those scripts — measured as `L is not defined` and
             a blank map on navigation to a map page (#028, #1182).
-            FullCalendar's v7 chunk is the one other allowed shape: a dynamic
-            `import()` from `todo-calendar.js` (#2081), which keeps its ~313 KB
-            off the eager bundle.
          The CSS half (#1018) is untouched by #1182: `leaflet.css` and
          `jalalidatepicker.min.css` stay linked here, and LeafletCssScopingTest
          pins them to this <head>.
@@ -247,11 +241,6 @@
                 </x-menu-sub>
                 @endcan
 
-                {{-- تقویم وظایف --}}
-                @can('calendar')
-                <x-menu-item title="تقویم" icon="o-calendar-days" link="/todo" wire:navigate />
-                @endcan
-
                 {{-- مدیریت سازمان --}}
                 @canany(['organization', 'kargozini', 'view_hr_dashboard', 'manage_org_chart', 'manage_personnel'])
                 <x-menu-sub title="مدیریت سازمان" icon="o-building-library">
@@ -309,7 +298,6 @@
                     @can('manage_personnel')
                     <x-menu-item title="گزارش واحدها و مراکز" icon="o-building-office" link="/reports/units" wire:navigate />
                     <x-menu-item title="گزارش پرسنل" icon="o-users" link="/reports/persons" wire:navigate />
-                    <x-menu-item title="گزارش وظایف" icon="o-check-circle" link="/reports/todos" wire:navigate />
                     <x-menu-item title="نقاط فاقد مرز" icon="o-no-symbol" link="/reports/map-no-boundary" wire:navigate />
                     @endcan
                     @can('manage_users')

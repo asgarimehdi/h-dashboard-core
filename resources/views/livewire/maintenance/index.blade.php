@@ -104,7 +104,7 @@ return new class extends Component
         ]);
 
         // Creating inside a unit the actor cannot reach would plant a schedule
-        // the `maintenance:generate-due` cron later creates todos for.
+        // outside the actor's scope.
         if (! $this->assertSubmittedUnitInScope()) {
             return;
         }
@@ -308,7 +308,7 @@ return new class extends Component
      * بررسی دامنه‌ی واحد ارسالی فرم.
      *
      * واحد مشخص باید در دامنه باشد وگرنه فرم رکورد را به واحدی منتقل می‌کند
-     * که کاربر به آن دسترسی ندارد — و همان‌جا cron وظیفه تولید می‌کند.
+     * که کاربر به آن دسترسی ندارد.
      *
      * ایشو #955 (تصمیم الف): برنامه‌ی سراسری بدون واحد نیاز محصول نیست، پس
      * اعتبارسنجی فرم `unitId` را required می‌خواهد و `null` هیچ‌وقت از آن

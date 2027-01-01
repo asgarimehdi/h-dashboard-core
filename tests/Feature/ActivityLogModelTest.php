@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
-use App\Models\Todo;
+use App\Models\Person;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\Concerns\InteractsWithTestSetup;
@@ -43,19 +43,19 @@ class ActivityLogModelTest extends TestCase
         ['user' => $user] = $this->createUserWithUnit();
         $this->actingAs($user);
 
-        $todo = Todo::factory()->create();
+        $person = Person::factory()->create();
 
         $log = ActivityLog::create([
             'user_id' => $user->id,
             'type' => 'created',
-            'subject_type' => Todo::class,
-            'subject_id' => $todo->id,
-            'description' => 'ایجاد وظیفه',
+            'subject_type' => Person::class,
+            'subject_id' => $person->id,
+            'description' => 'ایجاد پرسنل',
         ]);
 
         $this->assertNotNull($log->subject);
-        $this->assertInstanceOf(Todo::class, $log->subject);
-        $this->assertEquals($todo->id, $log->subject->id);
+        $this->assertInstanceOf(Person::class, $log->subject);
+        $this->assertEquals($person->id, $log->subject->id);
     }
 
     public function test_activity_log_old_values_cast_to_array(): void

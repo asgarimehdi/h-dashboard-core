@@ -159,33 +159,6 @@ function renderUnitsCharts() {
   });
 }
 
-function renderTodosCharts() {
-  waitForHighcharts(() => {
-    // Issue #1042: read the server-rendered aggregates — the inline
-    // @php already ran the payload for this render, so a second
-    // method request would just re-run it.
-    const data = readChartData('todosChartData');
-    // Status pie
-    destroyChart('statusChart');
-    const statusLabels = Object.keys(data.byStatus || {});
-    const statusValues = Object.values(data.byStatus || {});
-    const colors = ['#10b981', '#f59e0b', '#ef4444'];
-    if (statusLabels.length > 0) {
-      Highcharts.chart('statusChart', {
-        chart: { type: 'pie' },
-        title: { text: '' },
-        series: [
-          { name: 'تعداد', data: statusLabels.map((l, i) => ({ name: l, y: statusValues[i], color: colors[i] })) },
-        ],
-        credits: { enabled: false },
-        plotOptions: { pie: { dataLabels: { enabled: true, format: '{point.name}: {y}' } } },
-      });
-    }
-    // Unit pie
-    renderPie('unitChart', data.byUnit, PIE_COLORS_8);
-  });
-}
-
 function renderAdvancedCharts() {
   waitForHighcharts(() => {
     // Issue #1042: read the server-rendered aggregates — the view
@@ -324,12 +297,6 @@ export function setupReportCharts() {
     null,
   );
   registerPage('unitsChartData', renderUnitsCharts, [], null);
-  registerPage(
-    'todosChartData',
-    renderTodosCharts,
-    ['dateFrom', 'dateTo'],
-    ['todo_date_from', 'todo_date_to', 'dateFrom', 'dateTo'],
-  );
   registerPage(
     'advancedChartData',
     renderAdvancedCharts,

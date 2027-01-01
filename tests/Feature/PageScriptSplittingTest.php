@@ -14,29 +14,20 @@ use Tests\TestCase;
  * Issue #984 — page-specific JS libraries must ship only with the pages that
  * use them.
  *
- * The global layout used to load three libraries on ALL ~30 pages:
- *   leaflet.draw              67,484 B  -> /units/{id}/map
- *   full-calendar            281,849 B  -> /todo
- * = 914,043 B of render-blocking JS (~85% of the layout's 1,081,303 B) that the
- * other 27 pages never executed. Each page now loads its own library instead —
+ * The global layout used to load page-specific libraries on ALL ~30 pages
+ * (e.g. leaflet.draw, 67,484 B, only needed by /units/{id}/map) that the
+ * other pages never executed. Each page now loads its own library instead —
  * `@assets` since #1182, which Livewire injects into <head> (a `@push('scripts')`
  * tag lands at the end of <body>, too late for a component that needs the library
  * in its Alpine `init()` on a `wire:navigate` visit).
  *
  * Issue #1182 — the last two global libraries left the layout the same way:
  *   leaflet                ~142 KB -> 2 pages (map-no-boundary + units/map)
- *   jalalidatepicker        ~25 KB -> 3 pages with Persian date fields
+ *   jalalidatepicker        ~25 KB -> the activity-log page's date fields
  * Leaflet is the dangerous half: `maps/map.blade.php` builds the map when its
  * Alpine `init()` runs, so a host page that forgets the asset renders an EMPTY
  * map instead of failing loudly (the #028 failure mode). The host list comes
  * from `grep -rln "livewire:maps.map" resources/views`.
- *
- * Issue #2081 — FullCalendar 7.x is ESM-only, so the vendored global script is
- * gone and the library now arrives as a Vite async chunk via a dynamic
- * `import()` in `todo-calendar.js`. The rendered HTML can no longer prove that
- * split (Vite rewrites the entry), so one test below reads the module graph:
- * no static `fullcalendar` import may reach `bootstrap.js`/`todo-calendar.js`,
- * and the theme CSS must live in the dynamic chunk, never `app.css`.
  *
  * These assertions run against the rendered HTML of a real page load, so they
  * prove three things at once: the library left the layout, it did NOT leave the
@@ -58,19 +49,10 @@ class PageScriptSplittingTest extends TestCase
 
     private const DRAW = 'js/leaflet/leaflet.draw.js';
 
-    // #2081: FullCalendar 7.x is ESM-only, so this vendored path is retired.
-    // It stays here as the negative probe: no page may load it again, and the
-    // dynamic-chunk test below proves the replacement stays off the eager bundle.
-    private const FULL_CALENDAR = 'js/other/full-calendar.min.js';
-
-    private const FULL_CALENDAR_CHUNK = 'js/todo-calendar-fullcalendar.js';
-
-    private const TODO_CALENDAR_MODULE = 'js/todo-calendar.js';
-
     /**
      * The table-driven tests walk pages from several permission groups, so the
-     * actor needs all of them: reports (`manage_personnel`), the calendar,
-     * the activity log and the unit detail map (`organization`).
+     * actor needs all of them: reports (`manage_personnel`), the activity log
+     * (`manage_users`) and the unit detail map (`organization`).
      *
      * @var array<int, string>
      */
@@ -78,7 +60,6 @@ class PageScriptSplittingTest extends TestCase
         'organization',
         'manage_personnel',
         'manage_users',
-        'calendar',
     ];
 
     protected function setUp(): void
@@ -91,7 +72,7 @@ class PageScriptSplittingTest extends TestCase
 
     public function test_dashboard_ships_none_of_the_page_specific_libraries(): void
     {
-        $result = $this->createUserWithUnit(['calendar', 'organization']);
+        $result = $this->createUserWithUnit(['organization']);
         $this->actingAs($result['user']);
 
         $response = $this->visit('/dashboard');
@@ -101,7 +82,6 @@ class PageScriptSplittingTest extends TestCase
 
         $response->assertDontSee(self::ROUTING);
         $response->assertDontSee(self::DRAW);
-        $response->assertDontSee(self::FULL_CALENDAR);
 
         // #1182: Leaflet and jalalidatepicker are no longer global either — the
         // dashboard is neither a map nor a date page.
@@ -147,13 +127,12 @@ class PageScriptSplittingTest extends TestCase
         $response->assertSee(self::LEAFLET);
         $response->assertDontSee(self::ROUTING);
         $response->assertDontSee(self::DRAW);
-        $response->assertDontSee(self::FULL_CALENDAR);
         $response->assertDontSee(self::JALALI_DATEPICKER);
     }
 
     public function test_search_page_ships_no_page_specific_library(): void
     {
-        $result = $this->createUserWithUnit(['calendar']);
+        $result = $this->createUserWithUnit(['op-cache']);
         $this->actingAs($result['user']);
 
         $response = $this->visit('/search');
@@ -163,7 +142,6 @@ class PageScriptSplittingTest extends TestCase
         $response->assertDontSee(self::LEAFLET);
         $response->assertDontSee(self::ROUTING);
         $response->assertDontSee(self::DRAW);
-        $response->assertDontSee(self::FULL_CALENDAR);
         $response->assertDontSee(self::JALALI_DATEPICKER);
     }
 
@@ -178,86 +156,10 @@ class PageScriptSplittingTest extends TestCase
         $response->assertSee('id="unitMap"', false);
         $response->assertSee(self::DRAW);
         $response->assertDontSee(self::ROUTING);
-        $response->assertDontSee(self::FULL_CALENDAR);
         $response->assertDontSee(self::JALALI_DATEPICKER);
 
         // `L.Control.Draw` is registered at parse time, so core comes first.
         $this->assertAppearsBefore($response, self::LEAFLET, self::DRAW, '/units/{id}/map');
-    }
-
-    public function test_todo_page_loads_its_datepicker_but_not_the_retired_vendored_calendar(): void
-    {
-        $result = $this->createUserWithUnit(['calendar']);
-        $this->actingAs($result['user']);
-
-        $response = $this->visit('/todo');
-
-        $response->assertStatus(200);
-        $response->assertSee('تقویم سازمانی');
-        // #2081: the 6.x global bundle is gone; v7 arrives through Vite.
-        $response->assertDontSee(self::FULL_CALENDAR);
-        $response->assertDontSee(self::ROUTING);
-        $response->assertDontSee(self::DRAW);
-        $response->assertDontSee(self::LEAFLET);
-
-        // #1182: the calendar page filters by Persian date, so it keeps the
-        // datepicker in its own @assets block.
-        $response->assertSee(self::JALALI_DATEPICKER);
-    }
-
-    /**
-     * #2081 — v7 ships no `.global.min.js`, so FullCalendar moved to npm/Vite.
-     * The split now depends on a dynamic `import()`: if `todo-calendar.js` (or
-     * `bootstrap.js`) ever imports `fullcalendar` statically, ~300 KB of JS plus
-     * the classic theme CSS lands on every page and #984/#1182 is undone. This
-     * test reads the module graph because the rendered HTML cannot see an eager
-     * import once Vite bundles it into the app entry.
-     */
-    public function test_fullcalendar_is_reached_only_through_the_dynamic_chunk(): void
-    {
-        $todoModule = (string) file_get_contents(resource_path(self::TODO_CALENDAR_MODULE));
-        $bootstrap = (string) file_get_contents(resource_path('js/bootstrap.js'));
-        $chunkPath = resource_path(self::FULL_CALENDAR_CHUNK);
-
-        $this->assertFileExists($chunkPath);
-
-        // A static import is `import … from 'fullcalendar…'` or a bare
-        // `import 'fullcalendar…'` at the start of a line; the dynamic form is
-        // `import('./todo-calendar-fullcalendar')`.
-        foreach ([self::TODO_CALENDAR_MODULE => $todoModule, 'resources/js/bootstrap.js' => $bootstrap] as $name => $source) {
-            $this->assertDoesNotMatchRegularExpression(
-                '/^\s*import\s+(?:[^;(]*?\s+from\s+)?[\'"]fullcalendar/m',
-                $source,
-                "{$name} must not statically import fullcalendar — that ships it to every page.",
-            );
-        }
-
-        $this->assertStringContainsString(
-            "import('./todo-calendar-fullcalendar')",
-            $todoModule,
-            'todo-calendar.js must load the v7 chunk dynamically, on /todo only.',
-        );
-
-        $chunk = (string) file_get_contents($chunkPath);
-
-        foreach ([
-            "from 'fullcalendar'",
-            "from 'fullcalendar/daygrid'",
-            "from 'fullcalendar/timegrid'",
-            "from 'fullcalendar/interaction'",
-            "from 'fullcalendar/themes/classic'",
-            "from 'fullcalendar/locales/fa'",
-            "import 'fullcalendar/skeleton.css'",
-            "import 'fullcalendar/themes/classic/theme.css'",
-            "import 'fullcalendar/themes/classic/palette.css'",
-        ] as $needle) {
-            $this->assertStringContainsString($needle, $chunk, "The v7 chunk is missing {$needle}.");
-        }
-
-        // The theme CSS must live in the dynamic chunk, never the global
-        // stylesheet — otherwise it styles every page even if the JS is split.
-        $appCss = (string) file_get_contents(resource_path('css/app.css'));
-        $this->assertStringNotContainsString('fullcalendar', $appCss, 'FullCalendar CSS must not ride app.css.');
     }
 
     /**
@@ -276,14 +178,13 @@ class PageScriptSplittingTest extends TestCase
             $this->assertLoads($response, self::LEAFLET, $url);
             $response->assertDontSee(self::ROUTING);
             $response->assertDontSee(self::DRAW);
-            $response->assertDontSee(self::FULL_CALENDAR);
             $response->assertDontSee(self::JALALI_DATEPICKER);
         }
     }
 
     /**
-     * #1182 — the three pages with Persian date fields are the complete
-     * jalaliDatepicker consumer list.
+     * #1182 — the activity-log page is the remaining jalaliDatepicker
+     * consumer with a route.
      */
     public function test_every_date_page_pushes_jalalidatepicker(): void
     {
@@ -379,7 +280,6 @@ class PageScriptSplittingTest extends TestCase
         $response->assertDontSee(self::JALALI_DATEPICKER);
         $response->assertDontSee(self::ROUTING);
         $response->assertDontSee(self::DRAW);
-        $response->assertDontSee(self::FULL_CALENDAR);
     }
 
     // ==================== No CDN scripts in the views (#1183) ====================
@@ -445,8 +345,6 @@ class PageScriptSplittingTest extends TestCase
     {
         return [
             '/activity-log' => ['گزارش فعالیت سیستم', 'livewire/activity-log/index.blade.php'],
-            '/reports/todos' => ['گزارش وظایف', 'livewire/reports/todos.blade.php'],
-            '/todo' => ['تقویم سازمانی', 'livewire/todo/todo.blade.php'],
         ];
     }
 

@@ -21,7 +21,6 @@ return [
         'personnel',
         'units',
         'units-import',
-        'todos',
         'reports',
         'maps',
         'settings',

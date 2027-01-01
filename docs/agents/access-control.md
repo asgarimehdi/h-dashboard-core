@@ -27,8 +27,8 @@ Uses **Spatie Permission** package:
   precondition that is simply **absent** — no `when`, no empty guard, no
   looked like this shape, but #980 was closed as wrongly framed: per
   was ever added there (PR #988 closed unmerged). The `whereIn`
-  occurrences in those two files scope other things (the todo picker,
-  #847; inbox bulk actions), not the unit pickers.
+  occurrences in those two files scope other things (inbox bulk actions),
+  not the unit pickers.
   Grep for suspicious models too, not only for fail-open spellings:
   ```bash
   ```
@@ -217,18 +217,6 @@ link's visibility in both directions, plus a real `GET` per link.
   The update branch re-validates the **submitted** `u_id` against `accessibleUnitIds()`, not just the
   stored one, or a record can be moved into a unit the actor never had read access to. Pinned by
   `tests/Feature/Kargozini/PersonLivewireTest.php` (the `#805` block).
-- Todo rows (issue #838 decision): **null-unit todo = creator-owned; UI and API enforce the same
-  rule.** A `todos` row with `unit_id = null` belongs to its creator (`user_id`) — it is listed
-  (`getEvents()`), readable and mutable only by that user, on both surfaces. The Livewire
-  component (`todo.todo`: `getEvents()`, `isTodoAccessible()`, `save()` target-row check,
-  `#[Locked]` on `$editingId`) and `Api\TodoController` (`show`/`update`/`destroy`/
-  `toggleComplete`) apply the identical predicate, so a row the UI edits is never a row the API
-  403s and vice versa. Pinned by `tests/Feature/TodoLivewireTest.php` (the `#838` block) and the
-  creator/non-creator parity tests in `tests/Feature/TodoApiTest.php`. The same grouped predicate
-  also governs the list surfaces (#917): `Api\TodoController::index()` (written out in the
-  controller; the shared form is the `Todo::accessibleTo()` scope that `isTodoAccessible()`
-  delegates to), the profile counters and `getUserTodosProperty()`, the global search todos
-  predicate, so UI and API agree row-for-row and cannot drift again.
 - `resources/views/components/help/content/permissions.blade.php` used to list permissions that never
   `view_units`, `manage_permissions`, `view_reports`, …). Do not re-add them; keep that page in sync with
   `PermissionSeeder`.
@@ -240,4 +228,4 @@ link's visibility in both directions, plus a real `GET` per link.
 | `map-no-boundary`'s early return is load-bearing | Its predicate is now an unconditional `whereIn('id', $accessibleIds)` at :36; the :28 guard is still load-bearing because it keeps an empty result out of `Cache::remember('report:no_boundary:'.md5(''))` — ONE shared cache slot for every empty-scope user |
 | Vendor routes registered by a package must be stripped on `booted`, and **from inside a booted hook** | The maryUI `POST /mary/upload` route (#951) is registered by `MaryServiceProvider::boot()` via `loadRoutesFrom()` — no app-side toggle removes it, and it wrote an unvalidated file to a request-chosen disk and folder behind nothing but `auth`. `App\Support\VendorRouteGuard::strip()` removes it from `AppServiceProvider::boot()`. Two non-obvious parts: (1) `route:cache` swaps the router's collection for a `CompiledRouteCollection` whose `match()` reads a flat pre-built index and whose Route objects are rebuilt from `$attributes` on every call — so **mutating a Route does nothing**; the guard rebuilds and recompiles the collection instead (~4 ms, once per process, only while a pre-fix cache is on disk). (2) Routes are populated by booted callbacks (`AppRouteServiceProvider`, and the `require` of the cached file), so the hook is registered from inside another booted callback — a hook added straight from `boot()` runs **before** the vendor route exists and silently strips nothing. Keep `mary.toogle-sidebar` and `mary.spotlight`: `<x-main>` calls the first on every page render |
 | Spatie `canAny` is FALSE for an unknown permission name | `hasAnyPermission(['nosuchperm'])` returns `false` — it does **not** throw `PermissionDoesNotExist`. So a route gated on a permission that is missing from a deployment's DB 403s **every non-admin** (only role bypasses), silently. Before adding a NEW permission to a gate, either seed it everywhere or reuse an existing one — and remember `PermissionSeeder` alone only re-grants the permissions it explicitly lists |
-| `@can`/`@canany` nesting prunes child items | A menu item can be hidden by an ancestor gate, not just its own: `/hr/org-chart` is gated `manage_org_chart|view_hr_dashboard` **and** sits inside the «مدیریت سازمان» group's `@canany`, and «تقویم» sits inside «مدیریت تیکتها». When you add an item or change a gate, add its permission to the parent `@canany` too or the item is unreachable |
+| `@can`/`@canany` nesting prunes child items | A menu item can be hidden by an ancestor gate, not just its own: `/hr/org-chart` is gated `manage_org_chart|view_hr_dashboard` **and** sits inside the «مدیریت سازمان» group's `@canany`,. When you add an item or change a gate, add its permission to the parent `@canany` too or the item is unreachable |

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Person;
 use App\Models\Tahsil;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -17,16 +16,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Livewire\Livewire;
-use Morilog\Jalali\Jalalian;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
 /**
- * Issue #1821 — the three standalone report pages (persons / todos / units)
+ * Issue #1821 — the standalone report pages (persons / units)
  * used to re-run their full aggregate payload on every Livewire render.
  * `chartPayload()` now caches only the aggregate slice for 10 minutes
- * (`report_persons` / `report_todos` / `report_units`), keyed by scope hash,
+ * (`report_persons` / `report_units`), keyed by scope hash,
  * filter extras and the `unit_hierarchy` generation, while the paginator and
  * its rows stay live.
  *
@@ -104,29 +102,6 @@ class ReportsPayloadCacheTest extends TestCase
 
         $this->actingAs($this->userA);
         Session::put('current_unit_id', $this->root->id);
-
-        // Scope A todos: 1 completed, 3 pending (one overdue).
-        $this->makeTodo('todo-pending', $this->root->id, now()->subDay(), now()->addDay(), false);
-        $this->makeTodo('todo-completed', $this->child->id, now()->subDays(2), now()->subDay(), true);
-        $this->makeTodo('todo-open-ended', $this->root->id, now()->subDays(10), null, false);
-        $this->makeTodo('todo-overdue', $this->root->id, now()->subDays(5), now()->subDays(3), false);
-        $this->makeTodo('todo-foreign', $this->foreign->id, now()->subDay(), now()->addDay(), false);
-    }
-
-    private function makeTodo(string $title, int $unitId, Carbon $startAt, ?Carbon $endAt, bool $completed): Todo
-    {
-        return Todo::factory()->create([
-            'title' => $title,
-            'unit_id' => $unitId,
-            'start_at' => $startAt,
-            'end_at' => $endAt,
-            'is_completed' => $completed,
-        ]);
-    }
-
-    private function jalali(Carbon $date): string
-    {
-        return Jalalian::fromCarbon($date)->format('Y/m/d');
     }
 
     /**
@@ -235,67 +210,6 @@ class ReportsPayloadCacheTest extends TestCase
         $chart = $test->instance()->chartPayload();
         $this->assertSame(2, $chart['byUnit']['renamed-root ('.$this->root->id.')'] ?? null, 'byUnit must show the new unit name');
         $this->assertArrayNotHasKey('root-unit ('.$this->root->id.')', $chart['byUnit']);
-    }
-
-    // ------------------------------------------------------------------
-    // todos
-    // ------------------------------------------------------------------
-
-    public function test_todos_second_render_with_same_filters_runs_no_aggregate_sql(): void
-    {
-        app(CacheInvalidationServiceInterface::class)->increment('report_todos');
-
-        $cold = $this->captureSql(fn () => Livewire::test('reports.todos'));
-        $this->assertNotSame([], $this->groupBySql($cold), 'a cold render must run the aggregates');
-
-        $warm = $this->captureSql(fn () => Livewire::test('reports.todos'));
-        $this->assertNoAggregateSql($warm, 'todos');
-    }
-
-    public function test_todos_counts_come_from_one_conditional_aggregate(): void
-    {
-        app(CacheInvalidationServiceInterface::class)->increment('report_todos');
-        $sql = $this->captureSql(fn () => Livewire::test('reports.todos'));
-        $aggregates = array_values(array_filter(
-            $sql,
-            fn (string $s): bool => str_contains($s, 'from "todos"')
-                && str_contains($s, 'FILTER (WHERE'),
-        ));
-        $this->assertCount(1, $aggregates, "expected one conditional aggregate:\n".implode("\n---\n", $sql));
-    }
-
-    public function test_todos_date_range_change_runs_aggregates_and_changes_by_day(): void
-    {
-        app(CacheInvalidationServiceInterface::class)->increment('report_todos');
-
-        $component = Livewire::test('reports.todos');
-        $this->assertSame(1, $component->instance()->chartPayload()['completed']);
-
-        $sql = $this->captureSql(fn () => $component->set('dateFrom', $this->jalali(now()->subDay())));
-        $this->assertNotSame([], $this->groupBySql($sql), 'a date change must run the aggregates again');
-
-        $chart = $component->instance()->chartPayload();
-        $this->assertSame(1, $chart['completed'], 'the completed todo ended after the new `from`, so overlap keeps it');
-        $this->assertSame(2, $chart['pending'], 'the pending todo and the open-ended one stay in range');
-        $this->assertSame(1, array_sum(array_column($chart['byDay'], 'count')));
-        $this->assertSame($this->jalali(now()->subDay()), $chart['byDay'][0]['day']);
-    }
-
-    public function test_todos_write_invalidates_cached_counts(): void
-    {
-        app(CacheInvalidationServiceInterface::class)->increment('report_todos');
-
-        $warm = Livewire::test('reports.todos');
-        $this->assertSame(3, $warm->instance()->chartPayload()['pending']);
-
-        $this->makeTodo('todo-new', $this->root->id, now()->subDay(), now()->addDay(), false);
-
-        $test = null;
-        $sql = $this->captureSql(function () use (&$test): void {
-            $test = Livewire::test('reports.todos');
-        });
-        $this->assertNotSame([], $this->groupBySql($sql), 'a Todo write must run the aggregates again');
-        $this->assertSame(4, $test->instance()->chartPayload()['pending']);
     }
 
     // ------------------------------------------------------------------

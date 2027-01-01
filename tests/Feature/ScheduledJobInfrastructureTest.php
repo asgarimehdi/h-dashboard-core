@@ -70,7 +70,6 @@ class ScheduledJobInfrastructureTest extends TestCase
         $this->assertContains('imports:prune-sheets', $commands);
         $this->assertContains('sanctum:prune-expired', $commands);
         $this->assertContains('queue:prune-failed', $commands);
-        $this->assertContains('reports:generate-daily', $commands);
         $this->assertContains('activity:prune-null-actor', $commands);
         $this->assertContains('ops:check', $commands);
 
@@ -82,8 +81,8 @@ class ScheduledJobInfrastructureTest extends TestCase
         $this->assertNotNull($backup, 'backup:create must be scheduled');
         $this->assertSame('0 2 * * *', $backup->expression);
 
-        // #1820: the prune time is part of the contract — 05:30 sits between
-        // imports:prune-sheets (05:15) and reports:generate-daily (06:00).
+        // #1820: the prune time is part of the contract — 05:30 sits after
+        // imports:prune-sheets (05:15).
         $prune = collect($events)->first(
             fn ($event) => is_string($event->command) && str_contains($event->command, 'sanctum:prune-expired')
         );
@@ -91,7 +90,7 @@ class ScheduledJobInfrastructureTest extends TestCase
         $this->assertSame('30 5 * * *', $prune->expression);
 
         // #2348: failed jobs keep a bounded 7-day (168h) retention window and
-        // are pruned daily at 05:45, after sanctum prune and before reports.
+        // are pruned daily at 05:45, after the sanctum prune.
         $failed = collect($events)->first(
             fn ($event) => is_string($event->command) && str_contains($event->command, 'queue:prune-failed')
         );
@@ -129,9 +128,9 @@ class ScheduledJobInfrastructureTest extends TestCase
         $events = $this->app->make(Schedule::class)->events();
 
         $this->assertCount(
-            11,
+            10,
             $events,
-            'the schedule must keep exactly the eleven registered items — zero means the wiring was dropped'
+            'the schedule must keep exactly the ten registered items — zero means the wiring was dropped'
         );
     }
 
@@ -153,10 +152,6 @@ class ScheduledJobInfrastructureTest extends TestCase
             'sanctum:prune-expired' => 60,
             'backup:create' => 120,
             'ops:check' => 5,
-            // #2345: reports:generate-daily used the default 1440-minute
-            // expiry, so a crashed run held its lock for 24h, skipping a
-            // day of reports.
-            'reports:generate-daily' => 120,
         ];
 
         foreach ($expected as $command => $minutes) {
@@ -205,12 +200,6 @@ class ScheduledJobInfrastructureTest extends TestCase
     public function test_archive_old_records_command_runs(): void
     {
         $exitCode = Artisan::call('data:archive');
-        $this->assertEquals(0, $exitCode);
-    }
-
-    public function test_generate_daily_reports_command_runs(): void
-    {
-        $exitCode = Artisan::call('reports:generate-daily');
         $this->assertEquals(0, $exitCode);
     }
 

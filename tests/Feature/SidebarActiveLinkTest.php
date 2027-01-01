@@ -35,10 +35,10 @@ class SidebarActiveLinkTest extends TestCase
         '/search', '/dashboard',
         '/kargozini/estekhdams', '/kargozini/radifs',
         '/kargozini/tahsils', '/kargozini/semats',
-        '/todo', '/units',
+        '/units',
         '/kargozini/persons', '/hr-dashboard', '/hr/org-chart',
         '/maintenance', '/tools', '/tools/backup',
-        '/reports/units', '/reports/persons', '/reports/todos',
+        '/reports/units', '/reports/persons',
         '/reports/map-no-boundary',
         '/activity-log', '/users', '/roles',
         '/permissions', '/profile',
@@ -54,7 +54,7 @@ class SidebarActiveLinkTest extends TestCase
         // همهٔ مجوزهای حفظ‌شده + نقش `admin` (آیتم بک‌آپ) تا تست drift همهٔ
         // لینک‌ها را در DOM ببیند.
         ['user' => $user] = $this->createUserWithUnit([
-            'kargozini', 'organization', 'op-cache', 'calendar',
+            'kargozini', 'organization', 'op-cache',
             'manage_users', 'manage_roles', 'manage_maintenance',
             'view_hr_dashboard', 'manage_personnel', 'manage_org_chart',
         ], 'admin');
@@ -84,7 +84,7 @@ class SidebarActiveLinkTest extends TestCase
             // کوئری صفحهٔ جاری نباید هایلایت را بشکند (Livewire #[Url])
             '/users?page=2' => ['/users?page=2', '/users'],
             '/units?page=3' => ['/units?page=3', '/units'],
-            '/reports/todos?days=7' => ['/reports/todos?days=7', '/reports/todos'],
+            '/reports/persons?page=2' => ['/reports/persons?page=2', '/reports/persons'],
             '/kargozini/persons?page=2' => ['/kargozini/persons?page=2', '/kargozini/persons'],
             // صفحات فرزند بدون آیتم مستقل → والد
             '/units/chart' => ['/units/chart', '/units'],

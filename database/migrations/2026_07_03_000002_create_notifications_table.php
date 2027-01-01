@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('notifications', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->unsignedBigInteger('user_id')->index();
-            $table->string('type'); // todo_assigned, maintenance_due, system_notice
+            $table->string('type'); // maintenance_due, system_notice
             $table->string('title');
             $table->text('body')->nullable();
             $table->string('icon')->default('o-bell');

@@ -21,9 +21,9 @@
 - [`docs/contracts-traceability.md`](contracts-traceability.md) — منبع، مقصد، وضعیت اعتبار و یادداشت هر سند.
 - [`docs/contracts-conflicts.md`](contracts-conflicts.md) — اختلاف‌ها، شکاف‌ها و موارد نیازمند تصمیم.
 
-اسناد ماژول‌های حذف‌شده از core (تیکت، بیماری، Zabbix، سخت‌افزار/دارایی) از این مخزن حذف شده‌اند و در فهرست زیر نیستند.
+اسناد ماژول‌های حذف‌شده از core (تیکت، بیماری، Zabbix، سخت‌افزار/دارایی، کارها/تقویم) از این مخزن حذف شده‌اند و در فهرست زیر نیستند.
 
-## فایل‌های واردشده (52)
+## فایل‌های واردشده (50)
 
 - `README.md`
 - `analysis/api-endpoint-inventory-and-core-mapping-v3.6.md`
@@ -48,13 +48,11 @@
 - `design/conceptual-core-v0.3.md`
 - `domain/domain-model-and-glossary-v0.4.md`
 - `modules/bulk-data-import-module-v3.2.md`
-- `modules/calendar-planning-and-events-module-v2.7.md`
 - `modules/dashboard-and-operational-reporting-module-v2.8.md`
 - `modules/periodic-equipment-maintenance-module-v3.1.md`
 - `modules/personnel-and-persons-module-v2.4.md`
 - `modules/reference-data-and-geographic-divisions-v3.0.md`
 - `modules/specialized-module-contract-template-v1.8.md`
-- `modules/tasks-module-v2.3.md`
 - `requirements/api-requirements-v0.1.md`
 - `roadmap/final-api-audit-decision-matrix-and-backend-execution-v4.2.md`
 - `roadmap/final-contract-coverage-and-php-rust-implementation-roadmap-v3.4.md`

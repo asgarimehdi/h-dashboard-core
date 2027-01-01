@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -33,8 +32,6 @@ class ReportsEmptyScopeTest extends TestCase
     use RefreshDatabase;
 
     private const FOREIGN_N_CODE = '1111111112';
-
-    private const FOREIGN_TODO_TITLE = 'کاربرد خارج از محدوده';
 
     private const FOREIGN_UNIT_NAME = 'واحد بیرونی تست';
 
@@ -68,14 +65,6 @@ class ReportsEmptyScopeTest extends TestCase
             't_id' => 1, 'e_id' => 1, 's_id' => 1, 'r_id' => 1, 'u_id' => $foreignUnit->id,
         ]);
 
-        Todo::create([
-            'title' => self::FOREIGN_TODO_TITLE,
-            'unit_id' => $foreignUnit->id,
-            'is_completed' => false,
-            'start_at' => now()->startOfDay(),
-            'end_at' => now()->startOfDay(),
-        ]);
-
         $this->actingAs($user);
 
         $this->assertSame([], app(AccessService::class)->accessibleUnitIds(), 'the fixture must really be an empty scope');
@@ -98,25 +87,6 @@ class ReportsEmptyScopeTest extends TestCase
         $this->assertSame(0, $payload['total'], 'the aggregate must fail closed too');
         $this->assertSame([], $payload['persons'], 'the roster must be empty');
         $this->assertSame([], $payload['byUnit'], 'the by-unit aggregate must be empty');
-    }
-
-    public function test_todos_report_leaks_nothing_on_an_empty_scope(): void
-    {
-        $this->actingAsUserWithoutUnit();
-
-        $component = Livewire::test('reports.todos')->assertStatus(200);
-
-        $component->assertDontSee(self::FOREIGN_TODO_TITLE)
-            ->assertDontSee(self::FOREIGN_UNIT_NAME)
-            ->assertSee('واحدی برای نمایش انتخاب نشده');
-
-        $payload = $component->instance()->chartPayload();
-
-        $this->assertSame([], $payload['items'], 'no todo row from any unit');
-        $this->assertSame(0, $payload['completed'], 'the counts must not drift away from $items');
-        $this->assertSame(0, $payload['pending']);
-        $this->assertSame(0, $payload['overdue']);
-        $this->assertSame([], $payload['byUnit']);
     }
 
     public function test_units_report_leaks_nothing_on_an_empty_scope(): void
@@ -185,21 +155,20 @@ class ReportsEmptyScopeTest extends TestCase
     }
 
     /**
-     * Issue #915 — an empty scope plus a non-`all` status on `todos` must
-     * not throw. The #819 fail-closed guard (`whereIn('unit_id', [])`) does
-     * not shield this: Eloquent still compiles the `status` column reference
-     * and Postgres answers 42703.
+     * Issue #915 — an empty scope plus a non-`all` status filter must not
+     * throw or widen the scope: the status predicate compiles against the
+     * persons query while the fail-closed scope predicate matches nothing.
      */
-    public function test_advanced_todos_status_filter_fails_closed_on_an_empty_scope(): void
+    public function test_advanced_persons_status_filter_fails_closed_on_an_empty_scope(): void
     {
         $this->actingAsUserWithoutUnit();
 
         $component = Livewire::test('reports.advanced')
-            ->set('reportType', 'todos')
-            ->set('statusFilter', 'completed')
+            ->set('reportType', 'persons')
+            ->set('statusFilter', 'active')
             ->assertStatus(200);
 
-        $component->assertDontSee(self::FOREIGN_TODO_TITLE)
+        $component->assertDontSee(self::FOREIGN_N_CODE)
             ->assertSee('واحدی برای نمایش انتخاب نشده');
 
         $data = $component->instance()->reportData();

@@ -108,9 +108,7 @@ declare const jalaliDatepicker: {
     stopWatch(): void;
 };
 
-// #2081: FullCalendar v7 is imported from npm inside
-// todo-calendar-fullcalendar.js, so there is no global to declare. Its theme CSS
-// is imported from JS (the dynamic chunk), which cannot be resolved as a module
+// Theme CSS imported from JS (dynamic chunks) cannot be resolved as a module
 // unless TypeScript is told what a `.css` import means.
 declare module '*.css';
 
@@ -127,8 +125,6 @@ interface Window {
     Alpine: AlpineStatic;
     Livewire?: LivewireGlobal;
     Highcharts?: typeof Highcharts;
-    /** todo-calendar.js: one Calendar instance per page. */
-    calendarInstance?: any;
     /** map-layers.js: boundary-editor bridge called from Blade `onclick`. */
     _mapGeojson?: string | null;
     _drawnItems?: any;

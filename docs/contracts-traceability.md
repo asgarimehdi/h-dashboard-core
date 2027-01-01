@@ -59,14 +59,14 @@ The **Classification** column keeps the finer-grained document type/label for co
 | `integrations/zabbix-monitoring-integration-v3.3.md` | `docs/contracts/integrations/zabbix-monitoring-integration-v3.3.md` | نیازمند تطبیق با کد | یکپارچه‌سازی | با `docs/agents/zabbix.md` تطبیق داده شود. |
 | `modules/assets-and-equipment-module-v2.5.md` | — (حذف‌شده از core) | منسوخ/جایگزین‌شده | قرارداد هدف | ماژول سخت‌افزار/دارایی در h-dashboard-core نیست؛ سند از مخزن حذف شد. |
 | `modules/bulk-data-import-module-v3.2.md` | `docs/contracts/modules/bulk-data-import-module-v3.2.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق با import فعلی. |
-| `modules/calendar-planning-and-events-module-v2.7.md` | `docs/contracts/modules/calendar-planning-and-events-module-v2.7.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
+| `modules/calendar-planning-and-events-module-v2.7.md` | — (حذف‌شده از core) | منسوخ/جایگزین‌شده | قرارداد هدف | ماژول تقویم در h-dashboard-core نیست (مرحله ۶)؛ سند از مخزن حذف شد. |
 | `modules/dashboard-and-operational-reporting-module-v2.8.md` | `docs/contracts/modules/dashboard-and-operational-reporting-module-v2.8.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/health-cases-and-diseases-module-v2.6.md` | `docs/contracts/modules/health-cases-and-diseases-module-v2.6.md` | هدف معماری آینده | قرارداد هدف | با قواعد PII/GIS فعلی تطبیق داده شود. |
 | `modules/periodic-equipment-maintenance-module-v3.1.md` | `docs/contracts/modules/periodic-equipment-maintenance-module-v3.1.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/personnel-and-persons-module-v2.4.md` | `docs/contracts/modules/personnel-and-persons-module-v2.4.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/reference-data-and-geographic-divisions-v3.0.md` | `docs/contracts/modules/reference-data-and-geographic-divisions-v3.0.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/specialized-module-contract-template-v1.8.md` | `docs/contracts/modules/specialized-module-contract-template-v1.8.md` | معتبر برای نسخه فعلی | معتبر مفهومی (الگوی قرارداد) | الگوی نگارش قرارداد ماژول. |
-| `modules/tasks-module-v2.3.md` | `docs/contracts/modules/tasks-module-v2.3.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
+| `modules/tasks-module-v2.3.md` | — (حذف‌شده از core) | منسوخ/جایگزین‌شده | قرارداد هدف | ماژول کارها در h-dashboard-core نیست (مرحله ۶)؛ سند از مخزن حذف شد. |
 | `requirements/api-requirements-v0.1.md` | `docs/contracts/requirements/api-requirements-v0.1.md` | هدف معماری آینده | نیازمندی/هدف آینده | فرض «API مستقل» است؛ با تصمیم #2258 (Laravel + Livewire) نیازمند بازنگری. |
 | `roadmap/final-api-audit-decision-matrix-and-backend-execution-v4.2.md` | `docs/contracts/roadmap/final-api-audit-decision-matrix-and-backend-execution-v4.2.md` | هدف معماری آینده | نقشه راه آینده | تعهد اجرایی نیست؛ تصمیم «Backend مستقل» به تعویق افتاده است. |
 | `roadmap/final-contract-coverage-and-php-rust-implementation-roadmap-v3.4.md` | `docs/contracts/roadmap/final-contract-coverage-and-php-rust-implementation-roadmap-v3.4.md` | هدف معماری آینده | نقشه راه آینده | Rust پیاده‌سازی موجود نیست؛ PHP همان برنامه Laravel است. |

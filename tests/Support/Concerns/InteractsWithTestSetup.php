@@ -2,7 +2,6 @@
 
 namespace Tests\Support\Concerns;
 
-use App\Models\Todo;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\User;
@@ -94,11 +93,6 @@ trait InteractsWithTestSetup
         Session::put('auth.password_confirmed_at', time());
     }
 
-    protected function createTodo(array $data = []): Todo
-    {
-        return Todo::factory()->create($data);
-    }
-
     /**
      * #2078: make the local disk's `delete()` throw, so the post-commit
      * cleanup path can be exercised without losing the stored sheet.
@@ -124,13 +118,13 @@ trait InteractsWithTestSetup
     /**
      * Assert that a mutation bumps a versioned cache namespace.
      *
-     * The default mutation is a todo create (the #320 contract);
-     * pass `$mutate` to exercise another model's events.
+     * The caller names the mutation, because each namespace is bumped by a
+     * different model's events (the #320 contract).
      */
-    protected function assertCacheInvalidated(string $cacheKey, ?Closure $mutate = null): void
+    protected function assertCacheInvalidated(string $cacheKey, Closure $mutate): void
     {
         $versionBefore = Cache::get($cacheKey.'_version', 0);
-        ($mutate ?? fn () => $this->createTodo(['title' => 'Cache-Invalidate-Test']))();
+        $mutate();
         $versionAfter = Cache::get($cacheKey.'_version', 0);
         $this->assertGreaterThan($versionBefore, $versionAfter, "Cache key '{$cacheKey}' was not invalidated.");
     }

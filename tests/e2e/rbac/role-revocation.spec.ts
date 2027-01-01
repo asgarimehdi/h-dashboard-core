@@ -159,7 +159,7 @@ test.describe('RBAC — role permission revoke is enforced server-side', () => {
       await saveRoleEdit(adminPage, modal, true);
 
       expect(inspectRole(fixture.roleName).permissions.sort()).toEqual(
-        ['calendar', ORGANIZATION_NAME].sort(),
+        ['op-cache', ORGANIZATION_NAME].sort(),
       );
 
       // ── 2. The holder's session sees and uses the granted access ──
@@ -174,7 +174,7 @@ test.describe('RBAC — role permission revoke is enforced server-side', () => {
       await toggleRolePermission(adminPage, modal, ORGANIZATION_LABEL);
       await saveRoleEdit(adminPage, modal, false);
 
-      expect(inspectRole(fixture.roleName).permissions).toEqual(['calendar']);
+      expect(inspectRole(fixture.roleName).permissions).toEqual(['op-cache']);
 
       // ── 4. Server enforcement in the SAME open tab: next Livewire action 403 ──
       const deniedUpdate = waitForLivewire(targetPage);

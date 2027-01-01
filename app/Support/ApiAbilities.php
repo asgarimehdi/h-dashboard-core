@@ -42,7 +42,6 @@ final class ApiAbilities
         'organization' => ['units:read', 'units:write', 'gis:read'],
         'kargozini' => ['persons:read'],
         'manage_personnel' => ['persons:read', 'persons:write', 'reports:read'],
-        'calendar' => ['todos:read', 'todos:write'],
         'view_hr_dashboard' => ['hr:read'],
         'manage_org_chart' => ['hr:read'],
     ];
@@ -77,7 +76,6 @@ final class ApiAbilities
         'notifications:read', 'notifications:write',
         'units:read', 'units:write',
         'persons:read', 'persons:write',
-        'todos:read', 'todos:write',
         'hr:read',
         'gis:read',
         'reports:read',

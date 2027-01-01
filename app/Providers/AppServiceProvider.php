@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Models\ActivityLog;
 use App\Models\Person;
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -190,7 +189,7 @@ class AppServiceProvider extends ServiceProvider
         // `components/help/modal.blade.php`; no `help-content:` alias is
         // registered here (#1535 — one registry, not four).
 
-        // Invalidate report caches on Todo changes (Issue #320)
+        // Cache-invalidation wiring for model changes (Issue #320)
         $invalidate = function (array $namespaces) {
             $cache = app(CacheInvalidationServiceInterface::class);
             $cache->batch(function () use ($namespaces, $cache) {
@@ -199,17 +198,6 @@ class AppServiceProvider extends ServiceProvider
                 }
             });
         };
-
-        // `calendar` belongs here too: the todo calendar caches its event
-        // payload per scope + window, so a Todo write that misses this bump
-        // leaves the calendar page serving the pre-write list for the full
-        // 60-minute TTL — a created todo absent, an edited one stale, a
-        // deleted one still on the grid (#2050 surfaced it as an
-        // order-dependent TodoLivewireTest failure).
-        $todoNamespaces = ['report_todos', 'dashboard', 'calendar'];
-        Todo::created(fn () => $invalidate($todoNamespaces));
-        Todo::updated(fn () => $invalidate($todoNamespaces));
-        Todo::deleted(fn () => $invalidate($todoNamespaces));
 
         // Invalidate units report + hierarchy + GIS + HR caches on Unit changes (Issues #340, #372, #391)
         $unitNamespaces = ['report_units', 'unit_hierarchy', 'gis', 'hr_stats'];
@@ -221,7 +209,7 @@ class AppServiceProvider extends ServiceProvider
         // and type counts under `activity_log`, and the tools page caches its
         // counts under `tools_stats`. User creation/deletion, a Person moving
         // units (or being created/deleted), and any ActivityLog write must
-        // bump them. This wiring lives here — beside the Todo/Unit wiring —
+        // bump them. This wiring lives here — beside the Unit wiring —
         // so Person.php stays untouched for #1347. Known gap, accepted with
         // the 5-minute TTL bound: user↔unit pivot syncs in Blade
         // (users/index, kargozini/person) fire no model event.

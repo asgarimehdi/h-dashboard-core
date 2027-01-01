@@ -44,9 +44,9 @@ class AccessibleMenuItem extends MenuItem
      *
      * Two more rules the vendor version cannot express:
      *
-     * 1. A link that carries a query string (`/todos?filter=open`) is an
+     * 1. A link that carries a query string (`/units?filter=open`) is an
      *    action shortcut, not the menu entry that identifies a page — the page it
-     *    opens is `/todos`. `request()->url()` strips the query, so such a
+     *    opens is `/units`. `request()->url()` strips the query, so such a
      *    link could never match anyway; saying so explicitly keeps one page =
      *    one highlighted link instead of relying on that accident.
      * 2. The query string of the CURRENT request is ignored. Livewire keeps page

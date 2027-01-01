@@ -54,7 +54,7 @@ fi
 
 if [ "$FAST" -eq 1 ] && [ "$#" -eq 0 ]; then
     echo "✗ --fast needs at least one path — a narrowed run with nothing named is a full run in disguise." >&2
-    echo "  Try: composer verify:fast tests/Feature/TodoLivewireTest.php" >&2
+    echo "  Try: composer verify:fast tests/Feature/UnitsIndexLivewireTest.php" >&2
     exit "$EXIT_PRECONDITION_FAILED"
 fi
 

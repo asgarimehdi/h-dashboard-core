@@ -18,7 +18,7 @@ declare(strict_types=1);
  *   smoke, not behaviour.
  *
  * Attribution is the machine-readable naming contract: the test must name the
- * component (`Livewire::test('todo.todo')`, either separator, `⚡` stripped)
+ * component (`Livewire::test('units.index')`, either separator, `⚡` stripped)
  * or consume a dataset that names it. Tests that mount a component through a
  * file-local helper are followed one call-graph deep.
  *

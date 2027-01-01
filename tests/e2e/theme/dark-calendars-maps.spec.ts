@@ -2,16 +2,13 @@ import { test, expect, login } from '../shared/fixtures';
 import { installThemeHelpers, setTheme, VIEWPORT } from './theme-helpers';
 
 /**
- * #2393 — calendars and maps must follow the app's light/dark theme, and a
- * runtime theme switch must apply without a reload.
+ * #2393 — maps and the Jalali datepicker must follow the app's light/dark
+ * theme, and a runtime theme switch must apply without a reload.
  *
- * Covers the two root causes:
- *  - FullCalendar v7 classic palette keys off `colorScheme`/`data-color-scheme`,
- *    which todo-calendar.js never set or synced;
- *  - Leaflet/Leaflet.Draw/Routing and JalaliDatepicker style themselves with
- *    light-only colors, while the map pages relied on dead `.dark` selectors
- *    (Livewire v4 scopes component <style> under `[wire:name=…]`). The fix is
- *    centralized in app.css and reads daisyUI tokens, so it follows the theme.
+ * Leaflet/Leaflet.Draw/Routing and JalaliDatepicker style themselves with
+ * light-only colors, while the map pages relied on dead `.dark` selectors
+ * (Livewire v4 scopes component <style> under `[wire:name=…]`). The fix is
+ * centralized in app.css and reads daisyUI tokens, so it follows the theme.
  *
  * The tile server is not required: every assertion reads computed styles/DOM.
  */
@@ -48,58 +45,15 @@ async function computed(page: import('@playwright/test').Page, selector: string,
     }, property);
 }
 
-test.describe('calendar theme', () => {
-  test('todo calendar follows dark, light, and runtime toggle', async ({ page }) => {
-    await installThemeHelpers(page);
-    await login(page);
-
-    await page.goto('/todo');
-    await page.waitForLoadState('networkidle');
-    await storeDarkTheme(page);
-    await page.waitForFunction(() => !!(window as unknown as Record<string, unknown>).calendarInstance);
-
-    const calendar = page.locator('#calendar');
-    await expect(calendar).toHaveAttribute('data-color-scheme', 'dark');
-
-    const dark = {
-      attr: await calendar.getAttribute('data-color-scheme'),
-      bg: await computed(page, '#calendar', '--fc-classic-background'),
-      fg: await computed(page, '#calendar', '--fc-classic-foreground'),
-      buttonBg: await computed(page, '#calendar button', 'backgroundColor'),
-    };
-    expect(dark.bg).not.toBe('#ffffff');
-
-    // Runtime switch: the header toggle goes dark -> light pole without reload.
-    await page.locator('input.theme-controller').first().click({ force: true });
-    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('class'))).not.toContain('dark');
-    await expect(calendar).toHaveAttribute('data-color-scheme', 'light');
-
-    const light = {
-      bg: await computed(page, '#calendar', '--fc-classic-background'),
-      fg: await computed(page, '#calendar', '--fc-classic-foreground'),
-      buttonBg: await computed(page, '#calendar button', 'backgroundColor'),
-    };
-    expect(light.bg).not.toBe(dark.bg);
-    expect(light.fg).not.toBe(dark.fg);
-    // v7 keeps its brand button palette in both schemes; the gate is the
-    // neutral surface/foreground switch plus readable button text.
-    expect(light.buttonBg).toBe(dark.buttonBg);
-
-    // Toggle back to the dark pole: the live instance syncs again.
-    await page.locator('input.theme-controller').first().click({ force: true });
-    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('class'))).toContain('dark');
-    await expect(calendar).toHaveAttribute('data-color-scheme', 'dark');
-  });
-
+test.describe('datepicker theme', () => {
   test('jalali datepicker uses theme tokens in light and dark', async ({ page }) => {
     await installThemeHelpers(page);
     await login(page);
 
-    await page.goto('/todo');
+    await page.goto('/activity-log');
     await page.waitForLoadState('networkidle');
     await storeLightTheme(page);
 
-    await page.getByRole('button', { name: 'تسک جدید' }).click();
     await page.locator('input[data-jdp]').first().click();
     await expect(page.locator('jdp-container')).toBeVisible();
 
@@ -120,16 +74,11 @@ test.describe('calendar theme', () => {
 });
 
 test.describe('fresh OS-dark visit (empty storage)', () => {
-  test('boots calendar dark and the unit map dark without a stored theme', async ({ browser }) => {
+  test('boots the unit map dark without a stored theme', async ({ browser }) => {
     const context = await browser.newContext({ colorScheme: 'dark', viewport: VIEWPORT });
     const page = await context.newPage();
 
     await login(page);
-
-    await page.goto('/todo');
-    await page.waitForLoadState('networkidle');
-    await page.waitForFunction(() => !!(window as unknown as Record<string, unknown>).calendarInstance);
-    await expect(page.locator('#calendar')).toHaveAttribute('data-color-scheme', 'dark');
 
     // The no-boundary report map renders the shared header theme toggle. With
     // empty storage it still boots dark from the `prefers-color-scheme: dark`

@@ -132,12 +132,9 @@ Acyclic paths are unchanged; do not "restore" the repeat.
 
 ## One Daily Window (issue #736)
 
-report pages — covers **one defined window** and returns **one entry per day in it, including days
-with no rows**. Before this, the same chart meant different things per surface (UI = 30 days, API =
-
-| Surface | Window source | Default |
-|---|---|---|
-| `/reports/todos` | the page's own date-from/date-to picker | 30 days back + 30 forward |
+The advanced persons report covers **one defined window** (its date-from/date-to
+picker, defaulting to the last 30 days) and returns **one entry per day in it,
+including days with no rows**.
 
 - `App\Services\DailySeries` owns the shape. It materialises the window with `generate_series`
   and **left-joins the caller's own aggregate query** — it fills gaps in an already-filtered query
@@ -145,14 +142,15 @@ with no rows**. Before this, the same chart meant different things per surface (
   `between()` **keeps the picked range** (clamped to `MAX_DAYS`) rather than only its length —
   discarding it charted the wrong axis and dropped the picked rows (#866); `lastDays()` fills the
   same two fields from `now()`.
-- `?days=abc` falls back to 30 (a sloppy value still renders a chart); `?days=0`, `?days=-5` and
-  `?days=5000` return **422** (`App\Rules\ReportDays`).
+- `App\Rules\ReportDays` still pins the day-window validation contract
+  (non-numeric falls back to 30; `0`/negative/above-cap are 422) for any
+  future `?days=` surface; no current endpoint takes the parameter.
 - Output days are Jalali `Y/m/d`, ascending, oldest first. The dashboard chart labels are `m/d`.
 - Jalali **formatting** has one home: `App\Support\JalaliDateFormatter::format($date, $format, $empty)`; `App\Support\JalaliDateRange` stays the parse home. Do not spell `Jalalian::…->format()` inline (#1840).
 - The window is part of the **cache key** (`remember(..., extra: ['days' => $days])`) — a chart
   cached for 30 days must not be served to a client that asked for 7.
-- **Not** read from `daily_reports`: it is written by `reports:generate-daily` at 06:00, so it is
-  always a day behind, and a failed schedule becomes an invisible hole in the chart.
+- Computed live from the caller's query, never from a pre-generated daily snapshot:
+  a snapshot is always a day behind, and a failed schedule becomes an invisible hole in the chart.
 
 ---
 
@@ -216,7 +214,7 @@ rules (Leaflet invert, stitch backdrop) are measured in the state a user actuall
 
 - Frequencies: `daily`, `weekly`, `monthly` with configurable interval
 - `calculateNextDue()` uses `CarbonInterface` return type
-- `maintenance:generate-due` command creates todos from overdue schedules
+- `maintenance:generate-due` command reports overdue schedules (generation was removed with the task/calendar module in stage 6; the maintenance module itself is removed next)
 - Authorization: `manage_maintenance` permission required
 
 ## Queued Jobs
@@ -227,7 +225,6 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 |---|---|---|---|
 | `ArchiveActivityLogsJob` | 300s | 3 | Deletes activity logs older than N days |
 | `CleanNotificationsJob` | 300s | 3 | Deletes notifications older than N days |
-| `GenerateDailyReportsJob` | 600s | 2 | Runs `GenerateDailyReports` artisan command — **not dispatched by anything** (see the gotcha below); the 06:00 schedule runs the command inline (#1021) |
 | `ImportPersonsJob` | 600s | 1 | Personnel XLSX import on `redis-reports`. Atomic-sheet, one-attempt, one-per-user, durable-run-row contract |
 | `ImportUnitsJob` | 600s | 1 | Units XLSX import on `redis-reports`. Atomic-sheet, one-attempt, one-per-user, durable-run-row contract; a root row still needs the admin ROLE (#1864) |
 
@@ -239,8 +236,6 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 **Person import `n_code` conflict contract (#2024):** a create that loses the `persons_n_code_unique` race between `loadExistingRecords()` and the bulk insert is written with `ON CONFLICT (n_code) DO NOTHING` + `RETURNING n_code`, so only that row is skipped (`skipped++`, one per-row `errors[]` entry with the sheet row number) and the rest of the sheet still commits — never a whole-sheet rollback. The conflict target is explicit: every other unique violation stays loud.
 
 
-> Gotcha: `GenerateDailyReportsJob` has **no dispatch site on purpose** — the 06:00 schedule runs `reports:generate-daily` inline (#1021). The queue pin is **already in place** (#1010, closed by PR #1130): the job carries `#[Connection('redis-reports')]` (`app/Jobs/GenerateDailyReportsJob.php:18`), whose `retry_after` is 660s against its 600s `$timeout`; `install-guid.md` §11 documents the `h-dashboard-queue-reports` worker that consumes the `redis-reports` connection (`queues:reports` list); and `tests/Feature/Jobs/JobsTest.php:285-295` pins the connection invariant (`test_long_running_jobs_pin_the_connection_scoped_to_them`), with the dispatch side at `:246`. What is still unsafe is dispatching it into a deployment running only the default `redis` worker — `queues:reports` would have no consumer. Confirm the reports worker is enabled before wiring `->job(new GenerateDailyReportsJob)` into `bootstrap/app.php`.
-
 > Gotcha: `NotificationService::send()` is the **static** primitive — it creates the in-app notification row and invalidates the recipient's bell cache. `SendNotificationJob` is only the queued per-recipient wrapper around it and has **no static `send()` of its own** (its surface is `__construct` / `handle` / `failed`). Read both before adding a second notification path. Cache invalidation is deferred with `DB::afterCommit` (#2305), so callers may write domain rows and notifications in one transaction and a rollback never bumps the bell version.
 
 > Gotcha: the optional `$dedupeKey` on `NotificationService::send()` is the **event identity, not a content hash** — retries/duplicates of one event pass the same key, different events pass different keys; a second send with the same `(user_id, dedupe_key)` returns the existing row (backed by the `notifications_user_dedupe_key_unique` index). `SendNotificationJob` falls back to `job:{queue uuid}`; comment notifications pass `mention:{comment}`, `reply:{reply}` and `reaction:{comment}:{reactor}:{reaction}` (#2305).
@@ -249,7 +244,7 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 
 ## Scheduler & Console Commands
 
-**Eleven commands plus one queued job** are scheduled in `bootstrap/app.php` via `->withSchedule(...)` — the Laravel 11+ skeleton style (#864, landed by PR #896). The previous home, `app/Console/Kernel.php`, was never bound (`withKernels()` binds the framework's base console kernel), so the schedule silently never ran; that file is deleted — do not recreate it. All app-owned commands take `--dry-run` (plus `--unit` for reports), except `cache:prune-stale` — since #981 it is an audit-only report and takes no options — and `ops:check` (#2333); `sanctum:prune-expired` is Sanctum's command and takes `--hours` (default 24), and `queue:prune-failed` is Laravel's command scheduled with `--hours=168` (7-day retention, #2348):
+**Ten commands** are scheduled in `bootstrap/app.php` via `->withSchedule(...)` — the Laravel 11+ skeleton style (#864, landed by PR #896). The previous home, `app/Console/Kernel.php`, was never bound (`withKernels()` binds the framework's base console kernel), so the schedule silently never ran; that file is deleted — do not recreate it. All app-owned commands take `--dry-run`, except `cache:prune-stale` — since #981 it is an audit-only report and takes no options — and `ops:check` (#2333); `sanctum:prune-expired` is Sanctum's command and takes `--hours` (default 24), and `queue:prune-failed` is Laravel's command scheduled with `--hours=168` (7-day retention, #2348):
 
 | Scheduled item | Schedule |
 |---|---|
@@ -262,7 +257,6 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 | `imports:prune-sheets` | daily 05:15, `->withoutOverlapping(60)` |
 | `sanctum:prune-expired` | daily 05:30, `->withoutOverlapping(60)` |
 | `queue:prune-failed --hours=168` | daily 05:45, `->withoutOverlapping(60)` (#2348) |
-| `reports:generate-daily` | daily 06:00, `->withoutOverlapping()` |
 | `ops:check` | every 5 min, `->withoutOverlapping(5)` (#2333) |
 
 **`activity:prune-null-actor` (#1809) deletes only `user_id IS NULL` rows older than 90 days** — the rows queue/scheduler paths, `logAs(null, …)` on restore and `ON DELETE SET NULL` write. `whereIn('user_id', …)` can never match NULL, so the archive job's window skipped them; scheduling that job org-wide instead would also delete user-owned logs older than 90 days and bypass the policy below. User-owned rows and `data:archive` are untouched, and null-actor rows past 90 days therefore no longer reach `activity_log_archives`. The delete is chunked and idempotent, so the command holds no in-command lock of its own; `withoutOverlapping(120)` is the execution guard.
@@ -271,7 +265,7 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 
 **Scheduled backups (#2056)** — `backup:create` writes a full archive into `storage/app/private/backup/scheduled/` and keeps the newest **14** (`BackupService::SCHEDULED_RETENTION`). Manual downloads keep the old directory and `backup:prune-archives`' `--days=1` leftover sweep; the sweep globs non-recursively, so the two sets can never delete each other. Only a **complete, readable** archive counts toward the fourteen — the exact `backup-{prefix}-{Ymd-His}-{8 random}.zip` name shape plus a `ZipArchive::CHECKCONS` open — because a killed run leaves staged `*.json.part` / `*.zip.part` files with the same `backup-` prefix and a newer mtime, which would otherwise evict a healthy archive. Those leftovers are swept by **age** after a six-hour grace window (`BackupService::LEFTOVER_GRACE_HOURS`, equal to the in-command lock TTL) instead of competing for a retention slot (#2071 review). Every attempt is recorded in `backup_runs` (deliberately **not** in `TableRegistry`); the backup page shows the newest row, and the second consecutive failure notifies admins through `NotificationService::send` with a dedupe key carrying the streak's first failure id, so a success resets the streak and a new streak may notify again. The archives are local only by default; the off-host copy contract below is opt-in through `config/backup.php` (#2270).
 
-**Backup completeness & off-host copy (#2270)** — a full archive covers all **24** registered tables (see `app/Support/Backup/TableRegistry.php`)
+**Backup completeness & off-host copy (#2270)** — a full archive covers all **22** registered tables (see `app/Support/Backup/TableRegistry.php`)
 
 **Backup bookkeeping visibility (#2110)** — since #2082 a failed success-row insert and a failed prune only **log** and exit 0, and the scheduled run's output goes to `/dev/null`, so the log is invisible in practice. The backup page therefore derives the failure from the **disk** (`BackupService::latestScheduledArchive()` / `scheduledArchiveCount()`, read-only, complete archives only): a settled archive older than the **15-minute** grace (`BOOKKEEPING_GRACE_MINUTES`, which covers the window where a run has written its archive but not yet its row) and newer than the newest `backup_runs` row shows «آرشیو ثبت‌نشده», and more than `SCHEDULED_RETENTION` complete archives shows that the prune fell behind. No DB row, no admin notification and no `/up` change — `/up` stays a boot check, and a notification would need the very DB write that just failed. `CreateBackup::recordSuccess()` also calls `report($e)` (a no-op without `SENTRY_LARAVEL_DSN`).
 
@@ -317,7 +311,6 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 
 | Gotcha | Details |
 |---|---|
-| Todo calendar | Must use `@script` block (not inline JS) for wire:navigate compatibility |
 | Person search | 500ms debounce applied — do not remove, causes Livewire update floods |
 | Toast auto-dismiss | Default 5s timeout; `timeout: 0` means never dismiss |
 | `hr/org-node.blade.php` removed | Replaced by `unit/tree-node.blade.php` (issue #704). Tests split: `UnitTreeLivewireTest` (generic tree contract) + `HrOrgChartPageTest` (the HR page embedding it) |

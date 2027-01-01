@@ -13,9 +13,8 @@ namespace App\Support;
  *   (PR 2 — Livewire serves its CSP-safe build via `config('livewire.csp_safe')`,
  *   proven by Gate 1). The one remaining `:style` binding is a CSSOM
  *   assignment, not a style attribute.
- *   - `font-src 'self'` — the `data:` exception was removed in #2081: v7's
- *     FullCalendar ships its CSS as a file and the classic theme has no
- *     `data:` font, so nothing loads one any more. The e2e security walk
+ *   - `font-src 'self'` — the `data:` exception was removed in #2081:
+ *     nothing loads a `data:` font any more. The e2e security walk
  *     (tests/e2e/security/csp.spec.ts) is the zero-violation gate.
  *
  * One nonce per request; connect-src origins come from config('map.*_url'),

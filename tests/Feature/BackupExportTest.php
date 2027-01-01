@@ -317,7 +317,7 @@ test('a failing table read leaves no temp file behind', function () {
         {
             public function tables(): array
             {
-                return ['todos', 'a_table_that_does_not_exist'];
+                return ['notifications', 'a_table_that_does_not_exist'];
             }
         });
 

@@ -39,7 +39,7 @@ use Illuminate\Support\Facades\DB;
  * The involved rows (`unit` and its new `parent`) are then locked `FOR UPDATE`
  * in ascending id order — deterministic, so no ordering inversion — which is
  * the same row-lock pattern `UnitDeletionService::delete()` uses and keeps the
- * move serialized with FK-keyed writers (a person/todo write referencing the
+ * move serialized with FK-keyed writers (a person write referencing the
  * unit blocks until the move commits).
  */
 class UnitReparentService

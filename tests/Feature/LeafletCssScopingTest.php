@@ -46,7 +46,7 @@ class LeafletCssScopingTest extends TestCase
 
     public function test_dashboard_ships_no_page_specific_leaflet_css(): void
     {
-        $result = $this->createUserWithUnit(['map', 'calendar', 'organization']);
+        $result = $this->createUserWithUnit(['map', 'organization']);
         $this->actingAs($result['user']);
 
         $response = $this->get('/dashboard');

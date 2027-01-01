@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Todo;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -16,7 +15,7 @@ return new class extends Component
 
     public string $query = '';
 
-    public array $results = ['todos' => [], 'users' => [], 'units' => []];
+    public array $results = ['users' => [], 'units' => []];
 
     public bool $hasSearched = false;
 
@@ -37,7 +36,7 @@ return new class extends Component
     public function updatedQuery(): void
     {
         if (! $this->hasSearchableQuery()) {
-            $this->results = ['todos' => [], 'users' => [], 'units' => []];
+            $this->results = ['users' => [], 'units' => []];
             $this->hasSearched = false;
 
             return;
@@ -88,11 +87,10 @@ return new class extends Component
         // POST /livewire/update (#892), so updatedQuery()/search() stays
         // reachable from an already-serialized snapshot without this check.
         $canViewUsers = $user->can('manage_users');
-        // #2337: units and todos branches must match the route gates of their
-        // destination pages (`organization`, `calendar`), or non-holders see
-        // results whose only action 403s.
+        // #2337: the units branch must match the route gate of its
+        // destination page (`organization`), or non-holders see results
+        // whose only action 403s.
         $canViewUnits = $user->can('organization');
-        $canViewTodos = $user->can('calendar');
 
         // Issue #897: versioned per-user key. The old
         // global_search:md5(...) key collided across users with identical
@@ -106,51 +104,21 @@ return new class extends Component
             'uid' => $user->id,
             'users' => $canViewUsers,
             'units' => $canViewUnits,
-            'todos' => $canViewTodos,
         ]));
         $cacheKey = $cache->cacheKey('global_search', $scopeHash, $extraHash);
 
-        $this->results = Cache::remember($cacheKey, 30, function () use ($q, $accessibleIds, $user, $userIds, $canViewUsers, $canViewUnits, $canViewTodos) {
+        $this->results = Cache::remember($cacheKey, 30, function () use ($q, $accessibleIds, $userIds, $canViewUsers, $canViewUnits) {
             // Split query into words for multi-word search (e.g. "مهدی عسگری").
             // Issue #1722: "%" and "_" in a word are LIKE metacharacters, not
-            // literal text. Escape ONLY — these columns have no folded copy
-            // (todos), so normalizing the term here would stop a name
-            // stored with an Arabic variant matching the same typed query.
+            // literal text. Escape ONLY — these columns have no folded copy,
+            // so normalizing the term here would stop a name stored with an
+            // Arabic variant matching the same typed query.
             $terms = array_map(
                 fn (string $term): string => self::escapeLikeWildcards($term),
                 preg_split('/\s+/', trim($q), -1, PREG_SPLIT_NO_EMPTY) ?: []
             );
 
             return [
-                // Issue #897: projections, not models — Blade reads only
-                // title/start_at/is_completed.
-                // Issue #917: null-unit contract — the grouped predicate from
-                // getEvents(), written out because PHPStan
-                // cannot resolve a local scope without larastan. The owner
-                // constraint lives INSIDE the group, so no leak; the search
-                // cache key already carries `uid`, so the owner branch cannot
-                // leak to another user through the cache.
-                'todos' => $canViewTodos ? Todo::query()
-                    ->where(function ($scopeQuery) use ($accessibleIds, $user) {
-                        $scopeQuery->whereIn('unit_id', $accessibleIds)
-                            ->orWhere(fn ($ownerQuery) => $ownerQuery->whereNull('unit_id')->where('user_id', $user->id));
-                    })
-                    ->where(function ($query) use ($terms) {
-                        foreach ($terms as $term) {
-                            $query->where('title', 'like', "%{$term}%");
-                        }
-                    })
-                    ->latest()
-                    ->take(10)
-                    ->get(['id', 'title', 'start_at', 'is_completed'])
-                    ->map(fn ($todo) => [
-                        'id' => $todo->id,
-                        'title' => $todo->title,
-                        'start_at' => $todo->start_at?->toDateTimeString(),
-                        'is_completed' => (bool) $todo->is_completed,
-                    ])
-                    ->all() : [],
-
                 // Issue #897: behind manage_users; projection covers only the
                 // person f_name/l_name + semat name Blade renders.
                 'users' => $canViewUsers ? User::with(['person:id,n_code,f_name,l_name,s_id', 'person.semat:id,name'])
@@ -194,8 +162,7 @@ return new class extends Component
 
     public function getTotalCount(): int
     {
-        return count($this->results['todos'])
-            + count($this->results['users'])
+        return count($this->results['users'])
             + count($this->results['units']);
     }
 
@@ -283,36 +250,6 @@ return new class extends Component
                 @endif
                 @endcan
 
-                {{-- کارهای روزانه --}}
-                @can('calendar')
-                @if(count($results['todos']))
-                    <div class="mb-6">
-                        <h3 class="font-bold text-lg mb-3 flex items-center gap-2">
-                            <x-icon name="o-check-circle" class="w-5 h-5" />
-                            کارهای روزانه
-                            <span class="badge badge-sm">{{ count($results['todos']) }}</span>
-                        </h3>
-                        <div class="space-y-2">
-                            @foreach($results['todos'] as $todo)
-                                <a href="/todo"
-                                   wire:navigate
-                                   class="flex items-center gap-3 p-3 rounded-lg bg-base-200 hover:bg-base-300 transition">
-                                    <x-icon name="o-calendar" class="w-5 h-5 text-primary" />
-                                    <div class="flex-1">
-                                        <div class="font-medium">{{ $todo['title'] }}</div>
-                                        <div class="text-xs text-base-content/50">
-                                            شروع: {{ jdate($todo['start_at'])->format('Y/m/d') }}
-                                        </div>
-                                    </div>
-                                    @if($todo['is_completed'])
-                                        <x-icon name="o-check-badge" class="w-5 h-5 text-success" />
-                                    @endif
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-                @endcan
             @else
                 <div class="text-center py-12">
                     <x-icon name="o-magnifying-glass" class="w-16 h-16 mx-auto text-base-content/20 mb-4" />
@@ -323,7 +260,7 @@ return new class extends Component
         @else
             <div class="text-center py-12">
                 <x-icon name="o-magnifying-glass-circle" class="w-16 h-16 mx-auto text-base-content/20 mb-4" />
-                <p class="text-lg text-base-content/50">جستجو در کاربران، واحدها و کارهای روزانه</p>
+                <p class="text-lg text-base-content/50">جستجو در کاربران و واحدها</p>
                 <p class="text-sm text-base-content/30 mt-2">حداقل ۲ کاراکتر تایپ کنید</p>
             </div>
         @endif

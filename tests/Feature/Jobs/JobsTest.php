@@ -4,9 +4,7 @@ namespace Tests\Feature\Jobs;
 
 use App\Jobs\ArchiveActivityLogsJob;
 use App\Jobs\CleanNotificationsJob;
-use App\Jobs\GenerateDailyReportsJob;
 use App\Jobs\SendNotificationJob;
-use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Bus\Dispatcher;
@@ -432,60 +430,34 @@ class JobsTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['description' => 'System recent log']);
     }
 
-    public function test_generate_daily_reports_job_creates_reports_without_authenticated_user(): void
-    {
-        Session::flush();
-        Unit::factory()->count(2)->create();
-
-        $this->assertNull(auth()->user(), 'Precondition: no authenticated user.');
-
-        (new GenerateDailyReportsJob)->handle();
-
-        $this->assertDatabaseCount('daily_reports', 2);
-    }
-
-    // ── GenerateDailyReportsJob ───────────────────────────────────────
-
-    public function test_generate_daily_reports_job_is_dispatched(): void
-    {
-        Queue::fake();
-
-        GenerateDailyReportsJob::dispatch();
-
-        Queue::assertPushed(GenerateDailyReportsJob::class);
-    }
-
     // ── Job properties ────────────────────────────────────────────────
 
     public function test_jobs_implement_should_queue(): void
     {
         $this->assertInstanceOf(ShouldQueue::class, new ArchiveActivityLogsJob);
         $this->assertInstanceOf(ShouldQueue::class, new CleanNotificationsJob);
-        $this->assertInstanceOf(ShouldQueue::class, new GenerateDailyReportsJob);
     }
 
     public function test_jobs_have_retry_configured(): void
     {
         $this->assertGreaterThan(0, (new ArchiveActivityLogsJob)->tries);
         $this->assertGreaterThan(0, (new CleanNotificationsJob)->tries);
-        $this->assertGreaterThan(0, (new GenerateDailyReportsJob)->tries);
     }
 
     // ── Queue connection pinning (#1010) ──────────────────────────────
 
     /**
-     * The three jobs whose `$timeout` (300s/600s) is far above the 90 seconds
+     * The two jobs whose `$timeout` (300s/600s) is far above the 90 seconds
      * the default `redis` connection reserves a job for, paired with the
      * connection scoped to them in `config/queue.php`.
      *
-     * @return array<class-string, array{0: ArchiveActivityLogsJob|CleanNotificationsJob|GenerateDailyReportsJob, 1: string}>
+     * @return array<class-string, array{0: ArchiveActivityLogsJob|CleanNotificationsJob, 1: string}>
      */
     private function longRunningJobs(): array
     {
         return [
             ArchiveActivityLogsJob::class => [new ArchiveActivityLogsJob(90), 'redis-maintenance'],
             CleanNotificationsJob::class => [new CleanNotificationsJob(7), 'redis-maintenance'],
-            GenerateDailyReportsJob::class => [new GenerateDailyReportsJob, 'redis-reports'],
         ];
     }
 
@@ -504,7 +476,7 @@ class JobsTest extends TestCase
      * `retry_after` is the reservation window, not a retry delay: when it closes
      * while the first attempt is still running, a second worker reserves the
      * same job and the work runs twice concurrently — the retention jobs delete
-     * rows and the reports job writes them. Strictly-greater is the invariant;
+     * rows. Strictly-greater is the invariant;
      * equality is already too late, because the reservation starts before the
      * work does (#1010).
      */
@@ -543,7 +515,7 @@ class JobsTest extends TestCase
         }
 
         $this->assertSame(
-            ['redis-maintenance', 'redis-maintenance', 'redis-reports'],
+            ['redis-maintenance', 'redis-maintenance'],
             $resolvedConnections
         );
     }

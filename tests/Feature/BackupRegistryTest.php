@@ -14,12 +14,12 @@ uses(TestCase::class, RefreshDatabase::class);
  * against a hand-written list — the graph is built from information_schema so
  * later alter-migrations cannot drift away from it.
  */
-test('registry holds exactly the 24 backed up tables', function () {
+test('registry holds exactly the 22 backed up tables', function () {
     $tables = app(TableRegistry::class)->tables();
 
-    expect($tables)->toHaveCount(24);
+    expect($tables)->toHaveCount(22);
     expect($tables)->toContain(
-        'users', 'persons', 'units', 'todos', 'notifications', 'maintenance_schedules',
+        'users', 'persons', 'units', 'notifications', 'maintenance_schedules',
         // Spatie authorization contract (#2270)
         'permissions', 'roles', 'model_has_permissions', 'model_has_roles', 'role_has_permissions',
     );
@@ -96,7 +96,7 @@ test('foreign key graph only relates registered tables', function () {
 test('topological order puts parents before children', function () {
     $order = app(TableRegistry::class)->topologicalOrder();
 
-    expect($order)->toHaveCount(24);
+    expect($order)->toHaveCount(22);
 
     $position = fn (string $table) => array_search($table, $order, true);
 
@@ -104,7 +104,7 @@ test('topological order puts parents before children', function () {
     expect($position('units'))->toBeLessThan($position('persons'));
     expect($position('persons'))->toBeLessThan($position('users'));
     expect($position('users'))->toBeLessThan($position('notifications'));
-    expect($position('units'))->toBeLessThan($position('todos'));
+    expect($position('users'))->toBeLessThan($position('activity_logs'));
     expect($position('permissions'))->toBeLessThan($position('model_has_permissions'));
     expect($position('roles'))->toBeLessThan($position('model_has_roles'));
     expect($position('permissions'))->toBeLessThan($position('role_has_permissions'));

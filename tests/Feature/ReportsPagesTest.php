@@ -47,7 +47,6 @@ beforeEach(function () {
 test('report pages render successfully for authenticated user', function () {
     $pages = [
         'reports.units' => '/reports/units',
-        'reports.todos' => '/reports/todos',
         'reports.persons' => '/reports/persons',
         'reports.map-no-boundary' => '/reports/map-no-boundary',
     ];

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Todo;
+use App\Models\Person;
 use App\Models\Unit;
 use App\Traits\HasOrganizationalScope;
 use Database\Seeders\PermissionSeeder;
@@ -33,30 +33,31 @@ class HasOrganizationalScopeTest extends TestCase
 
         $otherUnit = Unit::create(['name' => 'واحد دیگر']);
 
-        $myTodo = Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'وظیفه من']);
-        Todo::factory()->create(['unit_id' => $otherUnit->id, 'title' => 'وظیفه دیگری']);
+        $myPerson = Person::factory()->create(['u_id' => $unit->id]);
+        Person::factory()->create(['u_id' => $otherUnit->id]);
 
         $this->actingAs($user);
-        $todos = Todo::accessible()->get();
+        $persons = Person::accessible(unitColumn: 'u_id')->get();
 
-        $this->assertCount(1, $todos);
-        $this->assertEquals($myTodo->id, $todos->first()->id);
+        // The acting user's own person row is in scope too.
+        $this->assertCount(2, $persons);
+        $this->assertTrue($persons->contains('id', $myPerson->id));
     }
 
-    public function test_accessible_scope_filters_todos_by_unit(): void
+    public function test_accessible_scope_filters_persons_by_unit(): void
     {
         ['user' => $user] = $this->createUserWithUnit();
         $unit = $user->units()->first();
         Session::put('current_unit_id', $unit->id);
 
         $otherUnit = Unit::create(['name' => 'واحد دیگر']);
-        Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'وظیفه من']);
-        Todo::factory()->create(['unit_id' => $otherUnit->id, 'title' => 'وظیفه دیگری']);
+        Person::factory()->create(['u_id' => $unit->id]);
+        Person::factory()->create(['u_id' => $otherUnit->id]);
 
         $this->actingAs($user);
-        $todos = Todo::accessible()->get();
+        $persons = Person::accessible(unitColumn: 'u_id')->get();
 
-        $this->assertCount(1, $todos);
+        $this->assertCount(2, $persons);
     }
 
     public function test_accessible_scope_includes_child_units(): void
@@ -66,13 +67,13 @@ class HasOrganizationalScopeTest extends TestCase
         $childUnit = Unit::create(['name' => 'فرزند', 'parent_id' => $unit->id]);
         Session::put('current_unit_id', $unit->id);
 
-        Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'والد']);
-        Todo::factory()->create(['unit_id' => $childUnit->id, 'title' => 'فرزند']);
+        Person::factory()->create(['u_id' => $unit->id]);
+        Person::factory()->create(['u_id' => $childUnit->id]);
 
         $this->actingAs($user);
-        $todos = Todo::accessible()->get();
+        $persons = Person::accessible(unitColumn: 'u_id')->get();
 
-        $this->assertCount(2, $todos);
+        $this->assertCount(3, $persons);
     }
 
     public function test_accessible_scope_excludes_other_branches(): void
@@ -82,13 +83,13 @@ class HasOrganizationalScopeTest extends TestCase
         $otherUnit = Unit::create(['name' => 'شاخه دیگر']);
         Session::put('current_unit_id', $unit->id);
 
-        Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'واحد من']);
-        Todo::factory()->create(['unit_id' => $otherUnit->id, 'title' => 'واحد دیگر']);
+        Person::factory()->create(['u_id' => $unit->id]);
+        Person::factory()->create(['u_id' => $otherUnit->id]);
 
         $this->actingAs($user);
-        $todos = Todo::accessible()->get();
+        $persons = Person::accessible(unitColumn: 'u_id')->get();
 
-        $this->assertCount(1, $todos);
+        $this->assertCount(2, $persons);
     }
 
     public function test_accessible_scope_with_related_loading(): void
@@ -97,12 +98,12 @@ class HasOrganizationalScopeTest extends TestCase
         $unit = $user->units()->first();
         Session::put('current_unit_id', $unit->id);
 
-        Todo::factory()->create(['unit_id' => $unit->id, 'title' => 'وظیفه']);
+        Person::factory()->create(['u_id' => $unit->id]);
 
         $this->actingAs($user);
-        $todos = Todo::accessible(unitColumn: 'unit_id', withRelated: true)->get();
+        $persons = Person::accessible(unitColumn: 'u_id', withRelated: true)->get();
 
-        $this->assertCount(1, $todos);
-        $this->assertTrue($todos->first()->relationLoaded('unit'));
+        $this->assertCount(2, $persons);
+        $this->assertTrue($persons->first()->relationLoaded('unit'));
     }
 }

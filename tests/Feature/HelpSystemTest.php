@@ -177,7 +177,7 @@ it('maintenance page opens its own help section', function () {
         ->assertSet('showHelpModal', true)
         // Unique to the `maintenance` content file — the page header repeats
         // the section title, so the page's own heading cannot witness this.
-        ->assertSee('سررسید و وظیفهٔ خودکار');
+        ->assertSee('برنامه‌های تکرارشوندهٔ نگهداری');
 });
 
 it('org chart page opens its own help section', function () {
@@ -192,16 +192,6 @@ it('org chart page opens its own help section', function () {
         ->call('$set', 'showHelpModal', true)
         ->assertSet('showHelpModal', true)
         ->assertSee('بج پرسنل');
-});
-
-it('todo page opens its own help section', function () {
-    $user = makePermittedHelpUser('calendar');
-
-    Livewire::actingAs($user)->test('todo.todo')
-        ->assertOk()
-        ->call('$set', 'showHelpModal', true)
-        ->assertSet('showHelpModal', true)
-        ->assertSee('تقویم شمسی');
 });
 
 it('select context page opens its own help section', function () {
@@ -399,7 +389,6 @@ it('maps every rolled-out page to its section', function (string $component, str
     ['maintenance.index', 'maintenance'],
     ['reports.advanced', 'reports'],
     ['reports.persons', 'reports'],
-    ['todo.todo', 'todos'],
     ['tools.tools', 'tools'],
     ['search.index', 'search'],
     ['profile.index', 'profile'],

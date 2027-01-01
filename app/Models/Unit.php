@@ -37,7 +37,6 @@ use Illuminate\Support\Facades\DB;
  * @property-read Region|null $region
  * @property-read static|null $parent
  * @property-read Boundary|null $boundary
- * @property-read \Illuminate\Database\Eloquent\Collection<int, Todo> $todos
  * @property-read \Illuminate\Database\Eloquent\Collection<int, User> $assignedUsers
  * @property-read Pivot $pivot
  * @property Collection<int, static> $childrenRecursive
@@ -544,11 +543,4 @@ class Unit extends Model
         });
     }
 
-    /**
-     * وظایف (todos) مرتبط با این واحد.
-     */
-    public function todos(): HasMany
-    {
-        return $this->hasMany(Todo::class);
-    }
 }
