@@ -203,7 +203,7 @@ test('#1823: deleting a permission revokes role and direct holders, and only the
     $directHolder->givePermissionTo('organization');
 
     $bystander = sanctumRevocationUser($this->unit, '7000000012');
-    $bystander->givePermissionTo('organization');
+    $bystander->givePermissionTo('manage_personnel');
 
     $roleToken = $this->createApiToken($roleHolder, $roleHolder->getApiTokenAbilities());
     $directToken = $this->createApiToken($directHolder, $directHolder->getApiTokenAbilities());
