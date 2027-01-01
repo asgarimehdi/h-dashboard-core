@@ -72,7 +72,6 @@ final class ScopeFailOpenGuardTest extends TestCase
      */
     private const KNOWN_FILES = [
         'app/Http/Controllers/Api/UnitsExportController.php',
-        'resources/views/livewire/maintenance/index.blade.php',
         'resources/views/livewire/reports/advanced.blade.php',
     ];
 

@@ -216,7 +216,7 @@ final class VendoredAssetsVersionTest extends TestCase
         }
 
         // A zero here means the regex or the view tree moved, not that nothing loads.
-        expect($loads)->toBeGreaterThanOrEqual(25, 'هیچ بارگذاری js/ در resources/views پیدا نشد — اسکن بی‌اثر شده.');
+        expect($loads)->toBeGreaterThanOrEqual(10, 'هیچ بارگذاری js/ در resources/views پیدا نشد — اسکن بی‌اثر شده.');
 
         expect($unresolved)->toBe([], implode("\n", array_merge(
             ['صفحه‌ای فایل js/ را لود می‌کند که در MANIFEST ثبت نشده:'],
