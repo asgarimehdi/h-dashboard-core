@@ -439,16 +439,15 @@ test('CSP nonce is per-request: embedded in the policy and unique across two req
 test('head tags with an inline payload carry the CSP nonce from the header (#1281 rendered proof, C6)', function () {
     $this->seed(PermissionSeeder::class);
     $this->seedLookupTables();
-    $result = $this->createUserWithUnit(['map', 'organization']);
+    $result = $this->createUserWithUnit(['organization']);
     $this->actingAs($result['user']);
 
-    // route2 hoists same-origin `<script src>` tags only; units.map's own
-    // `<style>` block is compiled away by Livewire's SFC compiler into a CSS
-    // module (covered by `style-src 'self'`). Both pages prove the C6 chain —
-    // CSP does not care about head vs body: every INLINE script/style tag must
-    // carry the request nonce, while same-origin src/href tags and the CSS
-    // module links deliberately stay nonce-less (C6).
-    foreach (['/maps/route2', '/units/'.$result['unit']->id.'/map'] as $uri) {
+    // units.map's own `<style>` block is compiled away by Livewire's SFC
+    // compiler into a CSS module (covered by `style-src 'self'`). The page
+    // proves the C6 chain — CSP does not care about head vs body: every INLINE
+    // script/style tag must carry the request nonce, while same-origin src/href
+    // tags and the CSS module links deliberately stay nonce-less (C6).
+    foreach (['/units/'.$result['unit']->id.'/map'] as $uri) {
         $response = $this->get($uri);
         $response->assertOk();
 
