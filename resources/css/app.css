@@ -708,6 +708,14 @@ html jdp-container .jdp-time-container .jdp-time select {
     --input-color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
 }
 
+/* Checked primary toggle knob. daisyUI switches --input-color to
+   --color-primary, which on the glassed track (base-100 at 88%) measures
+   1.40:1 in cupcake (light mint on near-white). Keep the knob on base-content
+   there; it measures 15.91:1 against the track. */
+[data-theme="cupcake"] .toggle:checked {
+    --input-color: var(--color-base-content);
+}
+
 /* Glass buttons — keep each variant's color identity (primary=emerald,
    error=red, ...) by glassing the underlying --btn-bg theme var. */
 .btn {
@@ -866,9 +874,11 @@ html jdp-container .jdp-time-container .jdp-time select {
 }
 
 /* help button (x-help:button) — `text-base-content/80` on base-content stays at
-   4.36:1 in valentine; the full-alpha pair measures 5.43. Scoped to the help
+   4.36:1 in valentine and 4.13:1 in luxury (measured on the /units stitch
+   backdrop); the full-alpha pair measures 5.43 / 5.53. Scoped to the help
    button's own utility so no other ghost button changes. */
-[data-theme="valentine"] .btn-ghost.text-base-content\/80 {
+[data-theme="valentine"] .btn-ghost.text-base-content\/80,
+[data-theme="luxury"] .btn-ghost.text-base-content\/80 {
     color: var(--color-base-content) !important;
 }
 

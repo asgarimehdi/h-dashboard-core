@@ -35,7 +35,7 @@ test.describe('reports filter changes cost one request', () => {
     const select = page.locator('select[wire\\:model\\.live="selectedUnitTypeId"]');
     test.skip((await select.locator('option').count()) < 2, 'no unit type options to pick from');
 
-    await select.selectOption('completed');
+    await select.selectOption({ index: 1 });
     await page.waitForTimeout(2500); // let any second request land
 
     expect(LIVE_UPDATES(requests).length, 'one filter change must fire exactly one Livewire update').toBe(1);
