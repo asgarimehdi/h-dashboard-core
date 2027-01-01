@@ -66,6 +66,35 @@ test('geojson accessor uses preloaded boundary attribute without extra query', f
         ->and($geojson)->toContain('MultiPolygon');
 });
 
+test('geojson accessor falls back to the database query when boundary was not selected', function () {
+    $b = makeBoundary();
+
+    // No `boundary` key in the attributes and no loaded relation → the
+    // accessor must query ST_AsGeoJSON for the row by id.
+    $fresh = Boundary::query()->select('id')->findOrFail($b->id);
+
+    expect($fresh->geojson)->not->toBeNull()
+        ->and($fresh->geojson)->toContain('MultiPolygon');
+});
+
+test('geojson accessor reads a preloaded boundary even when no row matches its id', function () {
+    $b = makeBoundary();
+    $raw = DB::table('boundaries')->where('id', $b->id)
+        ->selectRaw('ST_AsEWKB(boundary) as boundary')->value('boundary');
+    $hex = bin2hex(is_resource($raw) ? stream_get_contents($raw) : $raw);
+
+    // The id is absent from the table, so only the preloaded attribute can
+    // produce geometry; falling through to the DB query would return null.
+    $model = new Boundary;
+    $model->setRawAttributes([
+        'id' => 999999,
+        'boundary' => $hex,
+    ]);
+
+    expect($model->geojson)->not->toBeNull()
+        ->and($model->geojson)->toContain('MultiPolygon');
+});
+
 test('geojson returns null when boundary geometry is missing', function () {
     // Model instance carrying no geometry at all.
     $empty = new Boundary;
@@ -87,6 +116,14 @@ test('geojson returns null when boundary attribute key is present but empty', fu
     $empty2->setRawAttributes(['id' => 1, 'boundary' => '']);
 
     expect($empty2->geojson)->toBeNull();
+
+    // Even when the row exists and has geometry, an explicitly empty
+    // preloaded boundary must not fall through to the DB query.
+    $b = makeBoundary();
+    $present = new Boundary;
+    $present->setRawAttributes(['id' => $b->id, 'boundary' => '']);
+
+    expect($present->geojson)->toBeNull();
 });
 
 // #1023: the map/UI contract is a BARE geometry (no Feature wrapper). A

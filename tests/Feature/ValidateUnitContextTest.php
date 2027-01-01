@@ -25,6 +25,47 @@ beforeEach(function () {
     $this->seedLookupTables();
 });
 
+test('validate unit context passes guests through untouched', function () {
+    $request = Request::create('/dashboard', 'GET');
+    $request->setUserResolver(fn () => null);
+    Session::forget('current_unit_id');
+    Session::forget('current_unit_name');
+
+    $reached = false;
+    $middleware = new ValidateUnitContext;
+    $response = $middleware->handle($request, function () use (&$reached) {
+        $reached = true;
+
+        return response('guest', 200);
+    });
+
+    expect($reached)->toBeTrue();
+    expect($response->getContent())->toBe('guest');
+    expect(Session::get('current_unit_id'))->toBeNull();
+});
+
+test('validate unit context clears both session keys for an inaccessible unit when the user has multiple units', function () {
+    $ownUnit = Unit::create(['name' => 'واحد تست']);
+    $secondUnit = Unit::create(['name' => 'واحد دوم']);
+    $foreignUnit = Unit::create(['name' => 'واحد بیگانه']);
+    $user = User::factory()->create();
+    $user->units()->attach($ownUnit->id, ['role' => 'responsible', 'is_primary' => true]);
+    $user->units()->attach($secondUnit->id, ['role' => 'staff', 'is_primary' => false]);
+
+    $request = Request::create('/dashboard', 'GET');
+    $request->setUserResolver(fn () => $user);
+    Session::put('current_unit_id', $foreignUnit->id);
+    Session::put('current_unit_name', $foreignUnit->name);
+
+    $middleware = new ValidateUnitContext;
+    $response = $middleware->handle($request, fn ($req) => redirect('/dashboard'));
+
+    expect($response)->toBeInstanceOf(RedirectResponse::class);
+    expect($response->getTargetUrl())->toContain('/select-context');
+    expect(Session::get('current_unit_id'))->toBeNull();
+    expect(Session::get('current_unit_name'))->toBeNull();
+});
+
 test('validate unit context does not resurrect a revoked unit from person', function () {
     $unit = Unit::create(['name' => 'واحد تست']);
     Person::create([
@@ -80,6 +121,28 @@ test('validate unit context redirects to select context when multiple units and 
 
     expect($response)->toBeInstanceOf(RedirectResponse::class);
     expect($response->getTargetUrl())->toContain('/select-context');
+});
+
+test('validate unit context passes through an accessible session unit when the user has multiple units', function () {
+    $unit = Unit::create(['name' => 'واحد تست']);
+    $secondUnit = Unit::create(['name' => 'واحد دوم']);
+    $user = User::factory()->create();
+    $user->units()->attach($unit->id, ['role' => 'responsible', 'is_primary' => true]);
+    $user->units()->attach($secondUnit->id, ['role' => 'staff', 'is_primary' => false]);
+
+    $request = Request::create('/dashboard', 'GET');
+    $request->setUserResolver(fn () => $user);
+    Session::put('current_unit_id', $unit->id);
+    Session::put('current_unit_name', $unit->name);
+
+    $middleware = new ValidateUnitContext;
+    $response = $middleware->handle($request, fn ($req) => redirect('/dashboard'));
+
+    expect($response)->toBeInstanceOf(RedirectResponse::class);
+    expect($response->getTargetUrl())->toContain('/dashboard');
+    expect($response->getTargetUrl())->not->toContain('/select-context');
+    expect(Session::get('current_unit_id'))->toBe($unit->id);
+    expect(Session::get('current_unit_name'))->toBe($unit->name);
 });
 
 test('validate unit context passes through when session unit is accessible', function () {
