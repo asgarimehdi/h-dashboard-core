@@ -6,6 +6,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Testing\TestResponse;
 use Livewire\Features\SupportScriptsAndAssets\SupportScriptsAndAssets;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
@@ -96,6 +97,49 @@ function cspDirectives(string $csp): array
 
 test('Reporting-Endpoints header points at the report endpoint (#742)', function () {
     $this->get('/login')->assertHeader('Reporting-Endpoints', 'csp-endpoint="/csp-report"');
+});
+
+test('freshNonce returns 16 random bytes base64-encoded', function () {
+    $nonce = SecurityHeaders::freshNonce();
+
+    expect($nonce)->toMatch('/\A[A-Za-z0-9+\/]{22}==\z/');
+    $decoded = base64_decode($nonce, true);
+    expect($decoded)->not->toBeFalse();
+    expect(strlen((string) $decoded))->toBe(16);
+    expect(SecurityHeaders::freshNonce())->not->toBe($nonce);
+});
+
+test('middleware defaults to report-only when csp.enforcing is absent from config', function () {
+    config(['csp' => []]);
+
+    $response = $this->get('/login');
+
+    $response->assertHeader('Content-Security-Policy-Report-Only');
+    $response->assertHeaderMissing('Content-Security-Policy');
+});
+
+test('middleware enforces CSP when csp.enforcing is true', function () {
+    config(['csp.enforcing' => true]);
+
+    $response = $this->get('/login');
+
+    $response->assertHeader('Content-Security-Policy');
+    $response->assertHeaderMissing('Content-Security-Policy-Report-Only');
+    expect((string) $response->baseResponse->headers->get('Content-Security-Policy'))
+        ->toContain("'nonce-");
+});
+
+test('handle shares the request nonce with Vite before rendering', function () {
+    Route::middleware('web')->get('/__security-headers/vite-nonce', function () {
+        return response()->json(['nonce' => Vite::cspNonce()]);
+    });
+
+    $response = $this->get('/__security-headers/vite-nonce');
+    $csp = (string) $response->baseResponse->headers->get('Content-Security-Policy-Report-Only');
+    preg_match("/'nonce-([^']+)'/", $csp, $matches);
+
+    expect($matches[1] ?? null)->toBeString();
+    expect($response->json('nonce'))->toBe($matches[1]);
 });
 
 // ── #1767: /csp-report shape + size caps + log-injection hardening ────────
