@@ -2,8 +2,11 @@ import { test, expect, login } from '../shared/fixtures';
 
 /**
  * Dashboard stat cards
- * Asserts: all 7 stat labels are present; numeric values are > 0.
+ * Asserts: all 4 stat labels are present; numeric values are > 0.
  * No exact count matching — values are relative to seeded data.
+ * The ticketing cards were removed with the ticketing module (core
+ * cleanup); the remaining cards are users/persons/units/roles, and the
+ * roles card is gated by `manage_roles` (the seeded login user is admin).
  */
 
 const STAT_TITLES = [
@@ -11,9 +14,6 @@ const STAT_TITLES = [
   'پرسنل',
   'واحدها',
   'نقش‌ها',
-  'کل تیکت‌ها',
-  'تیکت‌های باز',
-  'تیکت‌های تکمیل شده',
 ];
 
 test.describe('dashboard stat cards', () => {
@@ -23,7 +23,7 @@ test.describe('dashboard stat cards', () => {
     await page.waitForLoadState('networkidle');
   });
 
-  test('renders all 7 stat cards', async ({ page }) => {
+  test('renders all 4 stat cards', async ({ page }) => {
     for (const title of STAT_TITLES) {
       await expect(page.locator('body')).toContainText(title);
     }

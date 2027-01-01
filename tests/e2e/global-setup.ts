@@ -9,7 +9,7 @@
  * NOTE: The artisan serve process must be started SEPARATELY before running
  * playwright. This setup only prepares the database and config.
  */
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -49,7 +49,7 @@ export default async function globalSetup() {
 
   // 3. Create dedicated password-mutation user
   console.log(`[global-setup] Creating password-mutation user ${pwdNCode}...`);
-  execSync(`php ${CREATE_PWD_USER} ${pwdNCode} ${process.env.TEST_PASSWORD} "${unitName}"`, {
+  execFileSync('php', [CREATE_PWD_USER, pwdNCode, process.env.TEST_PASSWORD, unitName], {
     cwd: PROJECT_ROOT,
     stdio: 'inherit',
   });

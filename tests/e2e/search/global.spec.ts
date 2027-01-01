@@ -4,9 +4,9 @@ import { test, expect, login, waitForLivewire } from '../shared/fixtures';
  * Global Search
  * Probed DOM facts:
  * - /search: input placeholder "حداقل ۲ کاراکتر وارد کنید..." (wire:model.live.debounce.300ms="query")
- * - Empty state: "جستجو در تیکت‌ها..." + "حداقل ۲ کاراکتر تایپ کنید"
+ * - Empty state: "جستجو در کاربران و واحدها" + "حداقل ۲ کاراکتر تایپ کنید"
  * - <2 CHARACTERS → no search (empty hint remains); ≥2 characters → result
- *   sections (تیکت‌ها / کاربران / واحدها / کارهای روزانه) + "N نتیجه یافت شد"
+ *   sections (کاربران / واحدها) + "N نتیجه یافت شد"
  *   The floor counts characters, not bytes: one Persian letter is 2 bytes
  *   but 1 character (issue #1483).
  * - No results → "نتیجه‌ای یافت نشد"
@@ -20,7 +20,7 @@ test.describe('global search', () => {
   });
 
   test('shows empty state hint', async ({ page }) => {
-    await expect(page.locator('body')).toContainText('جستجو در تیکت‌ها، کاربران، واحدها و کارهای روزانه');
+    await expect(page.locator('body')).toContainText('جستجو در کاربران و واحدها');
     await expect(page.locator('body')).toContainText('حداقل ۲ کاراکتر');
   });
 
@@ -32,7 +32,7 @@ test.describe('global search', () => {
     const singleChar = waitForLivewire(page);
     await input.fill('م');
     await singleChar;
-    await expect(page.locator('body')).toContainText('جستجو در تیکت‌ها، کاربران، واحدها و کارهای روزانه');
+    await expect(page.locator('body')).toContainText('جستجو در کاربران و واحدها');
     await expect(page.locator('body')).not.toContainText('نتیجه یافت شد');
 
     // عسگری is always present in seeded data (مهدی عسگری, the admin), so this

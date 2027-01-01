@@ -75,15 +75,28 @@ async function openRoleEditor(page: Page, roleLabel: string): Promise<Locator> {
   return modal;
 }
 
-async function toggleRolePermission(page: Page, modal: Locator, label: string): Promise<void> {
-  const container = modal.locator('label[x-ref="container"]');
-  await container.click();
-  const input = container.locator('input').first();
+async function toggleRolePermission(
+  modal: Locator,
+  label: string,
+  expectSelected: boolean,
+): Promise<void> {
+  // Click the search input itself, not the container label: the label's
+  // centre can land on a selected chip (whose remove icon would toggle a
+  // different permission) now that the preserved permission set is small.
+  const input = modal.locator('input[x-ref="searchInput"]').first();
+  await input.click();
   await input.fill('');
   await input.pressSequentially(label);
   const option = modal.locator(`[search-value="${label}"]`).first();
   await expect(option).toBeVisible();
   await option.click();
+
+  // `wire:model="permissions"` is deferred (not `.live`), so the pick fires
+  // no Livewire request; the chip is the proof the toggle registered before
+  // the save below submits the deferred value.
+  const chip = modal.locator('.mary-choices-element', { hasText: label });
+  await expect(chip).toHaveCount(expectSelected ? 1 : 0);
+
   // Choices keeps its option list open after a pick; clicking another field
   // inside the modal closes it so the submit button is not covered.
   await modal.locator('input[wire\\:model="name"]').click();
@@ -155,7 +168,7 @@ test.describe('RBAC — role permission revoke is enforced server-side', () => {
       await login(adminPage, fixture.adminNCode, TEST_USER.password);
       await adminPage.goto('/roles');
       let modal = await openRoleEditor(adminPage, fixture.roleLabel);
-      await toggleRolePermission(adminPage, modal, ORGANIZATION_LABEL);
+      await toggleRolePermission(modal, ORGANIZATION_LABEL, true);
       await saveRoleEdit(adminPage, modal, true);
 
       expect(inspectRole(fixture.roleName).permissions.sort()).toEqual(
@@ -171,7 +184,7 @@ test.describe('RBAC — role permission revoke is enforced server-side', () => {
 
       // ── 3. Admin revokes organization through the same UI ──
       modal = await openRoleEditor(adminPage, fixture.roleLabel);
-      await toggleRolePermission(adminPage, modal, ORGANIZATION_LABEL);
+      await toggleRolePermission(modal, ORGANIZATION_LABEL, false);
       await saveRoleEdit(adminPage, modal, false);
 
       expect(inspectRole(fixture.roleName).permissions).toEqual(['op-cache']);

@@ -508,7 +508,7 @@ export async function sweepTheme(page: Page, theme: string, recorder: SweepRecor
 /** Markdown table of every measured cell (published on the issue and PR). */
 export function toMarkdown(rows: Row[]): string {
   const cell = (value: string | number | null | undefined): string =>
-    String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+    String(value ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
   const lines = [
     '| theme | surface | fg | bg | ratio | threshold | method | verdict | note |',

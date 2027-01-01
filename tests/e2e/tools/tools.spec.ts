@@ -3,7 +3,7 @@ import { test, expect, login } from '../shared/fixtures';
 /**
  * Plan 015 — Tools (management utilities)
  * Probed DOM facts:
- * - /tools renders "ابزارهای مدیریتی" with cards: آرشیو تیکت‌ها / پاک‌سازی لاگ‌ها
+ * - /tools renders "ابزارهای مدیریتی" with card: پاک‌سازی لاگ‌ها
  *   (each with confirm-guarded destructive action)
  * These are destructive — assert presence + confirmation guard, do NOT trigger.
  */
@@ -17,7 +17,7 @@ test.describe('tools', () => {
 
   test('renders management tools cards', async ({ page }) => {
     await expect(page.locator('body')).toContainText('ابزارهای مدیریتی');
-    await expect(page.locator('body')).toContainText('آرشیو تیکت‌ها');
+    await expect(page.locator('body')).not.toContainText('آرشیو تیکت‌ها');
     await expect(page.locator('body')).toContainText('پاک‌سازی لاگ‌ها');
     await expect(page.locator('body')).not.toContainText('پاک‌سازی اعلان‌ها');
   });

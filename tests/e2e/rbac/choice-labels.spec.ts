@@ -71,29 +71,32 @@ async function expectChipLabels(root: Locator, expected: string[]): Promise<void
     .toBe(want);
 }
 
-async function pickOption(page: Page, root: Locator, label: string): Promise<void> {
-  await root.locator('label[x-ref="container"]').first().click();
+/**
+ * The roles/users choices bind with plain `wire:model` (deferred, not
+ * `.live`), so picking or removing an option only updates Alpine state and
+ * the deferred `$wire` value — no Livewire request fires until the form is
+ * saved. Awaiting a Livewire response here therefore times out; the visible
+ * chip is the assertion, and persistence is verified through the real save
+ * path (roles test) exactly as before.
+ */
+async function pickOption(root: Locator, label: string): Promise<void> {
   const input = root.locator('input[x-ref="searchInput"]').first();
+  await input.click();
   await input.fill('');
   await input.pressSequentially(label);
 
   const option = root.locator(`[search-value="${label}"]`).first();
   await expect(option).toBeVisible();
-
-  const changed = waitForLivewire(page);
   await option.click();
-  await changed;
 
   await expect(root.locator('.mary-choices-element', { hasText: label })).toBeVisible();
 }
 
-async function removeChip(page: Page, root: Locator, label: string): Promise<void> {
+async function removeChip(root: Locator, label: string): Promise<void> {
   const chip = root.locator('.mary-choices-element', { hasText: label });
   await expect(chip).toHaveCount(1);
 
-  const changed = waitForLivewire(page);
   await chip.locator('svg').click();
-  await changed;
 
   await expect(root.locator('.mary-choices-element', { hasText: label })).toHaveCount(0);
 }
@@ -154,12 +157,12 @@ test.describe('RBAC — selected role/permission labels (#2408)', () => {
     await expectChipLabels(permissions, [fixture.alpha.label, fixture.beta.label]);
 
     // Search still filters options by label, then a newly selected option
-    // renders its own visible label after the Livewire round-trip.
-    await pickOption(page, permissions, fixture.gamma.label);
+    // renders its own visible label (deferred model: no round-trip yet).
+    await pickOption(permissions, fixture.gamma.label);
     await expectChipLabels(permissions, [fixture.alpha.label, fixture.beta.label, fixture.gamma.label]);
 
     await modal.locator('input[wire\\:model="name"]').click();
-    await removeChip(page, permissions, fixture.alpha.label);
+    await removeChip(permissions, fixture.alpha.label);
     await expectChipLabels(permissions, [fixture.beta.label, fixture.gamma.label]);
 
     // Persist the change: the removal of alpha and addition of gamma both save,
@@ -195,13 +198,13 @@ test.describe('RBAC — selected role/permission labels (#2408)', () => {
     await expectChipLabels(roles, [fixture.roleLabel]);
     await expectChipLabels(permissions, [fixture.gamma.label]);
 
-    // Newly selected direct permission shows its label after re-render.
-    await pickOption(page, permissions, fixture.alpha.label);
+    // Newly selected direct permission shows its label immediately.
+    await pickOption(permissions, fixture.alpha.label);
     await expectChipLabels(permissions, [fixture.alpha.label, fixture.gamma.label]);
 
     // Closing the dropdown keeps clicks on the selected chips unobstructed.
     await page.locator('h3', { hasText: 'ویرایش کاربر' }).click();
-    await removeChip(page, permissions, fixture.gamma.label);
+    await removeChip(permissions, fixture.gamma.label);
 
     await expectChipLabels(permissions, [fixture.alpha.label]);
     await expectChipLabels(roles, [fixture.roleLabel]);
