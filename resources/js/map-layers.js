@@ -14,7 +14,6 @@
  * re-runs setup on `livewire:init` / `livewire:navigated`.
  */
 
-
 /** @type {Record<number, string>} */
 const typeIcons = {
   4: '/icons/network.svg',
