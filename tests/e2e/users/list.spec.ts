@@ -85,10 +85,12 @@ test.describe('users list', () => {
   });
 
   test('expand row reveals permissions', async ({ page }) => {
+    // Row expansion is Alpine-only: MaryUI's chevron toggles its entangled
+    // `expanded` selection client-side and the expansion row's `hidden` class
+    // flips locally, so no Livewire request/response is fired on click. The
+    // deferred `wire:model="expanded"` only syncs on the next real update.
     const chevron = page.locator('table tbody tr').first().locator('td').first().locator('svg');
-    const expand = waitForLivewire(page);
     await chevron.click();
-    await expand;
     await expect(page.locator('text=دسترسی‌ها برای').first()).toBeVisible();
   });
 });

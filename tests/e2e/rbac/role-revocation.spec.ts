@@ -190,8 +190,11 @@ test.describe('RBAC — role permission revoke is enforced server-side', () => {
       expect(inspectRole(fixture.roleName).permissions).toEqual(['op-cache']);
 
       // ── 4. Server enforcement in the SAME open tab: next Livewire action 403 ──
+      // The units search input renders `placeholder="جستجو... "` (MaryUI's
+      // x-input appends a trailing space), so match by prefix — the same
+      // selector the users list spec uses.
       const deniedUpdate = waitForLivewire(targetPage);
-      await targetPage.locator('input[placeholder="جستجو..."]').first().fill('revoked');
+      await targetPage.locator('input[placeholder^="جستجو"]').first().fill('revoked');
       const deniedResponse = await deniedUpdate;
       expect(deniedResponse.status()).toBe(403);
 
