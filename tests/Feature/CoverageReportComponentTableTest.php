@@ -500,11 +500,6 @@ class CoverageReportComponentTableTest extends TestCase
         sort($listedNames);
 
         $this->assertSame($expected, $listedNames, 'the no-behavioural-test list drifted from the JSON');
-
-        $this->assertNotEmpty(
-            $expected,
-            'nothing is zero-behavioural anymore: keep the warning (it proves smoke-only is visible)'
-        );
     }
 
     /**

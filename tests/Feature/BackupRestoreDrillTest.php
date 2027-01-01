@@ -176,7 +176,7 @@ test('a full backup restores into a temporary database and path with its rows an
             );
         }
 
-        expect($result['tables'])->toHaveCount(21);
+        expect($result['tables'])->toHaveCount(count($expectedCounts));
         expect($result['rowCount'])->toBe(array_sum($expectedCounts));
 
         $drill = backupRestoreDrillConnection($connection, $database);
