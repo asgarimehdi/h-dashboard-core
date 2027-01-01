@@ -1,13 +1,10 @@
 <?php
 
-use App\Models\Boundary;
 use App\Models\Person;
-use App\Models\Region;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Livewire\Livewire;
@@ -37,7 +34,6 @@ beforeEach(function () {
         'n_code' => '1234567890',
         'password' => Hash::make('password'),
     ]);
-    $this->user->givePermissionTo('map');
 
     // Membership (`user_units`) is the sole source of scope (#1830, owner
     // decision D1=B). The fixture must hold it explicitly instead of leaning
@@ -52,12 +48,6 @@ $guestProtectedRoutes = [
     '/settings' => 'settings.index',
     '/profile' => 'profile.index',
     '/dashboard' => 'dashboard',
-    '/maps/route' => 'maps/route',
-    '/maps/route2' => 'maps/route2',
-    '/maps/unit' => 'maps/unit',
-    '/maps/point' => 'maps/point',
-    '/it/networks' => 'it/networks',
-    '/it/wireless' => 'it/wireless',
 ];
 
 foreach ($guestProtectedRoutes as $route => $component) {
@@ -75,25 +65,6 @@ foreach ($guestProtectedRoutes as $route => $component) {
         }
     });
 }
-
-test('guest is redirected from /maps/county', function () {
-    $this->get('/maps/county')->assertRedirect('/login');
-});
-
-test('authenticated user can load /maps/county', function () {
-    $boundary = Boundary::create([
-        'boundary' => DB::raw("ST_GeomFromText('MULTIPOLYGON(((0 0, 1 0, 1 1, 0 1, 0 0)))', 4326)"),
-    ]);
-    $region = Region::create([
-        'name' => 'شهرستان تست',
-        'type' => 'county',
-        'boundary_id' => $boundary->id,
-    ]);
-    $this->unit->update(['region_id' => $region->id]);
-
-    $this->actingAs($this->user);
-    Livewire::test('maps.county')->assertStatus(200);
-});
 
 test('the root redirects guests to login and authenticated users to the dashboard', function () {
     // Moved here from the deleted tests/Feature/ExampleTest.php (issue #1048):

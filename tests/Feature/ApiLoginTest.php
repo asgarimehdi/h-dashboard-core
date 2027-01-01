@@ -411,9 +411,9 @@ class ApiLoginTest extends TestCase
         $this->assertNotContains('notifications:read', $token->abilities);
     }
 
-    public function test_user_with_map_gets_traffic_and_gis_abilities(): void
+    public function test_user_with_organization_gets_gis_ability(): void
     {
-        ['user' => $user] = $this->createUserWithUnit(['map']);
+        ['user' => $user] = $this->createUserWithUnit(['organization']);
 
         $response = $this->postJson('/api/login', [
             'n_code' => $user->n_code,
@@ -425,7 +425,7 @@ class ApiLoginTest extends TestCase
         $token = $user->tokens()->latest()->first();
 
         $this->assertNotNull($token);
-        $this->assertContains('traffic:read', $token->abilities);
+        $this->assertContains('units:read', $token->abilities);
         $this->assertContains('gis:read', $token->abilities);
         $this->assertNotContains('notifications:read', $token->abilities);
     }

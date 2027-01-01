@@ -203,10 +203,12 @@ test('saving a population bumps the gis namespace', function () {
         ->call('saveUnit')
         ->assertHasNoErrors();
 
-    expect($cache->getVersion('gis'))->toBeGreaterThan($before);
+    // One bump from the unit save's hierarchy invalidation (AccessService::clearAllCaches),
+    // one extra from the changed population write.
+    expect($cache->getVersion('gis'))->toBe($before + 2);
 });
 
-test('an unchanged population does not bump the gis namespace', function () {
+test('an unchanged population adds no extra gis bump beyond the unit save', function () {
     ['user' => $user, 'unit' => $parent] = populationActor();
     $this->actingAs($user);
 
@@ -222,7 +224,9 @@ test('an unchanged population does not bump the gis namespace', function () {
         ->call('saveUnit')
         ->assertHasNoErrors();
 
-    expect($cache->getVersion('gis'))->toBe($before);
+    // The unit save itself always bumps `gis` via clearAllCaches; the unchanged
+    // population write must not add a second bump.
+    expect($cache->getVersion('gis'))->toBe($before + 1);
 });
 
 test('saveUnit still requires organization when a population is submitted', function () {

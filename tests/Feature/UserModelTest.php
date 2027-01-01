@@ -205,9 +205,9 @@ class UserModelTest extends TestCase
     {
         ['user' => $user] = $this->createUserWithPerson();
 
-        $user->givePermissionTo('map');
+        $user->givePermissionTo('organization');
 
-        $this->assertTrue($user->can('map'));
+        $this->assertTrue($user->can('organization'));
     }
 
     // --- Settings cast ---

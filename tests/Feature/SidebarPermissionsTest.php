@@ -206,15 +206,17 @@ class SidebarPermissionsTest extends TestCase
     public function test_merged_tools_group_keeps_each_items_gate(): void
     {
         $cases = [
-            'فقط manage_users' => [['manage_users'], ['/tools' => true]],
-            'فقط op-cache' => [['op-cache'], ['/tools' => false]],
-            'هر دو' => [['manage_users', 'op-cache'], ['/tools' => true]],
-            'هیچ‌کدام' => [[], ['/tools' => false]],
+            'فقط manage_users' => [['manage_users'], 'testing', ['/tools' => true], true],
+            // `/op` only exists in local environments, so in testing the group has
+            // no visible child and stays hidden (MaryUI suppresses an empty submenu).
+            'فقط op-cache' => [['op-cache'], 'testing', ['/tools' => false], false],
+            'فقط op-cache (local)' => [['op-cache'], 'local', ['/tools' => false, '/op' => true], true],
+            'هر دو' => [['manage_users', 'op-cache'], 'testing', ['/tools' => true], true],
+            'هیچ‌کدام' => [[], 'testing', ['/tools' => false], false],
         ];
 
-        foreach ($cases as $label => [$permissions, $expected]) {
-            $html = $this->sidebarFor($permissions);
-            $groupExpected = $permissions !== [];
+        foreach ($cases as $label => [$permissions, $env, $expected, $groupExpected]) {
+            $html = $this->sidebarFor($permissions, $env);
 
             $this->assertSame($groupExpected, str_contains($html, 'ابزارهای مدیریتی'),
                 "دیده‌شدن گروه «ابزارهای مدیریتی» برای «{$label}» اشتباه است.");

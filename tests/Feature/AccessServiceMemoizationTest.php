@@ -153,9 +153,10 @@ class AccessServiceMemoizationTest extends TestCase
         // signal. It is a new consumer, not a second access resolution —
         // `resolutions` stays 1. Reusing AccessService's last version would
         // couple the layout to that service's internals to save one cache hit,
-        // so the read is intentional and the total moves 10 -> 11.
+        // so the read is intentional. After removing ticketing/todo/disease
+        // widgets the dashboard has fewer scope consumers; the total is 7.
         $this->assertSame(1, $this->resolutions(), $this->report('one /dashboard render'));
-        $this->assertSame(11, $this->accessCacheReads(), $this->report('one /dashboard render'));
+        $this->assertSame(7, $this->accessCacheReads(), $this->report('one /dashboard render'));
     }
 
     /**

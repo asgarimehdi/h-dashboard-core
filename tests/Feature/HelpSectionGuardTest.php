@@ -8,14 +8,14 @@ use Tests\TestCase;
 /**
  * Issue #1537 — pin every help call site to the section it actually documents.
  *
- * The modal renders all 20 content bodies into the open response (#1166), so a
+ * The modal renders all 19 content bodies into the open response (#1166), so a
  * Pest `assertSee` on the modal body cannot tell which section is active. What
  * *is* per-section is the wrapper's `data-section` (modal.blade.php:13), which
  * comes from the `section` prop of the `<x-help:modal>` call site. Before #1537
  * 24 of 25 pages omitted that prop and relied on the `help-open` event and a
  * `'dashboard'` fallback; the copy stayed right only by accident of ordering.
  *
- * This is a static scan, not a render test: rendering 20 pages for this fact
+ * This is a static scan, not a render test: rendering 19 pages for this fact
  * was rejected. `help-modal.spec.ts` test 3 stays the behavioural witness.
  *
  * Comments are stripped before matching because one view quotes the tag in
@@ -38,8 +38,8 @@ final class HelpSectionGuardTest extends TestCase
 
     private const SECTION_ATTR = '/\bsection\s*=\s*["\']([^"\']*)["\']/';
 
-    /** The registry must hold exactly 20 sections. */
-    private const CONTENT_SECTIONS = 20;
+    /** The registry must hold exactly 19 sections. */
+    private const CONTENT_SECTIONS = 19;
 
     /**
      * A1 — no `<x-help:modal>` call site may fall back to a guessed section.

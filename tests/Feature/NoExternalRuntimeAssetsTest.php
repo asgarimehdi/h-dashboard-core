@@ -286,8 +286,8 @@ final class NoExternalRuntimeAssetsTest extends TestCase
         $rows = $this->offlineTableRows();
 
         expect(count($rows))->toBeGreaterThanOrEqual(
-            18,
-            'جدول «Browser runtime loads» در docs/agents/offline.md پیدا نشد یا کمتر از ۱۸ ردیف دارد — بازچینش مستند، allowlist را بی‌صدا حذف کرده است.',
+            14,
+            'جدول «Browser runtime loads» در docs/agents/offline.md پیدا نشد یا کمتر از ۱۴ ردیف دارد — بازچینش مستند، allowlist را بی‌صدا حذف کرده است.',
         );
 
         $missing = [];
