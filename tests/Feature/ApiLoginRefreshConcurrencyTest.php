@@ -45,7 +45,7 @@ class ApiLoginRefreshConcurrencyTest extends TestCase
      * database would turn login/refresh into a 500. Only the rows this test
      * creates are removed in `finally`.
      */
-    private const PERMISSIONS = ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'];
+    private const PERMISSIONS = ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'];
 
     /**
      * The fixture starts below the cap (one refreshable token), so login's

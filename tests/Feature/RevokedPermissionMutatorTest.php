@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Estekhdam;
-use App\Models\MaintenanceSchedule;
 use App\Models\Radif;
 use App\Models\Semat;
 use App\Models\Tahsil;
@@ -17,8 +16,7 @@ use Tests\TestCase;
 
 /**
  * Issue #975 — the #892 remainder. Livewire components are gated by a
- * route middleware (`role_or_permission:manage_maintenance`, `organization`,
- * `kargozini`) that runs exactly once, on the page load.
+ * route middleware (`organization`, `kargozini`) that runs exactly once, on the page load.
  *
  * Livewire serves every follow-up action from `POST /livewire/update`, which
  * is NOT the route the tab was opened on, and `PersistentMiddleware` re-runs a
@@ -93,31 +91,6 @@ beforeEach(function () {
 });
 
 /**
- * Mount `maintenance.index` while the actor still holds
- * `manage_maintenance`, run `$seed` against the already-mounted component,
- * then revoke — reproducing an open tab whose permission was revoked
- * mid-session, mid-edit.
- *
- * @param  (callable(User, Unit, mixed): void)|null  $seed
- */
-function revokedMaintenanceTab(?Closure $seed = null): array
-{
-    ['user' => $user, 'unit' => $unit] = test()->createUserWithUnit(['manage_maintenance']);
-    test()->actingAs($user);
-
-    $component = Livewire::test('maintenance.index')->assertStatus(200);
-
-    if ($seed) {
-        $seed($user, $unit, $component);
-    }
-
-    $user->revokePermissionTo('manage_maintenance');
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-    return [$user, $unit, $component];
-}
-
-/**
  * Same shape for `units.index` (gated by `organization`).
  *
  * @param  (callable(User, Unit, mixed): void)|null  $seed
@@ -160,93 +133,6 @@ function revokedKargoziniTab(string $component, ?Closure $seed = null): array
 
     return [$user, $unit, $instance];
 }
-
-/**
- * A maintenance schedule inside the actor's own unit, so every scope check
- * in `maintenance.index` passes once authorization does.
- */
-function scheduleFor(Unit $unit, array $overrides = []): MaintenanceSchedule
-{
-    return MaintenanceSchedule::create(array_merge([
-        'unit_id' => $unit->id,
-        'title' => 'زمان‌بندی-'.fake()->unique()->bothify('####'),
-        'frequency' => 'monthly',
-        'recurrence_interval' => 1,
-    ], $overrides));
-}
-
-// ======================================================================
-// maintenance.index — mutators, `manage_maintenance`
-// ======================================================================
-
-test('createSchedule is refused after manage_maintenance is revoked', function () {
-    // Stage the valid form while `manage_maintenance` is still held —
-    // `boot()` refuses the FIRST update after the revoke, so the fields
-    // cannot be set on the already-revoked instance.
-    [, , $component] = revokedMaintenanceTab(function ($user, $unit, $component) {
-        $component
-            ->set('title', 'زمان‌بندی-ممنوع-۹۷۵')
-            ->set('frequency', 'monthly')
-            ->set('recurrenceInterval', 1)
-            ->set('unitId', $unit->id);
-    });
-
-    $component->call('createSchedule')->assertForbidden();
-
-    $this->assertDatabaseMissing('maintenance_schedules', ['title' => 'زمان‌بندی-ممنوع-۹۷۵']);
-});
-
-test('updateSchedule is refused after manage_maintenance is revoked', function () {
-    [, , $component] = revokedMaintenanceTab(function ($user, $unit, $component) {
-        $this->schedule = scheduleFor($unit, ['title' => 'زمان‌بندی-اصلی-۹۷۵']);
-        // Populate the edit form while the permission is still held, so the
-        // only thing the update call can be refused by is authorization.
-        $component->call('editSchedule', $this->schedule->id)->assertStatus(200);
-        $component->set('title', 'زمان‌بندی-دزدیده-۹۷۵');
-    });
-
-    $component->call('updateSchedule')->assertForbidden();
-
-    $this->assertDatabaseHas('maintenance_schedules', ['id' => $this->schedule->id, 'title' => 'زمان‌بندی-اصلی-۹۷۵']);
-});
-
-test('delete schedule is refused with 403 after manage_maintenance is revoked', function () {
-    [, , $component] = revokedMaintenanceTab(function ($user, $unit) {
-        $this->schedule = scheduleFor($unit, ['title' => 'زمان‌بندی-حذف-۹۷۵']);
-    });
-
-    $component->call('delete', $this->schedule->id)->assertForbidden();
-
-    $this->assertDatabaseHas('maintenance_schedules', ['id' => $this->schedule->id]);
-});
-
-test('editSchedule is refused after manage_maintenance is revoked', function () {
-    [, , $component] = revokedMaintenanceTab(function ($user, $unit) {
-        $this->schedule = scheduleFor($unit, ['title' => 'زمان‌بندی-خصوصی-۹۷۵']);
-    });
-
-    $component->call('editSchedule', $this->schedule->id)->assertForbidden();
-
-    $this->assertNull($component->get('editingId'));
-});
-
-test('startCreate is refused after manage_maintenance is revoked', function () {
-    [, , $component] = revokedMaintenanceTab();
-
-    $component->call('startCreate')->assertForbidden();
-
-    $this->assertFalse((bool) $component->get('showForm'));
-});
-
-test('cancelEdit is refused after manage_maintenance is revoked', function () {
-    [, , $component] = revokedMaintenanceTab(function ($user, $unit, $component) {
-        $component->set('title', 'زمان‌بندی-در-حال-ویرایش-۹۷۵');
-    });
-
-    $component->call('cancelEdit')->assertForbidden();
-
-    $this->assertSame('زمان‌بندی-در-حال-ویرایش-۹۷۵', $component->get('title'));
-});
 
 // ======================================================================
 // units.index — four mutators, `organization`
@@ -373,18 +259,15 @@ test('edit on the lookup page is refused after kargozini is revoked', function (
 // ======================================================================
 
 test('a fresh load still 403s while revoked', function () {
-    // Control for the two page groups above: the route gate is unchanged, this
+    // Control for the page groups above: the route gate is unchanged, this
     // fix is about mutators on an ALREADY-mounted component.
-    ['user' => $user] = $this->createUserWithUnit(['manage_maintenance', 'organization']);
+    ['user' => $user] = $this->createUserWithUnit(['organization']);
     $this->actingAs($user);
-    $this->get('/maintenance')->assertStatus(200);
     $this->get('/units')->assertStatus(200);
 
-    $user->revokePermissionTo('manage_maintenance');
     $user->revokePermissionTo('organization');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    $this->get('/maintenance')->assertStatus(403);
     $this->get('/units')->assertStatus(403);
 });
 
@@ -397,21 +280,6 @@ test('a fresh load still 403s on kargozini while revoked', function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     $this->get('/kargozini/estekhdams')->assertStatus(403);
-});
-
-test('a holder who keeps manage_maintenance can still create a schedule', function () {
-    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_maintenance']);
-    $this->actingAs($user);
-
-    Livewire::test('maintenance.index')
-        ->set('title', 'زمان‌بندی-مجاز-۹۷۵')
-        ->set('frequency', 'monthly')
-        ->set('recurrenceInterval', 1)
-        ->set('unitId', $unit->id)
-        ->call('createSchedule')
-        ->assertStatus(200);
-
-    $this->assertDatabaseHas('maintenance_schedules', ['title' => 'زمان‌بندی-مجاز-۹۷۵', 'unit_id' => $unit->id]);
 });
 
 test('a holder who keeps organization can still create a unit', function () {

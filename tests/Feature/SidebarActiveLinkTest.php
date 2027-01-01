@@ -37,7 +37,7 @@ class SidebarActiveLinkTest extends TestCase
         '/kargozini/tahsils', '/kargozini/semats',
         '/units',
         '/kargozini/persons', '/hr-dashboard', '/hr/org-chart',
-        '/maintenance', '/tools', '/tools/backup',
+        '/tools', '/tools/backup',
         '/reports/units', '/reports/persons',
         '/reports/map-no-boundary',
         '/activity-log', '/users', '/roles',
@@ -55,7 +55,7 @@ class SidebarActiveLinkTest extends TestCase
         // لینک‌ها را در DOM ببیند.
         ['user' => $user] = $this->createUserWithUnit([
             'kargozini', 'organization', 'op-cache',
-            'manage_users', 'manage_roles', 'manage_maintenance',
+            'manage_users', 'manage_roles',
             'view_hr_dashboard', 'manage_personnel', 'manage_org_chart',
         ], 'admin');
 
@@ -96,7 +96,6 @@ class SidebarActiveLinkTest extends TestCase
             '/reports/map-no-boundary' => ['/reports/map-no-boundary', '/reports/map-no-boundary'],
             '/hr-dashboard' => ['/hr-dashboard', '/hr-dashboard'],
             '/hr/org-chart' => ['/hr/org-chart', '/hr/org-chart'],
-            '/maintenance' => ['/maintenance', '/maintenance'],
         ];
     }
 

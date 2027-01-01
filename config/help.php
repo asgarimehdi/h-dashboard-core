@@ -32,7 +32,6 @@ return [
         'search',
         'profile',
         'hr-dashboard',
-        'maintenance',
         'org-chart',
         'select-context',
         'change-password',

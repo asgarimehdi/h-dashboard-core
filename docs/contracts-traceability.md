@@ -62,7 +62,6 @@ The **Classification** column keeps the finer-grained document type/label for co
 | `modules/calendar-planning-and-events-module-v2.7.md` | — (حذف‌شده از core) | منسوخ/جایگزین‌شده | قرارداد هدف | ماژول تقویم در h-dashboard-core نیست (مرحله ۶)؛ سند از مخزن حذف شد. |
 | `modules/dashboard-and-operational-reporting-module-v2.8.md` | `docs/contracts/modules/dashboard-and-operational-reporting-module-v2.8.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/health-cases-and-diseases-module-v2.6.md` | `docs/contracts/modules/health-cases-and-diseases-module-v2.6.md` | هدف معماری آینده | قرارداد هدف | با قواعد PII/GIS فعلی تطبیق داده شود. |
-| `modules/periodic-equipment-maintenance-module-v3.1.md` | `docs/contracts/modules/periodic-equipment-maintenance-module-v3.1.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/personnel-and-persons-module-v2.4.md` | `docs/contracts/modules/personnel-and-persons-module-v2.4.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/reference-data-and-geographic-divisions-v3.0.md` | `docs/contracts/modules/reference-data-and-geographic-divisions-v3.0.md` | هدف معماری آینده | قرارداد هدف | نیازمند تطبیق. |
 | `modules/specialized-module-contract-template-v1.8.md` | `docs/contracts/modules/specialized-module-contract-template-v1.8.md` | معتبر برای نسخه فعلی | معتبر مفهومی (الگوی قرارداد) | الگوی نگارش قرارداد ماژول. |

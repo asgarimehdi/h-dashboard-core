@@ -22,10 +22,6 @@ use Tests\TestCase;
  * `persons.u_id` → NULL, `user_units` → CASCADE.
  * This service is the single place that knows what a delete would destroy, so
  * the Livewire list and the API controller cannot drift apart on it.
- *
- * `maintenance_schedules` is deliberately absent: that half of the same cascade
- * is issue #876, and it is the one table whose guard is not part of #949's
- * approved scope.
  */
 class UnitDeletionServiceTest extends TestCase
 {

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\MaintenanceSchedule;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccessService;
@@ -27,50 +26,32 @@ beforeEach(function () {
 // preserved equivalent: the person n_code uniqueness check is global by
 // design, so there is no scoped duplicate response left to pin.)
 
-test('maintenance create refuses a stale session unit instead of recording it', function () {
-    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit(['manage_maintenance']);
+test('a stale session unit is refused instead of being kept as scope', function () {
+    ['user' => $actor] = $this->createUserWithUnit([]);
     $this->actingAs($actor);
 
-    // The actor holds the unit when the page mounts, then membership is
+    // The actor holds the unit when the session names it, then membership is
     // revoked without a session-epoch bump — the session still names it.
     $staleUnit = Unit::factory()->create();
     $actor->units()->attach($staleUnit->id, ['role' => 'staff', 'is_primary' => false]);
     Session::put('current_unit_id', $staleUnit->id);
     app(AccessService::class)->clearCache($actor);
 
-    $component = Livewire::test('maintenance.index')
-        ->set('title', 'نگهداری جلسه قدیمی')
-        ->set('frequency', 'monthly')
-        ->set('recurrenceInterval', 1)
-        ->set('unitId', $staleUnit->id);
-
     $actor->units()->detach($staleUnit->id);
     app(AccessService::class)->clearCache($actor);
 
-    $component->call('createSchedule');
-
-    expect(MaintenanceSchedule::query()->count())->toBe(0);
-    $this->assertDatabaseMissing('maintenance_schedules', ['unit_id' => $staleUnit->id]);
+    expect(app(AccessService::class)->accessibleUnitIds())->not->toContain($staleUnit->id);
+    expect(Session::get('current_unit_id'))->toBeNull();
 });
 
-test('maintenance create still records the held session unit on the normal path', function () {
-    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit(['manage_maintenance']);
+test('the held session unit stays the scope on the normal path', function () {
+    ['user' => $actor, 'unit' => $actorUnit] = $this->createUserWithUnit([]);
     $this->actingAs($actor);
     Session::put('current_unit_id', $actorUnit->id);
     app(AccessService::class)->clearCache($actor);
 
-    Livewire::test('maintenance.index')
-        ->set('title', 'نگهداری عادی جلسه')
-        ->set('frequency', 'monthly')
-        ->set('recurrenceInterval', 1)
-        ->set('unitId', $actorUnit->id)
-        ->call('createSchedule')
-        ->assertHasNoErrors();
-
-    $this->assertDatabaseHas('maintenance_schedules', [
-        'title' => 'نگهداری عادی جلسه',
-        'unit_id' => $actorUnit->id,
-    ]);
+    expect(app(AccessService::class)->accessibleUnitIds())->toContain($actorUnit->id);
+    expect(Session::get('current_unit_id'))->toBe($actorUnit->id);
 });
 
 // ==================== #2342 F3: import wizard read-after-revoke ====================

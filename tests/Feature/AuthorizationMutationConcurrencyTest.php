@@ -51,7 +51,7 @@ class AuthorizationMutationConcurrencyTest extends TestCase
 
     public function test_role_delete_revokes_a_holder_assigned_while_the_delete_is_in_flight(): void
     {
-        $fixture = $this->seedFixture('maintenancerole2327', 'نگهداری ۲۳۲۷', ['manage_maintenance']);
+        $fixture = $this->seedFixture('personnelrole2327', 'پرسنل ۲۳۲۷', ['manage_personnel']);
 
         $dir = storage_path('framework/testing/auth-mutation-race-'.Str::random(12));
         mkdir($dir, 0777, true);
@@ -140,7 +140,7 @@ class AuthorizationMutationConcurrencyTest extends TestCase
         $fixture = $this->seedFixture(
             'permissionremovalrole2327',
             'حذف مجوز ۲۳۲۷',
-            ['manage_maintenance', 'manage_roles'],
+            ['manage_personnel', 'manage_roles'],
         );
 
         $dir = storage_path('framework/testing/auth-role-update-race-'.Str::random(12));
@@ -200,7 +200,7 @@ class AuthorizationMutationConcurrencyTest extends TestCase
             $role = Role::find($fixture['role']->id);
             $this->assertNotNull($role, 'The role must survive a permission removal.');
             $this->assertFalse(
-                $role->permissions()->where('name', 'manage_maintenance')->exists(),
+                $role->permissions()->where('name', 'manage_personnel')->exists(),
                 'The permission must be removed from the role.',
             );
             $this->assertSame(
@@ -314,7 +314,7 @@ class AuthorizationMutationConcurrencyTest extends TestCase
 
     public function test_user_assignment_waits_for_the_authorization_mutation_lock(): void
     {
-        $fixture = $this->seedFixture('lockedassignrole2327', 'نقش همگام ۲۳۲۷', ['manage_maintenance']);
+        $fixture = $this->seedFixture('lockedassignrole2327', 'نقش همگام ۲۳۲۷', ['manage_personnel']);
 
         $dir = storage_path('framework/testing/auth-assignment-lock-'.Str::random(12));
         mkdir($dir, 0777, true);
@@ -391,10 +391,10 @@ class AuthorizationMutationConcurrencyTest extends TestCase
     {
         $fixture = $this->seedDelegatedFixture(
             ['manage_users', 'manage_roles'],
-            ['manage_maintenance'],
+            ['manage_personnel'],
             '2412user',
         );
-        $fixture['target']->givePermissionTo('manage_maintenance');
+        $fixture['target']->givePermissionTo('manage_personnel');
 
         $dir = storage_path('framework/testing/delegation-user-race-'.Str::random(12));
         mkdir($dir, 0777, true);
@@ -427,7 +427,7 @@ class AuthorizationMutationConcurrencyTest extends TestCase
                 $this->awaitChildWaitingOnLock((int) file_get_contents($pidFile), 'advisory', $process);
 
                 User::query()->findOrFail($fixture['target']->id)
-                    ->revokePermissionTo('manage_maintenance');
+                    ->revokePermissionTo('manage_personnel');
 
                 DB::commit();
             } catch (\Throwable $exception) {
@@ -451,7 +451,7 @@ class AuthorizationMutationConcurrencyTest extends TestCase
 
             $freshTarget = User::findOrFail($fixture['target']->id);
             $this->assertNotContains(
-                'manage_maintenance',
+                'manage_personnel',
                 $freshTarget->getAllPermissions()->pluck('name')->all(),
                 'The removed permission must not be restored above the delegated ceiling.',
             );
@@ -473,10 +473,10 @@ class AuthorizationMutationConcurrencyTest extends TestCase
     {
         $fixture = $this->seedDelegatedFixture(
             ['manage_users', 'manage_roles'],
-            ['manage_maintenance'],
+            ['manage_personnel'],
             '2412noop',
         );
-        $fixture['target']->givePermissionTo('manage_maintenance');
+        $fixture['target']->givePermissionTo('manage_personnel');
 
         try {
             Session::put('current_unit_id', $fixture['unit']->id);
@@ -485,14 +485,14 @@ class AuthorizationMutationConcurrencyTest extends TestCase
             Livewire::actingAs($fixture['admin'])->test('users.index')
                 ->call('edit', $fixture['target']->id)
                 ->set('role_ids', [$fixture['bareRole']->id])
-                ->set('user_permissions', ['manage_maintenance'])
+                ->set('user_permissions', ['manage_personnel'])
                 ->set('unit_ids', [$fixture['unit']->id])
                 ->call('updateUser')
                 ->assertHasNoErrors();
 
             $freshTarget = User::findOrFail($fixture['target']->id);
             $this->assertContains(
-                'manage_maintenance',
+                'manage_personnel',
                 $freshTarget->getAllPermissions()->pluck('name')->all(),
                 'The pre-existing permission above the ceiling must survive an unchanged edit.',
             );
@@ -725,7 +725,7 @@ try {
     $component = Livewire\Livewire::test('users.index')
         ->call('edit', (int) $argv[5])
         ->set('role_ids', [(int) $argv[7]])
-        ->set('user_permissions', ['manage_maintenance'])
+        ->set('user_permissions', ['manage_personnel'])
         ->set('unit_ids', [(int) $argv[6]])
         ->call('updateUser');
 

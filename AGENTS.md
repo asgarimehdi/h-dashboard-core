@@ -10,7 +10,7 @@
 
 ## Project Overview
 
-h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, periodic maintenance, generic notifications, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware inventory, and todos/calendar (stage 6, with the daily-reports chain). Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
+h-dashboard-core is a Laravel 13.x app for authentication/access control, organizational units and hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, generic notifications, shared theme/UI, and backup. Removed and NOT in core: ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware inventory, todos/calendar (stage 6, with the daily-reports chain), and periodic maintenance (stage 7). Built with Livewire 4, MaryUI (DaisyUI), and Alpine.js. Persian-first RTL UI with English translation (`lang/fa` + `lang/en`). Served to the web UI; the same application exposes a Sanctum bearer-token API for token-based clients (no Flutter client currently ships in this repository).
 
 ### Tech Stack
 

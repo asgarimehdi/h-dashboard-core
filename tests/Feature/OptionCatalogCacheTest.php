@@ -8,7 +8,6 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
-use Livewire\Livewire;
 use Tests\Support\Concerns\InteractsWithTestSetup;
 use Tests\TestCase;
 
@@ -18,9 +17,7 @@ beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     $this->seedLookupTables();
 
-    ['user' => $this->actor, 'unit' => $this->actorUnit] = $this->createUserWithUnit([
-        'manage_maintenance',
-    ]);
+    ['user' => $this->actor, 'unit' => $this->actorUnit] = $this->createUserWithUnit([]);
 
     $this->actingAs($this->actor);
 });
@@ -45,26 +42,15 @@ function option_cache_reads(string $sqlPrefix): Closure
     };
 }
 
-test('a warm maintenance search render does not re-read unit options', function () {
+test('a warm unit catalogue does not re-read unit options', function () {
     $reads = option_cache_reads('select "id", "name", "is_active" from "units"');
+    $ids = app(AccessService::class)->accessibleUnitIds();
 
-    $component = Livewire::test('maintenance.index');
+    OptionCatalog::units($ids, false);
     $cold = $reads();
     expect($cold)->toBeGreaterThan(0);
 
-    $component->set('search', 'تعمیر');
-
-    expect($reads())->toBe($cold);
-});
-
-test('a warm maintenance re-render does not re-read unit options', function () {
-    $reads = option_cache_reads('select "id", "name", "is_active" from "units"');
-
-    $component = Livewire::test('maintenance.index');
-    $cold = $reads();
-    expect($cold)->toBeGreaterThan(0);
-
-    $component->call('$refresh');
+    OptionCatalog::units($ids, false);
 
     expect($reads())->toBe($cold);
 });
@@ -83,20 +69,26 @@ test('the active-only unit catalogue excludes an inactive base unit but keeps ac
         ->and($labels)->not->toContain('واحد بیرون ۱۷۶۱');
 });
 
-test('the maintenance unit picker keeps an inactive base unit', function () {
+test('the all-units catalogue keeps an inactive base unit', function () {
     $this->actorUnit->update(['name' => 'واحد خودی ۱۷۶۲', 'is_active' => false]);
 
-    Livewire::test('maintenance.index')
-        ->assertViewHas('unitOptions', fn ($options) => collect($options)->contains('label', 'واحد خودی ۱۷۶۲'));
+    $labels = array_column(OptionCatalog::units([$this->actorUnit->id], false), 'label');
+
+    expect($labels)->toContain('واحد خودی ۱۷۶۲');
 });
 
-test('a unit written after the cache is warm appears on the next maintenance render', function () {
-    $component = Livewire::test('maintenance.index');
+test('a unit written after the cache is warm appears in the next catalogue read', function () {
+    $ids = app(AccessService::class)->accessibleUnitIds();
+    OptionCatalog::units($ids, false);
 
     Unit::create(['name' => 'واحد تازه ۱۷۶۲', 'parent_id' => $this->actorUnit->id]);
 
-    $component->call('$refresh')
-        ->assertViewHas('unitOptions', fn ($options) => collect($options)->contains('label', 'واحد تازه ۱۷۶۲'));
+    $labels = array_column(
+        OptionCatalog::units(app(AccessService::class)->accessibleUnitIds(), false),
+        'label'
+    );
+
+    expect($labels)->toContain('واحد تازه ۱۷۶۲');
 });
 
 test('a unit renamed after the cache is warm appears in the direct catalogue', function () {
@@ -111,25 +103,23 @@ test('a unit renamed after the cache is warm appears in the direct catalogue', f
 });
 
 test('a warmed wide scope never leaks unit options into a narrower scope', function () {
-    ['user' => $wide, 'unit' => $wideUnit] = $this->createUserWithUnit(['manage_maintenance']);
-    ['user' => $narrow, 'unit' => $narrowUnit] = $this->createUserWithUnit(['manage_maintenance']);
+    ['unit' => $wideUnit] = $this->createUserWithUnit([]);
+    ['unit' => $narrowUnit] = $this->createUserWithUnit([]);
 
     $wideUnit->update(['name' => 'واحد گسترده ۱۷۶۱']);
     $narrowUnit->update(['name' => 'واحد محدود ۱۷۶۱']);
 
-    $this->actingAs($wide);
-    Session::put('current_unit_id', $wideUnit->id);
-    Livewire::test('maintenance.index')->assertSee('واحد گسترده ۱۷۶۱');
+    $wideLabels = array_column(OptionCatalog::units([$wideUnit->id], false), 'label');
+    expect($wideLabels)->toContain('واحد گسترده ۱۷۶۱');
 
-    $this->actingAs($narrow);
-    Session::put('current_unit_id', $narrowUnit->id);
-    Livewire::test('maintenance.index')
-        ->assertSee('واحد محدود ۱۷۶۱')
-        ->assertDontSee('واحد گسترده ۱۷۶۱');
+    $narrowLabels = array_column(OptionCatalog::units([$narrowUnit->id], false), 'label');
+    expect($narrowLabels)->toContain('واحد محدود ۱۷۶۱')
+        ->and($narrowLabels)->not->toContain('واحد گسترده ۱۷۶۱');
 });
 
 test('an empty scope does not inherit a warmed wider scope', function () {
-    Livewire::test('maintenance.index')->assertSee($this->actorUnit->name);
+    $warmed = array_column(OptionCatalog::units([$this->actorUnit->id], false), 'label');
+    expect($warmed)->toContain($this->actorUnit->name);
 
     $this->actor->units()->detach();
     $this->actor->person?->update(['u_id' => null]);
@@ -137,9 +127,6 @@ test('an empty scope does not inherit a warmed wider scope', function () {
     app(AccessService::class)->clearCache($this->actor);
 
     expect(OptionCatalog::units([], false))->toBe([]);
-
-    Livewire::test('maintenance.index')
-        ->assertDontSee($this->actorUnit->name);
 });
 
 test('a unit write invalidates the catalogue and the two pickers stay separate', function () {
@@ -172,19 +159,6 @@ test('a warm unit picker does not re-read units on the second call', function ()
     expect($cold)->toBeGreaterThan(0);
 
     OptionCatalog::unitsForPicker($ids);
-    expect($reads())->toBe($cold);
-});
-
-test('a warm maintenance render does not re-read picker rows', function () {
-    $reads = option_cache_reads('select "id", "name", "parent_id", "unit_type_id" from "units"');
-    $ids = app(AccessService::class)->accessibleUnitIds();
-    OptionCatalog::unitsForPicker($ids);
-    $cold = $reads();
-    expect($cold)->toBeGreaterThan(0);
-
-    Livewire::test('maintenance.index')->call('$refresh');
-    OptionCatalog::unitsForPicker($ids);
-
     expect($reads())->toBe($cold);
 });
 

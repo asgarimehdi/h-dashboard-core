@@ -60,7 +60,6 @@ final class ApiAbilities
         'op-cache' => 'Web-only opcache dashboard; no /api route consumes this permission.',
         'manage_users' => 'User administration is web-only; no /api route exposes it.',
         'manage_roles' => 'Role/permission administration is web-only; no /api route exposes it.',
-        'manage_maintenance' => 'Maintenance scheduling is web-only; no /api route consumes this permission.',
     ];
 
     /**

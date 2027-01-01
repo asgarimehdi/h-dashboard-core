@@ -190,11 +190,11 @@ test('createPermission is refused after manage_roles is revoked', function () {
 });
 
 test('updatePermission is refused after manage_roles is revoked', function () {
-    $permission = Permission::findByName('manage_maintenance');
+    $permission = Permission::findByName('manage_users');
 
     [, $component] = revokedPermissionsTab(function ($c) use ($permission) {
         $c->call('editPermission', $permission->id)
-            ->set('name', 'hijacked-maintenance-892')
+            ->set('name', 'hijacked-permission-892')
             ->set('label', 'مجوز تغییریافته');
     });
 
@@ -202,13 +202,13 @@ test('updatePermission is refused after manage_roles is revoked', function () {
 
     $this->assertDatabaseHas('permissions', [
         'id' => $permission->id,
-        'name' => 'manage_maintenance',
+        'name' => 'manage_users',
         'label' => $permission->label,
     ]);
 });
 
 test('editPermission is refused after manage_roles is revoked', function () {
-    $permission = Permission::findByName('manage_maintenance');
+    $permission = Permission::findByName('manage_users');
 
     [, $component] = revokedPermissionsTab();
     $component->call('editPermission', $permission->id)->assertForbidden();
@@ -217,7 +217,7 @@ test('editPermission is refused after manage_roles is revoked', function () {
 });
 
 test('delete permission is refused with 403 after manage_roles is revoked', function () {
-    $permission = Permission::findByName('manage_maintenance');
+    $permission = Permission::findByName('manage_users');
 
     [, $component] = revokedPermissionsTab();
     $component->call('delete', $permission->id)->assertForbidden();
@@ -236,7 +236,7 @@ test('cleanActivities is refused after manage_users is revoked', function () {
         ActivityLog::create([
             'user_id' => $user->id,
             'type' => 'test',
-            'subject_type' => 'maintenance_schedule',
+            'subject_type' => 'unit',
             'subject_id' => 1,
             'description' => 'گزارش قدیمی ۸۹۲',
         ]);
@@ -276,21 +276,20 @@ test('cleanNotifications is refused after manage_users is revoked', function () 
 test('the mutator permission matches the page gate permission', function () {
     // Guards the #812-style mistake of gating a page with a permission other
     // than the one its route checks: roles/permissions are `manage_roles`,
-    // tools is `manage_users`, maintenance is `manage_maintenance`, units is
-    // `organization` and the four lookup tables are `kargozini`.
+    // tools is `manage_users`, units is `organization` and the four lookup
+    // tables are `kargozini`.
     //
     // Not every entry has a `mount()` — the lookup
     // components rely on the route gate alone — so the invariant under test is
     // "every mutator authorizes exactly the permission its route gate
     // requires", which is what a `$this->authorize(...)` call has to name.
     // Spatie answers `false` for an unknown permission name instead of
-    // throwing, so a typo here (`manage_maintenances`) would fail CLOSED and turn
+    // throwing, so a typo here (`manage_userss`) would fail CLOSED and turn
     // a green suite into a locked-out app. This scan is what catches it.
     $source = [
         'resources/views/livewire/roles/index.blade.php' => 'manage_roles',
         'resources/views/livewire/permissions/index.blade.php' => 'manage_roles',
         'resources/views/livewire/tools/tools.blade.php' => 'manage_users',
-        'resources/views/livewire/maintenance/index.blade.php' => 'manage_maintenance',
         'resources/views/livewire/units/index.blade.php' => 'organization',
         'resources/views/livewire/units/map.blade.php' => 'organization',
         'resources/views/livewire/kargozini/estekhdam.blade.php' => 'kargozini',

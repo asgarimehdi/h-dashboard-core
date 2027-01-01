@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\MaintenanceSchedule;
+use App\Models\Semat;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -33,8 +33,8 @@ final class LivewirePerPageClampTest extends TestCase
     /** The trait lives in one file only — no per-component copies. */
     private const TRAIT_PATH = 'app/Traits/ClampsPageSize.php';
 
-    /** 13 preserved components clamp today. */
-    private const EXPECTED_CLAMPED_VIEWS = 13;
+    /** 11 preserved components clamp today. */
+    private const EXPECTED_CLAMPED_VIEWS = 11;
 
     protected function setUp(): void
     {
@@ -57,26 +57,6 @@ final class LivewirePerPageClampTest extends TestCase
             'ceiling boundary' => [100, 100],
             'very large clamps to the ceiling' => [10000, 100],
         ];
-    }
-
-    #[DataProvider('perPageCases')]
-    public function test_maintenance_index_clamps_per_page(int $set, int $expected): void
-    {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_maintenance']);
-        MaintenanceSchedule::create([
-            'unit_id' => $unit->id,
-            'title' => 'زمان‌بندی clamp',
-            'frequency' => 'monthly',
-            'recurrence_interval' => 1,
-        ]);
-
-        Livewire::actingAs($user)
-            ->test('maintenance.index')
-            ->set('perPage', $set)
-            ->assertOk()
-            ->assertSet('perPage', $expected)
-            ->assertViewHas('schedules', fn ($rows) => $rows->perPage() === $expected
-                && $rows->count() <= $expected);
     }
 
     #[DataProvider('perPageCases')]
@@ -109,18 +89,13 @@ final class LivewirePerPageClampTest extends TestCase
 
     public function test_changing_per_page_starts_a_new_result_set(): void
     {
-        ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['manage_maintenance']);
+        ['user' => $user] = $this->createUserWithUnit(['kargozini']);
         foreach (range(1, 3) as $index) {
-            MaintenanceSchedule::create([
-                'unit_id' => $unit->id,
-                'title' => 'زمان‌بندی '.$index,
-                'frequency' => 'monthly',
-                'recurrence_interval' => 1,
-            ]);
+            Semat::create(['name' => 'عنوان '.$index]);
         }
 
         Livewire::actingAs($user)
-            ->test('maintenance.index')
+            ->test('kargozini.semat')
             ->set('perPage', 1)
             ->call('setPage', 2)
             ->assertSet('paginators.page', 2)

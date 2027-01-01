@@ -20,7 +20,7 @@ import { test, expect, login, waitForLivewire } from '../shared/fixtures';
  *   internals, so a passing test means the action really landed.
  * - No `networkidle` on map pages — Leaflet keeps fetching tiles, so the
  *   network never goes idle (see unit-map-boundary.spec.ts).
- * - Mutating tests (maintenance create, units-map save) use
+ * - Mutating tests (units-map save) use
  *   timestamped titles / fresh seeded data; the E2E DB is wiped every run.
  */
 
@@ -110,23 +110,6 @@ test.describe('smoke — main journeys (actions, not just loads)', () => {
     await page.locator('#saveMapBoundaryBtn').click();
     await update;
     await expect(page.locator('.badge', { hasText: 'مرز تعریف شده' })).toBeVisible({ timeout: 15000 });
-  });
-
-  test('maintenance schedule create lands with a success toast', async ({ page }) => {
-    await page.goto('/maintenance');
-    await page.waitForLoadState('networkidle');
-
-    const title = `برنامه اسمک ${Date.now()}`;
-    await page.getByRole('button', { name: 'برنامه نگهداری جدید' }).click();
-    await page.locator('input[wire\\:model="title"]').fill(title);
-    // First real unit option (index 0 is the placeholder).
-    await page.locator('select[wire\\:model="unitId"]').selectOption({ index: 1 });
-
-    const save = waitForLivewire(page);
-    await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
-    await save;
-    await expect(page.locator('.toast').first()).toContainText('ایجاد شد', { timeout: 10000 });
-    await expect(page.locator('body')).toContainText(title);
   });
 
   test('persons report unit filter reacts', async ({ page }) => {

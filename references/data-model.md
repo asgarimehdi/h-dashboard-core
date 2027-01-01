@@ -1,6 +1,6 @@
 # Health Dashboard — Database Schema Reference
 
-> **Status:** core schema reference. Ticketing, disease/patient, Zabbix, hardware and todo/calendar (with daily reports) tables were removed with their modules; the backup registry (`app/Support/Backup/TableRegistry.php`) covers 22 application tables. Column/constraint detail below was verified against a live PostgreSQL instance on 2026-12-12 and cross-checked against `database/migrations/`; re-verify against a fresh `php artisan migrate` from an empty database after schema changes.
+> **Status:** core schema reference. Ticketing, disease/patient, Zabbix, hardware and todo/calendar (with daily reports) and periodic-maintenance tables were removed with their modules; the backup registry (`app/Support/Backup/TableRegistry.php`) covers 21 application tables. Column/constraint detail below was verified against a live PostgreSQL instance on 2026-12-12 and cross-checked against `database/migrations/`; re-verify against a fresh `php artisan migrate` from an empty database after schema changes.
 >
 > **This file is the schema reference.** `AGENTS.md` keeps the one-line rules an agent needs;
 > this file keeps the full data contract. If a migration changes the schema, update this file
@@ -101,8 +101,6 @@ tables are in the backup registry.
 
 
 
-
-**Work management** — `maintenance_schedules`
 
 **Notifications, audit and operations** — `notifications`, `activity_logs`,
 `activity_log_archives`, `backup_runs`, `import_runs`, `scheduler_heartbeats`,
@@ -583,34 +581,6 @@ subtree sum, never an upper-layer row.
 > - The base-type-only rule is an application invariant (`BaseUnitTypes::IDS`), not a database
 >   subtree, so a row on an upper-layer unit would be ignored rather than double-counted.
 
-### 4.3 Work management: maintenance
-
-#### `maintenance_schedules` — recurring maintenance templates
-
-no DB CHECK.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | bigint | no | `nextval(maintenance_schedules_id_seq)` | PK |
-| `unit_id` | bigint | yes | — | FK → `units.id` |
-| `title` | varchar(255) | no | — |  |
-| `frequency` | varchar(255) | no | `'monthly'` |  |
-| `recurrence_interval` | integer | no | `1` |  |
-| `last_generated_at` | timestamp(0) | yes | — |  |
-| `next_due_at` | timestamp(0) | yes | — |  |
-| `created_at` | timestamp(0) | yes | — |  |
-| `updated_at` | timestamp(0) | yes | — |  |
-
-- **Primary key:** (`id`)
-- **Foreign key:** `unit_id` → `units.id` — ON DELETE SET NULL
-- `maint_sched_unit_idx` — btree (unit_id)
-- `maintenance_schedules_next_due_at_index` — btree (next_due_at)
-
-> **Notes**
->
-> - `frequency` is a free string (`daily` / `weekly` / `monthly` in the UI); no CHECK.
-> - `last_generated_at` is the idempotency marker, `next_due_at` is the scheduler's due probe (indexed).
->   deleting history.
 
 ### 4.4 Notifications, audit and operations
 
@@ -1300,7 +1270,6 @@ Because `users` is soft-deleted, the user cascades only fire on a hard delete.
 |---|---|---|
 | `persons` | `persons_u_id_foreign_units` | `units` (`ON UPDATE CASCADE`) |
 | `task_activities` | `ta_tounit_fk`, `ta_touser_fk` | `units`, `users` |
-| `maintenance_schedules` | `maint_sched_unit_fk` | `units` |
 | `activity_logs` | `activity_logs_user_id_foreign` | `users` |
 | `import_runs` | `import_runs_user_id_foreign` | `users` |
 
@@ -1333,7 +1302,6 @@ the application vocabulary — but a team reading the schema needs to know where
 |---|---|---|
 | `user_units.role` | **CHECK**: `responsible, staff` | same two values |
 | `persons.status` | none | `active, inactive, retired`; default `active` |
-| `maintenance_schedules.frequency` | none | `daily, weekly, monthly`; default `monthly` |
 | `backup_runs.status` | none | `success, failure` |
 | `task_activities.action` | none | `forward`, `accept`, `complete`, `reject`, `comment`, … |
 | `activity_logs.type` | none | login/logout and per-module CRUD verbs |

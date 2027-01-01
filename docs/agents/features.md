@@ -208,15 +208,6 @@ asserts each select's options agree with their theme's own `color-scheme`. The s
 rules (Leaflet invert, stitch backdrop) are measured in the state a user actually sees.
 
 
-## Maintenance Schedule
-
-`/maintenance` route — Livewire component `maintenance.index` for CRUD on `MaintenanceSchedule` records. Sits in the **`role_or_permission:manage_maintenance` group**, and each mutating method also calls `$this->authorize('manage_maintenance')` itself.
-
-- Frequencies: `daily`, `weekly`, `monthly` with configurable interval
-- `calculateNextDue()` uses `CarbonInterface` return type
-- `maintenance:generate-due` command reports overdue schedules (generation was removed with the task/calendar module in stage 6; the maintenance module itself is removed next)
-- Authorization: `manage_maintenance` permission required
-
 ## Queued Jobs
 
 Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with retry/logging:
@@ -244,12 +235,11 @@ Heavy operations are dispatched as queued jobs. All implement `ShouldQueue` with
 
 ## Scheduler & Console Commands
 
-**Ten commands** are scheduled in `bootstrap/app.php` via `->withSchedule(...)` — the Laravel 11+ skeleton style (#864, landed by PR #896). The previous home, `app/Console/Kernel.php`, was never bound (`withKernels()` binds the framework's base console kernel), so the schedule silently never ran; that file is deleted — do not recreate it. All app-owned commands take `--dry-run`, except `cache:prune-stale` — since #981 it is an audit-only report and takes no options — and `ops:check` (#2333); `sanctum:prune-expired` is Sanctum's command and takes `--hours` (default 24), and `queue:prune-failed` is Laravel's command scheduled with `--hours=168` (7-day retention, #2348):
+**Nine commands** are scheduled in `bootstrap/app.php` via `->withSchedule(...)` — the Laravel 11+ skeleton style (#864, landed by PR #896). The previous home, `app/Console/Kernel.php`, was never bound (`withKernels()` binds the framework's base console kernel), so the schedule silently never ran; that file is deleted — do not recreate it. All app-owned commands take `--dry-run`, except `cache:prune-stale` — since #981 it is an audit-only report and takes no options — and `ops:check` (#2333); `sanctum:prune-expired` is Sanctum's command and takes `--hours` (default 24), and `queue:prune-failed` is Laravel's command scheduled with `--hours=168` (7-day retention, #2348):
 
 | Scheduled item | Schedule |
 |---|---|
 | `cache:prune-stale` | hourly |
-| `maintenance:generate-due` | daily 03:00, `->withoutOverlapping(60)` |
 | `data:archive` | weekly (Mon 04:00), `->withoutOverlapping(120)` + in-command lock |
 | `activity:prune-null-actor` | weekly (Tue 04:00), `->withoutOverlapping(120)` |
 | `backup:prune-archives` | daily 05:00, `->withoutOverlapping(60)` |

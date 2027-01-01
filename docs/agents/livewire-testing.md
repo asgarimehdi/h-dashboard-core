@@ -159,7 +159,6 @@ write/auth risk list, which is why #2048 does not add decorative tests to them.
 | `kargozini.radif` | 10 | 11 | 6 |
 | `kargozini.semat` | 10 | 13 | 6 |
 | `kargozini.tahsil` | 10 | 9 | 6 |
-| `maintenance.index` | 13 | 30 | 13 |
 | `maps.county` | 4 | 12 | 1 |
 | `maps.map` | 1 | 6 | 0 |
 | `maps.point` | 3 | 18 | 1 |

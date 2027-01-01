@@ -1329,12 +1329,12 @@ test('#1607: a non-admin cannot grant a permission it does not hold', function (
         ->set('editing_user_id', $f['attacker']->id)
         ->set('n_code', $f['attacker']->n_code)
         ->set('role_ids', [$operator->id])
-        ->set('user_permissions', ['manage_maintenance'])
+        ->set('user_permissions', ['manage_personnel'])
         ->set('unit_ids', [$f['unitA']->id])
         ->call('updateUser')
         ->assertForbidden();
 
-    expect($f['attacker']->fresh()->hasPermissionTo('manage_maintenance'))->toBeFalse();
+    expect($f['attacker']->fresh()->hasPermissionTo('manage_personnel'))->toBeFalse();
 });
 
 test('#1607: a delegated manager can still edit a user above its own ceiling without adding anything', function () {
@@ -1353,9 +1353,9 @@ test('#1607: a delegated manager can still edit a user above its own ceiling wit
     $colleague = User::create(['n_code' => '1607000004', 'password' => bcrypt('secret-1234')]);
     $colleague->units()->attach($f['unitA']->id, ['role' => 'staff', 'is_primary' => true]);
 
-    $maintenanceRole = Role::create(['name' => 'maintenance_manager', 'label' => 'مدیر تعمیرات']);
-    $maintenanceRole->givePermissionTo('manage_maintenance');
-    $colleague->assignRole($maintenanceRole);
+    $personnelRole = Role::create(['name' => 'personnel_manager', 'label' => 'مدیر پرسنل']);
+    $personnelRole->givePermissionTo('manage_personnel');
+    $colleague->assignRole($personnelRole);
 
     Livewire::actingAs($f['attacker'])
         ->test('users.index')
@@ -1365,7 +1365,7 @@ test('#1607: a delegated manager can still edit a user above its own ceiling wit
         ->assertHasNoErrors();
 
     expect(Hash::check('new-secret-123', $colleague->fresh()->password))->toBeTrue();
-    expect($colleague->fresh()->hasRole('maintenance_manager'))->toBeTrue();
+    expect($colleague->fresh()->hasRole('personnel_manager'))->toBeTrue();
 });
 
 test('#1607: an admin-role holder can still grant the admin role', function () {

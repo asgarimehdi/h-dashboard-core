@@ -56,7 +56,7 @@ Every `/api/*` route group additionally requires a **token ability** — `auth:s
 
 Sanctum middleware semantics: **`ability:a,b` = ANY one of them**, **`abilities:a,b` = ALL of them** (`CheckForAnyAbility` vs `CheckAbilities`).
 
-**Machine-readable contract (issues #2142, #2335):** every route and every `ability:` / `abilities:` / `role_or_permission:` / `permission:` on it is also published in the committed OpenAPI 3.1 document `docs/api/openapi.json` (as `x-required-abilities` / `x-required-permissions`). Each extension value is an ordered list of per-middleware group objects — `[{"any": ["map", "bw"]}, {"any": ["manage_maintenance"]}]` — so groups stay AND-combined and `ability:a,b` (ANY), `abilities:a,b` (ALL), and Spatie `permission:`/`role_or_permission:` (ANY, split on `|`) are never flattened into one list. The table below stays the human-readable summary and must not drift from `routes/api.php`; see `docs/agents/api-contract.md` for regeneration and the error envelope.
+**Machine-readable contract (issues #2142, #2335):** every route and every `ability:` / `abilities:` / `role_or_permission:` / `permission:` on it is also published in the committed OpenAPI 3.1 document `docs/api/openapi.json` (as `x-required-abilities` / `x-required-permissions`). Each extension value is an ordered list of per-middleware group objects — `[{"any": ["map", "bw"]}, {"any": ["manage_users"]}]` — so groups stay AND-combined and `ability:a,b` (ANY), `abilities:a,b` (ALL), and Spatie `permission:`/`role_or_permission:` (ANY, split on `|`) are never flattened into one list. The table below stays the human-readable summary and must not drift from `routes/api.php`; see `docs/agents/api-contract.md` for regeneration and the error envelope.
 
 
 

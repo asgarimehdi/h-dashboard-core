@@ -25,13 +25,6 @@ Route::post('/csp-report', CspReportController::class)
     ->middleware('throttle:60,1')
     ->name('csp.report');
 
-// Maintenance schedules — require authentication, a valid unit context and
-// the manage_maintenance permission (#1830: a revoked session unit must not
-// stay in scope).
-Route::middleware(['auth', 'unit_context', 'role_or_permission:manage_maintenance'])->group(function () {
-    Route::livewire('/maintenance', 'maintenance.index')->name('maintenance.index');
-});
-
 // #2074 — the client guard's "is my rendered page still in scope?" probe.
 // Deliberately NOT behind `auth`: an expired session must answer a JSON 401
 // (the guard reloads into the login page) instead of a 302 whose followed

@@ -30,7 +30,7 @@ const EXPECTED_SECTIONS: Record<string, string[]> = {
 
 // hrefs that must (or must not) appear in a role's sidebar.
 const EVERYONE_ITEMS = ['/profile', '/settings', '/users/changepassword', '/search'];
-const ADMIN_ONLY_ITEMS = ['/users', '/roles', '/permissions', '/tools', '/tools/backup', '/maintenance', '/hr-dashboard'];
+const ADMIN_ONLY_ITEMS = ['/users', '/roles', '/permissions', '/tools', '/tools/backup', '/hr-dashboard'];
 
 async function loginAs(page: Page, nCode: string) {
   await page.goto('/login');
@@ -81,7 +81,7 @@ test.describe('RBAC — sidebar menu per role', () => {
 });
 
 test.describe('RBAC — forbidden direct navigation returns 403', () => {
-  const FORBIDDEN_FOR_NON_ADMIN = ['/users', '/roles', '/permissions', '/maintenance'];
+  const FORBIDDEN_FOR_NON_ADMIN = ['/users', '/roles', '/permissions'];
 
   for (const [role, nCode] of Object.entries(ROLE_ACCOUNTS)) {
     if (role === 'admin') continue; // admin is allowed everywhere

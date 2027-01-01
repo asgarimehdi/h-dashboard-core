@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\MaintenanceSchedule;
 use App\Models\Person;
 use App\Models\Unit;
+use App\Models\UnitPopulation;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Services\Backup\BackupService;
@@ -37,7 +37,7 @@ afterEach(function () {
 });
 
 /**
- * @return array{0: User, 1: MaintenanceSchedule}
+ * @return array{0: User, 1: UnitPopulation}
  */
 function seedBackupRestoreDrillGraph(): array
 {
@@ -47,22 +47,21 @@ function seedBackupRestoreDrillGraph(): array
 
     $user = User::factory()->create(['id' => 1902, 'n_code' => $person->n_code]);
     $user->assignRole('admin');
-    $user->givePermissionTo('manage_maintenance');
+    $user->givePermissionTo('manage_personnel');
 
-    $schedule = MaintenanceSchedule::create([
+    $population = UnitPopulation::create([
         'unit_id' => $unit->id,
-        'title' => 'زمان‌بندی تمرین بازیابی',
-        'frequency' => 'monthly',
-        'recurrence_interval' => 1,
+        'year' => now()->year,
+        'population' => 54321,
     ]);
 
-    return [$user, $schedule];
+    return [$user, $population];
 }
 
 /**
  * @param  array<string, mixed>  $connection
  */
-function backupRestoreDrillMaintenanceConnection(array $connection): PDO
+function backupRestoreDrillAdminConnection(array $connection): PDO
 {
     return new PDO(
         sprintf(
@@ -95,7 +94,7 @@ function backupRestoreDrillConnection(array $connection, string $database): PDO
 }
 
 test('a full backup restores into a temporary database and path with its rows and grants', function () {
-    [$user, $schedule] = seedBackupRestoreDrillGraph();
+    [$user, $population] = seedBackupRestoreDrillGraph();
 
     $expectedCounts = [];
     foreach (app(TableRegistry::class)->tables() as $table) {
@@ -111,13 +110,13 @@ test('a full backup restores into a temporary database and path with its rows an
     $connection = config('database.connections.pgsql');
     $database = 'h_dashboard_drill_'.bin2hex(random_bytes(5));
 
-    $maintenance = backupRestoreDrillMaintenanceConnection($connection);
+    $admin = backupRestoreDrillAdminConnection($connection);
     $targetRoot = storage_path('framework/testing/restore-drill-'.bin2hex(random_bytes(6)));
     $script = $targetRoot.'/restore-drill.php';
     $drill = null;
 
     try {
-        $maintenance->exec('CREATE DATABASE "'.$database.'"');
+        $admin->exec('CREATE DATABASE "'.$database.'"');
 
         foreach (['app/private', 'framework/cache', 'framework/sessions', 'framework/views', 'logs'] as $directory) {
             File::ensureDirectoryExists($targetRoot.'/'.$directory);
@@ -177,7 +176,7 @@ test('a full backup restores into a temporary database and path with its rows an
             );
         }
 
-        expect($result['tables'])->toHaveCount(22);
+        expect($result['tables'])->toHaveCount(21);
         expect($result['rowCount'])->toBe(array_sum($expectedCounts));
 
         $drill = backupRestoreDrillConnection($connection, $database);
@@ -203,17 +202,17 @@ test('a full backup restores into a temporary database and path with its rows an
         $statement = $drill->prepare(
             'SELECT COUNT(*) FROM model_has_permissions WHERE model_type = ? AND model_id = ? AND permission_id = (SELECT id FROM permissions WHERE name = ?)'
         );
-        $statement->execute([User::class, $user->id, 'manage_maintenance']);
+        $statement->execute([User::class, $user->id, 'manage_personnel']);
         expect((int) $statement->fetchColumn())->toBe(1);
 
-        $statement = $drill->prepare('SELECT title FROM maintenance_schedules WHERE id = ?');
-        $statement->execute([$schedule->id]);
-        expect($statement->fetchColumn())->toBe('زمان‌بندی تمرین بازیابی');
+        $statement = $drill->prepare('SELECT population FROM unit_populations WHERE id = ?');
+        $statement->execute([$population->id]);
+        expect((int) $statement->fetchColumn())->toBe(54321);
     } finally {
         $drill = null;
 
         try {
-            $maintenance->exec('DROP DATABASE IF EXISTS "'.$database.'" WITH (FORCE)');
+            $admin->exec('DROP DATABASE IF EXISTS "'.$database.'" WITH (FORCE)');
         } finally {
             File::deleteDirectory($targetRoot);
         }

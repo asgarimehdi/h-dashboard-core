@@ -47,7 +47,6 @@ class ApiTokenRefreshConcurrencyTest extends TestCase
         'op-cache',
         'manage_users',
         'manage_roles',
-        'manage_maintenance',
         'view_hr_dashboard',
         'manage_personnel',
         'manage_org_chart',

@@ -5,7 +5,7 @@
 
 ## هستهٔ فعلی (core)
 
-ماژول‌های موجود: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS، نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، نگهداری دوره‌ای، اعلان‌های عمومی، تم/رابط کاربری مشترک و پشتیبان‌گیری (رجیستری پشتیبان: ۲۲ جدول). حذف‌شده‌ها: تیکتینگ، بیماری‌ها/بیماران، داشبورد GIS بیماری و نقشهٔ حرارتی، Zabbix، سخت‌افزار و کارها/تقویم — جزئیات در [core-removal-plan.md](core-removal-plan.md). اسناد contracts و تحلیل‌های تاریخی ممکن است به ماژول‌های حذف‌شده اشاره کنند؛ آن اشاره‌ها توصیف وضعیت فعلی هسته نیستند. `docs/api/openapi.json` تولیدی است (`composer openapi`) و دستی ویرایش نمی‌شود؛ بازتولید آن با PHP بعد از هر تغییر مسیر/پاسخ لازم است.
+ماژول‌های موجود: احراز هویت و کنترل دسترسی، واحدهای سازمانی و سلسله‌مراتب، زیرساخت GIS (استان/شهرستان، مرزها، PostGIS، نقشه‌های قابل‌استفادهٔ مجدد)، منابع انسانی/پرسنل، اعلان‌های عمومی، تم/رابط کاربری مشترک و پشتیبان‌گیری (رجیستری پشتیبان: ۲۱ جدول). حذف‌شده‌ها: تیکتینگ، بیماری‌ها/بیماران، داشبورد GIS بیماری و نقشهٔ حرارتی، Zabbix، سخت‌افزار، کارها/تقویم و نگهداری دوره‌ای — جزئیات در [core-removal-plan.md](core-removal-plan.md). اسناد contracts و تحلیل‌های تاریخی ممکن است به ماژول‌های حذف‌شده اشاره کنند؛ آن اشاره‌ها توصیف وضعیت فعلی هسته نیستند. `docs/api/openapi.json` تولیدی است (`composer openapi`) و دستی ویرایش نمی‌شود؛ بازتولید آن با PHP بعد از هر تغییر مسیر/پاسخ لازم است.
 
 ## قراردادها (contracts)
 
@@ -39,7 +39,6 @@
 - [contracts/modules/bulk-data-import-module-v3.2.md](contracts/modules/bulk-data-import-module-v3.2.md)
 - [contracts/modules/calendar-planning-and-events-module-v2.7.md](contracts/modules/calendar-planning-and-events-module-v2.7.md)
 - [contracts/modules/dashboard-and-operational-reporting-module-v2.8.md](contracts/modules/dashboard-and-operational-reporting-module-v2.8.md)
-- [contracts/modules/periodic-equipment-maintenance-module-v3.1.md](contracts/modules/periodic-equipment-maintenance-module-v3.1.md)
 - [contracts/modules/personnel-and-persons-module-v2.4.md](contracts/modules/personnel-and-persons-module-v2.4.md)
 - [contracts/modules/reference-data-and-geographic-divisions-v3.0.md](contracts/modules/reference-data-and-geographic-divisions-v3.0.md)
 - [contracts/modules/specialized-module-contract-template-v1.8.md](contracts/modules/specialized-module-contract-template-v1.8.md)

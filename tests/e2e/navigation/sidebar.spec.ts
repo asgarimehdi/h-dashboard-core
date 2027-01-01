@@ -103,7 +103,6 @@ test.describe('active state highlight', () => {
     { path: '/kargozini/estekhdams', href: '/kargozini/estekhdams' },
     { path: '/hr-dashboard', href: '/hr-dashboard' },
     { path: '/hr/org-chart', href: '/hr/org-chart' },
-    { path: '/maintenance', href: '/maintenance' },
     { path: '/reports/units', href: '/reports/units' },
     { path: '/reports/persons', href: '/reports/persons' },
     { path: '/activity-log', href: '/activity-log' },

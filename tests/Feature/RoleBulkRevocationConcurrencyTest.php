@@ -61,7 +61,7 @@ class RoleBulkRevocationConcurrencyTest extends TestCase
         $go = $dir.'/go';
 
         try {
-            foreach (['manage_roles', 'manage_maintenance'] as $name) {
+            foreach (['manage_roles', 'manage_personnel'] as $name) {
                 $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
 
                 if ($permission->wasRecentlyCreated) {
@@ -80,8 +80,8 @@ class RoleBulkRevocationConcurrencyTest extends TestCase
             $targetPerson = Person::factory()->create(['u_id' => $unit->id]);
             $target = User::factory()->create(['n_code' => $targetPerson->n_code]);
 
-            $role = Role::create(['name' => 'maintenancerole', 'label' => 'زمان‌بندی تعمیرات']);
-            $role->givePermissionTo('manage_maintenance');
+            $role = Role::create(['name' => 'personnelrole', 'label' => 'مدیریت پرسنل']);
+            $role->givePermissionTo('manage_personnel');
             $target->assignRole($role);
             $target->createToken('flutter-app', $target->getApiTokenAbilities(), now()->addMinutes(1440));
 

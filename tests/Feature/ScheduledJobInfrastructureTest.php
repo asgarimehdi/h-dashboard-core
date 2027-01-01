@@ -63,7 +63,6 @@ class ScheduledJobInfrastructureTest extends TestCase
         }
 
         $this->assertContains('cache:prune-stale', $commands);
-        $this->assertContains('maintenance:generate-due', $commands);
         $this->assertContains('data:archive', $commands);
         $this->assertContains('backup:prune-archives', $commands);
         $this->assertContains('backup:create', $commands);
@@ -128,9 +127,9 @@ class ScheduledJobInfrastructureTest extends TestCase
         $events = $this->app->make(Schedule::class)->events();
 
         $this->assertCount(
-            10,
+            9,
             $events,
-            'the schedule must keep exactly the ten registered items — zero means the wiring was dropped'
+            'the schedule must keep exactly the nine registered items — zero means the wiring was dropped'
         );
     }
 
@@ -146,7 +145,6 @@ class ScheduledJobInfrastructureTest extends TestCase
         $events = $this->app->make(Schedule::class)->events();
 
         $expected = [
-            'maintenance:generate-due' => 60,
             'data:archive' => 120,
             'activity:prune-null-actor' => 120,
             'sanctum:prune-expired' => 60,
@@ -188,12 +186,6 @@ class ScheduledJobInfrastructureTest extends TestCase
     public function test_prune_stale_cache_command_runs(): void
     {
         $exitCode = Artisan::call('cache:prune-stale');
-        $this->assertEquals(0, $exitCode);
-    }
-
-    public function test_generate_due_maintenance_command_runs(): void
-    {
-        $exitCode = Artisan::call('maintenance:generate-due');
         $this->assertEquals(0, $exitCode);
     }
 

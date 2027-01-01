@@ -22,8 +22,6 @@ class PermissionSeeder extends Seeder
         // مدیریت کاربران و نقش‌ها (فقط مدیر کل)
         Permission::firstOrCreate(['name' => 'manage_users', 'label' => 'مدیریت کاربران']);
         Permission::firstOrCreate(['name' => 'manage_roles', 'label' => 'مدیریت نقش‌ها و دسترسی‌ها']);
-        // زمان‌بندی تعمیرات
-        Permission::firstOrCreate(['name' => 'manage_maintenance', 'label' => 'زمان‌بندی تعمیرات']);
         // داشبورد منابع انسانی (Issue #223)
         Permission::firstOrCreate(['name' => 'view_hr_dashboard', 'label' => 'مشاهده داشبورد منابع انسانی']);
         Permission::firstOrCreate(['name' => 'manage_personnel', 'label' => 'مدیریت پرسنل']);
@@ -42,7 +40,6 @@ class PermissionSeeder extends Seeder
         // givePermissionTo (not syncPermissions) — sync would REPLACE every
         // permission the role already has, silently stripping admins of
         // access to the other sections.
-        $adminRole->givePermissionTo('manage_maintenance');
         // گزارش‌ها پشت `manage_personnel` است؛ بدون این grant، یک اجرای
         // تک‌کلاسه‌ی PermissionSeeder ادمین را از گزارش‌ها می‌اندازد
         // (RoleSeeder همگام‌سازی کامل را انجام می‌دهد).

@@ -54,8 +54,8 @@ test('validate unit context does not resurrect a revoked unit from person', func
     expect(Session::get('current_unit_id'))->toBeNull();
 });
 
-test('maintenance and organization routes carry unit_context', function () {
-    foreach (['/maintenance', '/units', '/units/import', '/units/chart'] as $uri) {
+test('organization routes carry unit_context', function () {
+    foreach (['/units', '/units/import', '/units/chart'] as $uri) {
         $route = collect(Route::getRoutes()->getRoutes())
             ->first(fn ($r) => $r->uri() === ltrim($uri, '/') && in_array('GET', $r->methods(), true));
 

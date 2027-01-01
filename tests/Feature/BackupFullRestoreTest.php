@@ -1,9 +1,9 @@
 <?php
 
 use App\Exceptions\BackupValidationException;
-use App\Models\MaintenanceSchedule;
 use App\Models\Person;
 use App\Models\Unit;
+use App\Models\UnitPopulation;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Services\Backup\BackupService;
@@ -20,8 +20,8 @@ uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class, Int
 
 /**
  * Seed a small but REAL graph: a unit tree, a person in a unit, a user
- * bound to that person and a maintenance schedule, and the rows
- * that hang on them. The full restore has to empty all 22 tables and fill
+ * bound to that person and a unit population row, and the rows
+ * that hang on them. The full restore has to empty all 21 tables and fill
  * them again —
  * with the foreign keys switched on — so the graph is what proves the
  * ordering.
@@ -62,21 +62,18 @@ function seedBackupGraph(): array
         'updated_at' => now(),
     ]);
 
-    $schedule = MaintenanceSchedule::create([
-        'id' => 2001,
+    $population = UnitPopulation::create([
         'unit_id' => $childUnit->id,
-        'title' => 'نگهداری دوره‌ای',
-        'frequency' => 'weekly',
-        'recurrence_interval' => 1,
-        'next_due_at' => now()->addWeek(),
+        'year' => now()->year,
+        'population' => 12345,
     ]);
 
     DB::table('activity_logs')->insert([
         'user_id' => $user->id,
         'type' => 'created',
-        'subject_type' => MaintenanceSchedule::class,
-        'subject_id' => $schedule->id,
-        'description' => 'زمان‌بندی ساخته شد',
+        'subject_type' => UnitPopulation::class,
+        'subject_id' => $population->id,
+        'description' => 'جمعیت واحد ثبت شد',
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -84,9 +81,9 @@ function seedBackupGraph(): array
     DB::table('notifications')->insert([
         'id' => (string) Str::uuid(),
         'user_id' => $user->id,
-        'type' => 'maintenance_due',
-        'title' => 'سررسید نگهداری',
-        'body' => 'یک برنامه نگهداری سررسید شده است',
+        'type' => 'system_notice',
+        'title' => 'اعلان سیستم',
+        'body' => 'یک اعلان سیستمی ثبت شده است',
         'icon' => 'o-bell',
         'color' => 'text-info',
         'is_read' => false,
@@ -100,12 +97,12 @@ function seedBackupGraph(): array
         'childUnit' => $childUnit,
         'person' => $person,
         'user' => $user,
-        'schedule' => $schedule,
+        'population' => $population,
     ];
 }
 
 test('a full backup restores every table without a foreign key error', function () {
-    seedBackupGraph();
+    $graph = seedBackupGraph();
 
     $archive = app(BackupService::class)->exportAll();
     $manifest = $this->backupZipJson($archive->path, 'manifest.json');
@@ -113,7 +110,7 @@ test('a full backup restores every table without a foreign key error', function 
     $result = app(RestoreService::class)->restoreArchive($archive->path);
 
     expect($result->full)->toBeTrue();
-    expect($result->tables)->toHaveCount(22);
+    expect($result->tables)->toHaveCount(21);
 
     // Every table holds exactly what the file carried.
     foreach ($manifest['tables'] as $entry) {
@@ -123,7 +120,7 @@ test('a full backup restores every table without a foreign key error', function 
     // The graph is back, in one piece.
     expect(DB::table('users')->where('id', 1001)->where('n_code', '1234567890')->count())->toBe(1);
     expect(DB::table('persons')->where('n_code', '1234567890')->count())->toBe(1);
-    expect(DB::table('maintenance_schedules')->where('id', 2001)->count())->toBe(1);
+    expect(DB::table('unit_populations')->where('id', $graph['population']->id)->count())->toBe(1);
     expect(DB::table('user_units')->where('user_id', 1001)->count())->toBe(1);
     expect(DB::table('notifications')->where('user_id', 1001)->count())->toBe(1);
     expect(DB::table('activity_logs')->where('user_id', 1001)->count())->toBe(1);
@@ -157,7 +154,7 @@ test('an archive that carries only some tables is refused as a full backup', fun
     $entries = $this->backupZipEntries($archive->path);
 
     // Two tables make the archive a FULL backup — but a full backup has to
-    // carry all 22 of them. The name carries a random suffix: the backup
+    // carry all 21 of them. The name carries a random suffix: the backup
     // directory is shared by the parallel test workers, and a fixed name
     // would let one worker overwrite another one's archive.
     $partial = $this->backupMakeZip(
@@ -191,7 +188,7 @@ test('a full backup of an empty database restores cleanly', function () {
 });
 
 test('a full restore can be applied twice with the same archive', function () {
-    seedBackupGraph();
+    $graph = seedBackupGraph();
 
     $archive = app(BackupService::class)->exportAll();
     $manifest = $this->backupZipJson($archive->path, 'manifest.json');
@@ -207,7 +204,7 @@ test('a full restore can be applied twice with the same archive', function () {
         ->and($first->rowCount)->toBe($expectedRows)
         ->and($second->rowCount)->toBe($expectedRows)
         ->and(DB::table('units')->count())->toBe($unitsRows)
-        ->and(DB::table('maintenance_schedules')->where('id', 2001)->count())->toBe(1)
+        ->and(DB::table('unit_populations')->where('id', $graph['population']->id)->count())->toBe(1)
         ->and(DB::table('activity_logs')->where('user_id', 1001)->count())->toBe(1);
 });
 
@@ -250,7 +247,7 @@ test('a full restore inserts a table larger than one chunk', function () {
 
     // The graph is back, in one piece.
     expect(DB::table('users')->where('id', 1001)->count())->toBe(1);
-    expect(DB::table('maintenance_schedules')->where('id', $graph['schedule']->id)->count())->toBe(1);
+    expect(DB::table('unit_populations')->where('id', $graph['population']->id)->count())->toBe(1);
     expect(DB::table('activity_logs')
         ->where('user_id', 1001)
         ->count())->toBe(3_000);
@@ -309,7 +306,7 @@ test('a full restore accepts an older manifest without per-table row counts', fu
     $result = app(RestoreService::class)->restoreArchive($legacy);
 
     expect($result->full)->toBeTrue();
-    expect($result->tables)->toHaveCount(22);
+    expect($result->tables)->toHaveCount(21);
     expect(DB::table('users')->where('id', 1001)->count())->toBe(1);
 });
 

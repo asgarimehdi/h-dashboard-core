@@ -473,7 +473,7 @@ class ApiAbilityTest extends TestCase
         // admin gets all permissions via RoleSeeder::syncPermissions(Permission::all())
         ['user' => $user] = $this->createUserWithUnit(permissions: [
             'kargozini', 'organization', 'op-cache',
-            'manage_users', 'manage_roles', 'manage_maintenance',
+            'manage_users', 'manage_roles',
             'view_hr_dashboard', 'manage_personnel', 'manage_org_chart',
         ]);
 

@@ -18,10 +18,7 @@ use Illuminate\Support\Facades\DB;
  * Since #2272 the count and the delete both live in `delete()`, one transaction
  * with the unit row locked, so no write can land between the two.
  *
- * One `ON DELETE SET NULL` table is deliberately NOT counted:
- * `maintenance_schedules` (issue #876's approved contract — counting it here
- * would take that issue's decision away from it). Of the three
- * non-RESTRICT inbound constraints, two are counted below.
+ * Both non-RESTRICT inbound constraints are counted below.
  * The #1791 count (`unit_populations`) is itself `RESTRICT` and stops the
  * delete at the database, so it is counted here to refuse it with a reason
  * instead.

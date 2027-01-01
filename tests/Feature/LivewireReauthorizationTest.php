@@ -105,7 +105,6 @@ dataset('reauthorizedComponents', [
     'users.index' => ['users.index', ['manage_users'], fn (Testable $c) => $c->set('search', 'x')],
     'units.index' => ['units.index', ['organization'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.person' => ['kargozini.person', ['manage_personnel'], fn (Testable $c) => $c->set('search', 'x')],
-    'maintenance.index' => ['maintenance.index', ['manage_maintenance'], fn (Testable $c) => $c->set('search', 'x')],
     'roles.index' => ['roles.index', ['manage_roles'], fn (Testable $c) => $c->set('search', 'x')],
     'permissions.index' => ['permissions.index', ['manage_roles'], fn (Testable $c) => $c->set('search', 'x')],
     'kargozini.estekhdam' => ['kargozini.estekhdam', ['kargozini'], fn (Testable $c) => $c->set('search', 'x')],
@@ -246,7 +245,6 @@ test('every mutator-bearing page pins the same gate its route uses', function ()
     $single = [
         'resources/views/livewire/users/index.blade.php' => 'manage_users',
         'resources/views/livewire/units/index.blade.php' => 'organization',
-        'resources/views/livewire/maintenance/index.blade.php' => 'manage_maintenance',
         'resources/views/livewire/roles/index.blade.php' => 'manage_roles',
         'resources/views/livewire/permissions/index.blade.php' => 'manage_roles',
         'resources/views/livewire/kargozini/estekhdam.blade.php' => 'kargozini',

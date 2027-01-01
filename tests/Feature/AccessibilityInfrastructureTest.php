@@ -126,19 +126,6 @@ class AccessibilityInfrastructureTest extends TestCase
         $this->assertErrorBlockIsAnAlert($html);
     }
 
-    public function test_maintenance_creation_validation_errors_are_announced(): void
-    {
-        ['user' => $user] = $this->createUserWithUnit(['manage_maintenance']);
-        $this->actingAs($user);
-
-        $html = Livewire::test('maintenance.index')
-            ->call('createSchedule')
-            ->assertHasErrors(['title'])
-            ->html();
-
-        $this->assertErrorBlockIsAnAlert($html);
-    }
-
     /**
      * بلوک خطای MaryUI باید `role="alert"` داشته باشد؛ `alert` (نه `status`)
      * چون پیام خطا باید کاربر را همان لحظه متوقف کند، نه اینکه ته صف اعلان شود.
@@ -313,7 +300,7 @@ class AccessibilityInfrastructureTest extends TestCase
     public function test_only_one_sidebar_link_claims_the_current_page(): void
     {
         ['user' => $user] = $this->createUserWithUnit([
-            'op-cache', 'manage_maintenance', 'manage_users',
+            'op-cache', 'manage_users',
             'manage_personnel', 'view_hr_dashboard', 'manage_org_chart',
             'kargozini', 'organization', 'manage_roles',
         ]);

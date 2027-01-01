@@ -5,17 +5,12 @@ namespace App\Services;
 /**
  * #949 — what deleting one unit would actually destroy.
  *
- * `units` has five inbound foreign keys. Two are `RESTRICT` and stop a
+ * `units` has four inbound foreign keys. Two are `RESTRICT` and stop a
  * delete by themselves (`units_parent_fk` and
- * `unit_populations.unit_id`). Three are not: `persons.u_id` and
- * `maintenance_schedules.unit_id` go NULL, and `user_units` rows are
- * CASCADEd away. The old code guarded the two the database could see and
- * reported that as though the rest were protected.
- *
- * Only two of the three non-RESTRICT tables are counted here.
- * `maintenance_schedules` is omitted on purpose: it is issue #876's
- * approved contract. `UnitDeletionService` is where that decision is
- * recorded.
+ * `unit_populations.unit_id`). Two are not: `persons.u_id` goes NULL, and
+ * `user_units` rows are CASCADEd away. The old code guarded the two the
+ * database could see and reported that as though the rest were protected.
+ * All four are counted here.
  *
  * This is a value object: it counts, it never queries, and it never renders.
  * The two entry points (`units.index::deleteUnit` and `UnitController::destroy`)

@@ -605,3 +605,10 @@ Ticketing, diseases/disease management, existing GIS dashboard (disease map/heat
 - Periodic maintenance is NOT removed yet (next stage); `maintenance:generate-due` is a reporting stub until then because its only output was a Todo. Notifications stay (generic, Todo-free).
 - `docs/api/openapi.json`: Todo paths/schema/tag removed programmatically (no PHP on the editing VM); regenerate with `composer openapi` on a runner and verify the diff is Todo-only before merge. `phpstan-baseline.neon`: entries for deleted files and vanished shared-file errors removed by hand; regenerate on a runner to verify.
 - Historical inventories above (stages 1–5) still name todo files where they were part of those stages' records; they do not describe current core.
+
+## Stage 7 — Periodic maintenance removal
+
+- Periodic maintenance (نگهداری دوره‌ای) removed completely: `/maintenance` page (`maintenance.index`), `MaintenanceSchedule` model, `maintenance_schedules` migrations, `maintenance:generate-due` command + 03:00 schedule entry, `manage_maintenance` permission (seeder + `ApiAbilities::EXEMPTIONS`), help section, layout menu item, and the module contract doc. It was web-only: no API/OpenAPI surface.
+- Backup registry is now 21 tables. Old backup archives containing `maintenance_schedules` will fail registry validation on restore.
+- Kept (false friends): Laravel maintenance mode, the `redis-maintenance` queue connection (retention jobs), and retention wording. Generic notifications stay (removed next stage if the owner confirms).
+- `phpstan-baseline.neon`: 5 entries for the deleted model/component removed by hand; regenerate on a runner to verify.

@@ -1,6 +1,6 @@
 # Installation Guide — Health Dashboard (Nginx + PHP-FPM)
 
-> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, periodic maintenance, generic notifications, shared theme/UI and backup (22-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware and todo/calendar are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
+> This guide installs **h-dashboard-core**: auth/access, org units/hierarchy, GIS infrastructure (province/county, boundaries, PostGIS, reusable maps), HR/personnel, generic notifications, shared theme/UI and backup (21-table backup registry). Ticketing, diseases/patients, the GIS disease dashboard/heatmap, Zabbix, hardware, todo/calendar and periodic maintenance are removed and need no env keys, workers or seeders. From an empty database: `php artisan migrate --seed` (seed is required for roles/permissions/lookups; production seeding creates no users — provision the admin out of band, §12).
 
 Full setup guide for deploying **h-dashboard** (Laravel 13 + Livewire 4) on a bare
 Ubuntu server with native **nginx** and **PHP-FPM**. PostgreSQL (PostGIS) and Redis
@@ -534,8 +534,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now h-dashboard-queue h-dashboard-queue-maintenance h-dashboard-queue-reports
 ```
 
-Scheduler cron (`crontab -e` as the app user) — runs due-maintenance
-checks, archives and retention:
+Scheduler cron (`crontab -e` as the app user) — runs archives
+and retention:
 
 ```cron
 * * * * * cd /home/dashboard/h-dashboard && php artisan schedule:run >> storage/logs/scheduler.log 2>&1

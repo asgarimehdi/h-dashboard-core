@@ -264,13 +264,9 @@
                      آیتم گیتِ همان روت خودش را نگه می‌دارد تا هیچ آیتمِ بی‌دسترسی
                      رندر نشود و هیچ دارندهٔ گیتی آیتمش را از دست ندهد:
                      کش سرور → `op-cache` (فقط local)، ابزارها (`/tools`) و
-                     بک‌آپ → `manage_users` / نقش admin، تعمیرات →
-                     `manage_maintenance`. --}}
-                @canany(['op-cache', 'manage_users', 'manage_maintenance'])
+                     بک‌آپ → `manage_users` / نقش admin. --}}
+                @canany(['op-cache', 'manage_users'])
                 <x-menu-sub title="ابزارهای مدیریتی" icon="o-wrench-screwdriver">
-                    @can('manage_maintenance')
-                    <x-menu-item title="زمانبندی تعمیرات" icon="o-wrench-screwdriver" link="/maintenance" wire:navigate />
-                    @endcan
                     {{-- `op-cache` gate: /op route only exists when app()->isLocal() (routes/web.php). --}}
                     @can('op-cache')
                     @if (app()->isLocal())

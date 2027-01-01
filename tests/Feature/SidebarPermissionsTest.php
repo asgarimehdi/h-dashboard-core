@@ -30,7 +30,6 @@ class SidebarPermissionsTest extends TestCase
         '/tools' => ['manage_users'],
         '/users' => ['manage_users'],
         '/activity-log' => ['manage_users'],
-        '/maintenance' => ['manage_maintenance'],
         '/reports/units' => ['manage_personnel'],
         '/reports/persons' => ['manage_personnel'],
         '/reports/map-no-boundary' => ['manage_personnel'],
@@ -51,12 +50,12 @@ class SidebarPermissionsTest extends TestCase
         // lists every known permission: each holder sees it, and the
         // unrelated-permission loop below stays vacuous. When adding a new
         // permission to this map, append it here too.
-        '/search' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/search' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
         // Universal account links, same treatment as /search above.
-        '/dashboard' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
-        '/profile' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
-        '/settings' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
-        '/users/changepassword' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'manage_maintenance', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/dashboard' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/profile' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/settings' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
+        '/users/changepassword' => ['kargozini', 'organization', 'op-cache', 'manage_users', 'manage_roles', 'view_hr_dashboard', 'manage_personnel', 'manage_org_chart'],
     ];
 
     protected function setUp(): void
@@ -147,10 +146,10 @@ class SidebarPermissionsTest extends TestCase
 
     public function test_a_perm_without_any_of_the_required_ones_gets_403(): void
     {
-        // مدیریت گزارش‌ها، ابزارها و تعمیرات نباید با مجوزی دیگر باز شود.
+        // مدیریت گزارش‌ها و ابزارها نباید با مجوزی دیگر باز شود.
         ['user' => $user] = $this->createUserWithUnit(['op-cache']);
 
-        foreach (['/reports/units', '/tools', '/maintenance', '/units', '/hr-dashboard'] as $path) {
+        foreach (['/reports/units', '/tools', '/units', '/hr-dashboard'] as $path) {
             $this->actingAs($user)->get($path)->assertStatus(403);
         }
     }
@@ -181,15 +180,15 @@ class SidebarPermissionsTest extends TestCase
         $this->actingAs($hrOnly)->get('/hr/org-chart')->assertOk();
     }
 
-    public function test_maintenance_and_units_keep_their_own_gates(): void
+    public function test_tools_and_units_keep_their_own_gates(): void
     {
-        ['user' => $maintenanceOnly] = $this->createUserWithUnit(['manage_maintenance']);
-        $this->actingAs($maintenanceOnly)->get('/maintenance')->assertOk();
-        $this->actingAs($maintenanceOnly)->get('/units')->assertStatus(403);
+        ['user' => $toolsOnly] = $this->createUserWithUnit(['manage_users']);
+        $this->actingAs($toolsOnly)->get('/tools')->assertOk();
+        $this->actingAs($toolsOnly)->get('/units')->assertStatus(403);
 
         ['user' => $organizationOnly] = $this->createUserWithUnit(['organization']);
         $this->actingAs($organizationOnly)->get('/units')->assertOk();
-        $this->actingAs($organizationOnly)->get('/maintenance')->assertStatus(403);
+        $this->actingAs($organizationOnly)->get('/tools')->assertStatus(403);
     }
 
     public function test_reports_are_gated_but_activity_log_stays_on_manage_users(): void
@@ -207,11 +206,10 @@ class SidebarPermissionsTest extends TestCase
     public function test_merged_tools_group_keeps_each_items_gate(): void
     {
         $cases = [
-            'فقط manage_users' => [['manage_users'], ['/tools' => true, '/maintenance' => false]],
-            'فقط manage_maintenance' => [['manage_maintenance'], ['/tools' => false, '/maintenance' => true]],
-            'فقط op-cache' => [['op-cache'], ['/tools' => false, '/maintenance' => false]],
-            'هر دو' => [['manage_users', 'manage_maintenance'], ['/tools' => true, '/maintenance' => true]],
-            'هیچ‌کدام' => [[], ['/tools' => false, '/maintenance' => false]],
+            'فقط manage_users' => [['manage_users'], ['/tools' => true]],
+            'فقط op-cache' => [['op-cache'], ['/tools' => false]],
+            'هر دو' => [['manage_users', 'op-cache'], ['/tools' => true]],
+            'هیچ‌کدام' => [[], ['/tools' => false]],
         ];
 
         foreach ($cases as $label => [$permissions, $expected]) {

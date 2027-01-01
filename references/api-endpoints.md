@@ -13,7 +13,6 @@ Scheduled tasks are registered in `bootstrap/app.php` via `->withSchedule(...)` 
 | Command | Schedule | Class | Purpose |
 |---|---|---|---|
 | `cache:prune-stale` | hourly | `PruneStaleCache` | Resets all cache version counters (see **Cache Version Namespaces**) so stale versioned keys expire |
-| `maintenance:generate-due` | daily 03:00, `->withoutOverlapping(60)` | `GenerateDueMaintenance` | Reports due maintenance schedules (generation removed with the task/calendar module, stage 6) |
 | `data:archive` | weekly (Mon 04:00), `->withoutOverlapping(120)` + in-command lock | `ArchiveOldRecords` | Moves old `activity_logs` (>12 months) into `activity_log_archives` |
 | `activity:prune-null-actor` | weekly (Tue 04:00), `->withoutOverlapping(120)` | `PruneNullActorActivityLogs` | Deletes only `user_id IS NULL` `activity_logs` rows older than 90 days (#1809) |
 | `backup:prune-archives` | daily 05:00, `->withoutOverlapping(60)` | `PruneBackupArchives` | Removes backup archives left behind by a killed worker (#1692) |
@@ -220,7 +219,7 @@ row above). No request body is validated on any of the four.
 ### GIS Map Layers (`/api/gis/*`, issues #690, #895, #1743)
 
 Five read-only GeoJSON/aggregate endpoints. All ride the `gis` group — `auth:sanctum` +
-permission each (nested = **AND**, #1743): `role_or_permission:manage_maintenance` and
+permission (nested = **AND**, #1743): `role_or_permission:organization` and
 `docs/agents/api-auth.md` → "API Token Abilities". Results are cached 60 minutes in the `gis`
 namespace, keyed by scope hash + normalized `bbox` (4-decimal rounding) + endpoint + canonical
 filters, and the namespace is bumped on person changes.

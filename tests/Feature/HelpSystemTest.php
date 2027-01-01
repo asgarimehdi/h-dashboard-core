@@ -166,20 +166,6 @@ it('dashboard page opens the dashboard help section', function () {
         ->assertSee('نمای کلی از وضعیت سیستم');
 });
 
-it('maintenance page opens its own help section', function () {
-    $this->seed(PermissionSeeder::class);
-    $user = makeHelpUser();
-    $user->givePermissionTo('manage_maintenance');
-
-    Livewire::actingAs($user)->test('maintenance.index')
-        ->assertOk()
-        ->call('$set', 'showHelpModal', true)
-        ->assertSet('showHelpModal', true)
-        // Unique to the `maintenance` content file — the page header repeats
-        // the section title, so the page's own heading cannot witness this.
-        ->assertSee('برنامه‌های تکرارشوندهٔ نگهداری');
-});
-
 it('org chart page opens its own help section', function () {
     $this->seed(PermissionSeeder::class);
     $user = makeHelpUser();
@@ -386,7 +372,6 @@ it('maps every rolled-out page to its section', function (string $component, str
     ['kargozini.semat', 'personnel'],
     ['kargozini.radif', 'personnel'],
     ['hr.org-chart', 'org-chart'],
-    ['maintenance.index', 'maintenance'],
     ['reports.advanced', 'reports'],
     ['reports.persons', 'reports'],
     ['tools.tools', 'tools'],

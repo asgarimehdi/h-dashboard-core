@@ -49,7 +49,6 @@
 - `domain/domain-model-and-glossary-v0.4.md`
 - `modules/bulk-data-import-module-v3.2.md`
 - `modules/dashboard-and-operational-reporting-module-v2.8.md`
-- `modules/periodic-equipment-maintenance-module-v3.1.md`
 - `modules/personnel-and-persons-module-v2.4.md`
 - `modules/reference-data-and-geographic-divisions-v3.0.md`
 - `modules/specialized-module-contract-template-v1.8.md`

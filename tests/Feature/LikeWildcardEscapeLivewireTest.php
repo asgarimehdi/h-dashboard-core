@@ -2,7 +2,6 @@
 
 use App\Models\ActivityLog;
 use App\Models\Estekhdam;
-use App\Models\MaintenanceSchedule;
 use App\Models\Radif;
 use App\Models\Semat;
 use App\Models\Tahsil;
@@ -22,7 +21,7 @@ beforeEach(function () {
     $this->seedLookupTables();
 
     ['user' => $this->user, 'unit' => $this->unit] = $this->createUserWithUnit([
-        'kargozini', 'manage_users', 'manage_roles', 'manage_maintenance',
+        'kargozini', 'manage_users', 'manage_roles',
         'organization',
     ]);
 
@@ -73,27 +72,6 @@ test('percent is literal in activity log description and type', function () {
 
     expect($descriptions)->not->toContain('QwxPlain')
         ->not->toContain('QwxTypeOnlyPlain');
-});
-
-test('percent is literal in maintenance titles', function () {
-    foreach (['Qwx%Literal', 'QwxPlain'] as $title) {
-        MaintenanceSchedule::create([
-            'title' => $title,
-            'unit_id' => $this->unit->id,
-            'frequency' => 'weekly',
-            'recurrence_interval' => 1,
-            'next_due_at' => now()->addWeek(),
-        ]);
-    }
-
-    $titles = Livewire::test('maintenance.index')
-        ->set('search', 'Qwx%')
-        ->instance()
-        ->schedules()
-        ->pluck('title')
-        ->all();
-
-    expect($titles)->toBe(['Qwx%Literal']);
 });
 
 test('percent is literal in permissions name and label', function () {
