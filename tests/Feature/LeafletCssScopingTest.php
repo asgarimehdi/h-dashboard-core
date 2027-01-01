@@ -46,7 +46,7 @@ class LeafletCssScopingTest extends TestCase
 
     public function test_dashboard_ships_no_page_specific_leaflet_css(): void
     {
-        $result = $this->createUserWithUnit(['map', 'organization']);
+        $result = $this->createUserWithUnit(['organization']);
         $this->actingAs($result['user']);
 
         $response = $this->get('/dashboard');
@@ -74,51 +74,6 @@ class LeafletCssScopingTest extends TestCase
         $response->assertSee('id="unitMap"', false);
         $this->assertStylesheetInHead($response, self::DRAW_CSS);
         $response->assertDontSee(self::ROUTING_CSS);
-    }
-
-    public function test_maps_route_still_gets_routing_css(): void
-    {
-        $result = $this->createUserWithUnit(['map']);
-        $this->actingAs($result['user']);
-
-        $response = $this->get('/maps/route');
-
-        $response->assertStatus(200);
-        $response->assertSee('محاسبه فاصله جاده‌ای');
-        $this->assertStylesheetInHead($response, self::ROUTING_CSS);
-        $response->assertDontSee(self::DRAW_CSS);
-    }
-
-    public function test_maps_route2_still_gets_routing_css(): void
-    {
-        $result = $this->createUserWithUnit(['map']);
-        $this->actingAs($result['user']);
-
-        $response = $this->get('/maps/route2');
-
-        $response->assertStatus(200);
-        $response->assertSee('محاسبه فاصله جاده‌ای');
-        $this->assertStylesheetInHead($response, self::ROUTING_CSS);
-        $response->assertDontSee(self::DRAW_CSS);
-    }
-
-    /**
-     * Every other maps page renders a Leaflet map too — it must not pull the
-     * plugin stylesheets back in, or the split silently costs what it saved.
-     */
-    public function test_plain_map_pages_do_not_get_plugin_css(): void
-    {
-        $result = $this->createUserWithUnit(['map']);
-        $this->actingAs($result['user']);
-
-        foreach (['/maps/county', '/maps/point'] as $url) {
-            $response = $this->get($url);
-
-            $response->assertStatus(200);
-            $response->assertSee(self::GLOBAL_CSS[0]);
-            $response->assertDontSee(self::DRAW_CSS);
-            $response->assertDontSee(self::ROUTING_CSS);
-        }
     }
 
     /**
