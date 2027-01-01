@@ -1,0 +1,1788 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main, beta, test]
+  # #2341 F1: merged beta must be verified even when no PR is open. A merge
+  # combination of two independently green PRs (or a newly published advisory)
+  # otherwise sits undetected until the next PR or a manual dispatch. The job
+  # set is unchanged; this only adds the missing trigger.
+  push:
+    branches: [beta]
+  # The `mutation-*` jobs below run on PRs too (re-enabled 2026-10-25,
+  # reversing the manual-only gate from #1012) and block since #1502
+  # (each shard keeps `--min=41`): they run in parallel with each other and
+  # with E2E, so while green they add no wall time. A manual run executes
+  # every job, so read each mutation shard's own result, not the run's
+  # overall conclusion.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Code Style (Pint)
+    runs-on: ubuntu-latest
+    # A cold `pint --test` over ~700 files measured 3m43s on a green run and
+    # 4m54s on a slow one: the old 5-minute cap cancelled the job before Pint
+    # finished (#1893). This is a cap, not an expected duration.
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          tools: composer:latest
+
+      # Issue #1506. No CI step audited the dependencies, so an advisory
+      # affecting a reachable runtime path surfaced only on a machine where
+      # somebody remembered to run `composer audit`. It runs before
+      # `composer install` because `--locked` needs only composer.lock — no
+      # dependency code, script or plugin executes first — and it runs in
+      # `lint` for the same reason the APP_KEY guard below does: that is the
+      # cheapest blocking job, so a vulnerable lock fails a PR in seconds.
+      #
+      # The script, not the exit code, decides: `composer audit` exits 1 for an
+      # advisory AND for a hard error (invalid lock, unreachable advisory DB),
+      # and its `--ignore-severity` filter never matches a null severity
+      # (Composer applies it only to string severities) and accepts an unknown
+      # value silently. critical/high/null block; medium/low are reported.
+      - name: 'Audit PHP dependencies (blocking: critical/high)'
+        run: |
+          set +e
+          composer audit --locked --format=json --no-interaction --abandoned=report > composer-audit.json
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          php scripts/dependency-audit-gate.php composer-audit.json
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Assert the lock is present and current
+        run: |
+          test -f composer.lock
+          composer validate --strict --check-lock
+          git diff --exit-code -- composer.lock
+
+      # Issue #1749. Tinker and Boost are developer-only tooling; they used to
+      # sit in `require`, so every `composer install --no-dev` production host
+      # shipped an interactive REPL and a local MCP server with a database
+      # query tool. `composer validate` cannot catch the torn state (moving the
+      # package in composer.json but leaving it in lock `packages` changes only
+      # `content-hash`), so this asserts the production surface directly: no
+      # policy package in `require`/`packages`, and every lock `packages` entry
+      # reachable from the `require` roots.
+      - name: Assert no dev-only package is a production dependency (#1749)
+        run: php scripts/assert-prod-dependency-surface.php
+
+      # Issue #953. A tracked env file committed with a real APP_KEY leaks the
+      # master secret: it encrypts session payloads and signs the cookie MAC,
+      # so anyone holding it can mint a cookie for any account. Blanking the
+      # four files that carried one prevents recurrence; this is what stops it
+      # coming back — and it runs here because `lint` is the cheapest blocking
+      # job, so a leak fails a PR in seconds rather than after the suite.
+      - name: Assert no tracked env file commits an APP_KEY
+        run: php scripts/check-app-key-leak.php
+
+      - name: Assert .env.example ships the Persian locale
+        # Issue #1414: the canonical dev template must agree with the four
+        # sibling env templates, or a fresh clone boots English in an RTL app.
+        run: |
+          grep -q '^APP_LOCALE=fa' .env.example
+          grep -q '^APP_FALLBACK_LOCALE=en' .env.example
+
+      - name: Check code style
+        run: vendor/bin/pint --test
+
+      # Issue #2426: `dedoc/scramble` is a dev-only OpenAPI generator, but
+      # config/scramble.php and OpenApiServiceProvider used to touch its classes
+      # unconditionally, so the documented production install
+      # (`composer install --no-dev --optimize-autoloader`) fataled on boot.
+      # Reinstall from the lock without dev packages into a clean vendor tree,
+      # then prove the app boots, serves API routes, caches config/routes, and
+      # registers no docs route without the package. It rides `lint` (like the
+      # #1749 surface check) so the CI job inventory stays unchanged.
+      - name: Smoke test production install (--no-dev) boot (#2426)
+        run: |
+          rm -rf vendor
+          rm -f bootstrap/cache/*.php
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
+          test ! -d vendor/dedoc/scramble
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan about
+          php artisan route:list --path=api | grep -q 'api/login'
+          if php artisan route:list --path=docs | grep -q 'docs/api.json'; then
+            echo '::error::docs/api.json route must not be registered without Scramble (#2426)'
+            exit 1
+          fi
+          php artisan config:cache
+          php artisan route:cache
+          php artisan optimize
+
+  js-lint:
+    name: JS Lint & Format (ESLint + Prettier)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # Issue #1506 — the JS half of the dependency gate. `--package-lock-only`
+      # reads package-lock.json and works without node_modules, so this runs
+      # before `npm ci`. npm's `--audit-level=high` IS the policy on this side:
+      # it sets the failure threshold and still prints moderate/low, and npm has
+      # no null severity (Composer spells the report-only tier `medium`, npm
+      # `moderate`).
+      - name: 'Audit JS dependencies (blocking: high/critical)'
+        run: npm audit --package-lock-only --audit-level=high
+
+      - name: Install dependencies
+        # `npm ci` also proves package.json and package-lock.json agree.
+        run: npm ci
+
+      - name: Lint resources/js
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run JS unit tests
+        # Issue #1944 — Vitest behavioural tests for resources/js, kept inside
+        # the existing blocking job so the twelve-job / nine-blocking contract
+        # (DocsCiJobsGuardTest, #1506) is unchanged.
+        run: npm test
+
+      - name: Validate contract conformance suite (blocking)
+        # #2341 F2: `contract:validate` was never run by CI, so the conformance
+        # scenarios could drift while every gate stayed green. It still exits 2
+        # on beta because the checked-in endpoint-bindings example covers only
+        # the auth slice (29 of 33 scenario operations have no binding yet);
+        # the gate script compares that known gap to a pinned baseline and
+        # fails on any structural error, invalid binding, new missing
+        # operation, or changed fixture/scenario shape. Do not add
+        # `continue-on-error`: this step is a gate.
+        #
+        # `--run` is deliberately NOT wired: runner v1 does not create
+        # fixtures and there is no HTTP fixture-adapter endpoint (only the
+        # Artisan prepare/cleanup commands), so CI has no isolated API to call.
+        # It would also exit 1 while the capability profile still excludes 19
+        # aliases. See docs/agents/testing.md.
+        run: |
+          set +e
+          # Suppress npm's script banner so the file is pure runner JSON.
+          npm_config_loglevel=silent npm run contract:validate > contract-validate.json
+          status=$?
+          set -e
+          node scripts/contract-validate-gate.mjs contract-validate.json "$status"
+
+  test:
+    name: Tests & Coverage
+    runs-on: ubuntu-latest
+    # 15, not 10: the suite is ~4,600 tests and the *expected* duration on a
+    # quiet runner is 7–10 min, so the old 10-minute cap silently cancelled
+    # green runs (2026-12-01: runs 46680020272 and 46680006401 both printed
+    # "4592 passed" / "4582 passed" and were cancelled at 10m04/09m59; run
+    # 46669883938 was cancelled the same way at 14:39). This is a safety cap,
+    # not a target — raise it rather than let a completed suite fail.
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_test
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          coverage: pcov
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Assert the lock is present and current
+        run: |
+          test -f composer.lock
+          composer validate --strict --check-lock
+          git diff --exit-code -- composer.lock
+
+      # Issue #1185: no Node, no Vite build. `Tests\TestCase::setUp()` calls
+      # `withoutVite()` for the whole suite and no test reads the Vite manifest
+      # or the built bundle — the build was never asserted on, only paid for.
+      # The `e2e` job still builds: it drives a real browser.
+      - name: Copy .env for testing
+        run: bash scripts/build-env-testing.sh
+
+      - name: Generate application key
+        run: php artisan key:generate --env=testing
+
+      - name: Run migrations
+        run: php artisan migrate --env=testing --force
+
+      # A stale bootstrap/cache/routes-v7.php built with a DIFFERENT APP_KEY
+      # makes every Livewire ->set()/->call() silently no-op in Pest (all
+      # mutations appear to fail). CI always starts from a fresh checkout,
+      # but keep this guard so the same trap can never fire here either.
+      - name: Clear cached config/routes before tests
+        run: |
+          php artisan config:clear --env=testing
+          php artisan route:clear --env=testing
+          php artisan view:clear
+
+      # Issue #2142: docs/api/openapi.json is the committed machine-readable
+      # contract and the source of truth for API clients. Regenerate it from
+      # routes/controllers and fail the PR if the result differs — a route or
+      # response change without a re-export is exactly the silent drift the
+      # issue is about. `--fail-on-unknown` is deliberately NOT enabled yet
+      # (owner decision: it is a gradual rollout, not a day-one gate).
+      - name: Assert the committed OpenAPI document is current
+        run: |
+          php artisan scramble:export --path=docs/api/openapi.json --env=testing
+          git diff --exit-code -- docs/api/openapi.json
+
+      - name: Run tests with coverage
+        # `set -o pipefail` is LOAD-BEARING. GitHub Actions runs `run:` blocks
+        # with `bash -e`, which has no pipefail, so `pest … | tee` would hand
+        # back tee's exit status and report GREEN on a red suite — the exact
+        # "a failing job that reads as a pass" trap issue #935 is about.
+        run: |
+          set -o pipefail
+          ./vendor/bin/pest --parallel --coverage --min=80 --coverage-clover=coverage.xml 2>&1 | tee pest-list.log
+
+      - name: Assert tests really executed
+        # A green job that executed zero tests is a failure, not a pass.
+        #
+        # The summary line is ANSI-wrapped ("…[32;1m341 passed[39m[2m (995
+        # assertions)"), so the colour codes are stripped before matching — a
+        # naive 'passed \(' never matches and the guard would be decorative.
+        #
+        # `failOnEmptyTestSuite` in phpunit.xml is NOT enough on its own: it
+        # fires when a whole RUN finds no tests, and a single dead FILE beside
+        # live ones is silently skipped even under --parallel (issue #935) —
+        # verified on this tree. The per-file sweep in the next step is the
+        # guard that actually catches that class.
+        #
+        # The status WORD is guarded too (issue #1565): on beta @ 77cf7a26 CI
+        # read `Tests: 3506 deprecated, 11 passed (13005 assertions)` (3,517
+        # rows), so a grep for "N passed" matches a suite where nearly every
+        # row was marked deprecated. The line must not contain `deprecated`.
+        run: |
+          sed -e 's/\x1b\[[0-9;]*m//g' pest-list.log > pest-plain.log
+          EXECUTED=$(grep -cE 'Tests:.*[0-9]+ passed' pest-plain.log || true)
+          echo "pest summary lines: ${EXECUTED}"
+          SUMMARY=$(grep -E 'Tests:' pest-plain.log | tail -1 || true)
+          echo "summary: ${SUMMARY}"
+          case "${SUMMARY}" in
+            *deprecated*) echo "::error::the suite reported deprecated tests — 'Tests:' must read 'passed'"; exit 1 ;;
+          esac
+          test "${EXECUTED}" -gt 0
+
+      - name: Assert no test file runs zero tests
+        # Issue #935 — a test file sat in the suite
+        # for a year executing nothing: seven `public function <noun>` methods
+        # that PHPUnit never collects. Coverage is a ratio, so it never moved.
+        run: php scripts/find-dead-test-files.php
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        if: always()
+        with:
+          files: ./coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+
+      # Issue #1011: publish the Clover THIS job already produces so the
+      # informational `coverage-report` job can parse it without re-running
+      # the whole suite (it used to repeat checkout → composer → npm ci →
+      # migrate → pest just to print a ~96-line report). `if: always()` so the
+      # report still receives data on a red suite (the contract before #1011);
+      # `if-no-files-found: warn` so a missing file warns instead of failing
+      # (this must never gate the build).
+      - name: Upload coverage.xml for the coverage-report job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          retention-days: 1
+          if-no-files-found: warn
+
+  coverage-report:
+    name: Coverage Report (Blade-aware, informational)
+    runs-on: ubuntu-latest
+    # Issue #1011: this job used to re-run the ENTIRE suite (checkout →
+    # composer install → npm ci + build → migrate → pest) just to print a
+    # ~96-line report. It now only parses the Clover XML the `test` job
+    # already produced, downloaded as an artifact — no services, no frontend
+    # build, no migrations, no second pest run.
+    timeout-minutes: 5
+    # `needs: test` + `if: always()`: the report must STILL be produced on a
+    # RED suite — that is the exact contract before #1011. Without
+    # `if: always()`, GitHub Actions would SKIP this job whenever `test`
+    # fails, losing the report entirely (expert correction #2).
+    needs: test
+    if: always()
+    # Non-blocking signal (issue #865): this job REPORTS the real coverage
+    # picture — the app/ number plus the Blade component logic that sits
+    # outside the --min=80 denominator — and must never fail the build.
+    # The hard gate stays exactly where it is until a real total exists;
+    # changing min= is out of scope for #865 (locked decision).
+    continue-on-error: true
+    # Issue #2048 owner decision #6: the report also lands as a JSON artifact
+    # and a sticky PR comment. `pull-requests: write` is job-scoped so no
+    # other job gains it; on a fork PR GitHub downgrades the token to read,
+    # and the comment step is `continue-on-error`, so the report never gates.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      # Checkout is REQUIRED (issue #1011 expert correction #1): the script
+      # lives in the repo, `cd`s to the repo root, and greps Blade sources —
+      # without this step the job could never run the report.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # `coverage: none`: this job only runs `php -r` to parse XML; it must
+      # not pay for a coverage driver it never uses.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          coverage: none
+          tools: composer:latest
+
+      # Pull the Clover the `test` job uploaded (same workflow run, guaranteed
+      # by `needs: test`). The name `coverage-xml` must match on both sides —
+      # if it drifts, this step fails rather than silently reporting "no data"
+      # (the #865 trap), and the job stays non-blocking via continue-on-error.
+      - name: Download coverage.xml from the test job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-xml
+
+      - name: Report the real coverage picture (app/ + Blade)
+        # Proves coverage was really computed: the script parses the clover
+        # file the `test` job produced and prints covered/valid statement
+        # counts — a run with no coverage data says so explicitly instead of
+        # going green silently (the #865 trap).
+        # It also prints the per-component behavioural table for
+        # resources/views/livewire (#2048, replacing #1045's reference count):
+        # component classes vs partial views, public methods, attributed test
+        # blocks, and how many assert a real outcome — still informational,
+        # still never gates. `--json`/`--markdown` are the machine-readable
+        # artifact and the sticky PR comment body.
+        run: bash scripts/coverage-report.sh --clover=coverage.xml --json=livewire-coverage.json --markdown=livewire-coverage.md
+
+      - name: Upload the machine-readable Livewire report
+        # Issue #2048 owner decision #6: the JSON is the artifact a future
+        # ratchet (or a human) reads without scraping the job log.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: livewire-coverage
+          path: livewire-coverage.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Comment the report on the pull request
+        # Sticky, not a new comment per push: PATCH the existing marker
+        # comment when there is one. The whole step is non-blocking — a fork
+        # PR has a read-only token and must still get a green report.
+        if: github.event_name == 'pull_request' && hashFiles('livewire-coverage.md') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MARKER='<!-- livewire-coverage-report -->'
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
+            --paginate \
+            --jq ".[] | select(.body | startswith(\"$MARKER\")) | .id" | head -1)
+          if [ -n "$EXISTING" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$EXISTING" -f body="$(cat livewire-coverage.md)"
+          else
+            gh api -X POST "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" -f body="$(cat livewire-coverage.md)"
+          fi
+
+  livewire-test-guard:
+    name: Livewire Behavioural Coverage (changed components)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Issue #2048 owner decision #2: informational for the whole tree,
+    # BLOCKING only for a component this PR adds or changes. That needs a
+    # base ref, so it runs on pull requests only (not workflow_dispatch).
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The guard diffs the merge base, which a depth-1 clone cannot see.
+          fetch-depth: 0
+
+      # The guard is pure PHP over the working tree: no composer install, no
+      # database, no frontend build.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Fetch the base branch
+        run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+
+      - name: Require a behavioural test for every changed component
+        # A behavioural test names the component and asserts a database row,
+        # an event, or an error — the same definition as the report. See
+        # docs/agents/livewire-testing.md.
+        run: php scripts/livewire-test-guard.php --base="origin/${{ github.base_ref }}"
+
+  typecheck:
+    name: Typecheck (Playwright specs, informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Non-blocking signal (issue #1069): the e2e surface is TypeScript, but
+    # Playwright only transpiles it — a type error used to surface at runtime
+    # and, with `retries: 2`, could hide as a flake. Same shape as
+    # `coverage-report`: this job REPORTS, it never gates, and it never
+    # touches the blocking lint/test/phpstan jobs.
+    continue-on-error: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        # `npm ci` also proves package-lock.json and package.json agree — the
+        # lock step of the #1069 plan (typescript + @types/node are new).
+        run: npm ci
+
+      - name: Typecheck tests/e2e + playwright.config.ts (never gates)
+        # Deliberately NOT wrapped in `|| true`: a type error should render
+        # this job red so it is visible in the checks list. `continue-on-error`
+        # above is what keeps the workflow run green (issue #865/#867 pattern).
+        run: npm run typecheck
+
+  js-typecheck:
+    name: Typecheck (resources/js ratchet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        # Also the lock-file consistency check (same reason as :283-285).
+        run: npm ci
+
+      - name: Typecheck the resources/js @ts-check set
+        # Not wrapped in `|| true`: a regression in an opted-in file must render
+        # this job red and visible.
+        run: npx tsc -p tsconfig.js.json --noEmit
+
+      - name: Every resources/js file must opt in
+        run: test -z "$(grep -L '^// @ts-check' resources/js/*.js)"
+
+  e2e-1:
+    # Shard 1 of 3 (split 2026-11-28): the single `e2e` job took 31-38
+    # minutes and already hit its old 35-minute cap once (#1352).
+    # Playwright `--shard` splits the 66 spec files across three jobs,
+    # each with its own runner, database and server, so no test sees
+    # another shard's state. `workers` stays 1 inside a shard: the suite
+    # shares one database per shard and was written serial.
+    name: E2E Tests (Playwright) - Shard 1/3
+    runs-on: ubuntu-latest
+    # #1352: the cap is 45 per the owner's 2026-11-03 decision — attempt 2
+    # of the rebased head was cancelled at the 35-minute cap (35:26), while
+    # attempt 1 finished green inside 35. Supersedes D8's return-to-35.
+    timeout-minutes: 45
+    # BLOCKING job: #867 made this gate real (commit 53291408) — a red shard
+    # fails the PR; never make it informational again. The assert step below
+    # is red whenever a test failed, was flaky, or never ran.
+    #
+    # COUNTER HISTORY (machine-readable, #1469): while this was an
+    # informational ramp, promotion required two CONSECUTIVE runs where,
+    # summed over the three `e2e-*` shards, failed == 0 AND flaky == 0 AND
+    # did_not_run == 0, read from the three JSON artifacts (e2e-results-1,
+    # e2e-results-2, e2e-results-3). The counts, not the job conclusions,
+    # were the source of truth. Recorded runs: run 43397351827 (job
+    # 131791429148) measured 0 failed / 0 flaky / 0 did not run; run #1466
+    # measured 5 failed / 2 flaky / 6 did not run.
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_e2e
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy .env for the app (CI services)
+        run: |
+          cp .env.example .env
+          # CI services: postgres/postgres/secret + passwordless redis.
+          # This .env feeds BOTH the app and scripts/build-env-e2e.sh, which
+          # copies APP_KEY/DB_PASSWORD/REDIS_PASSWORD into .env.e2e without
+          # ever printing the values.
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=postgres/; s/^DB_PASSWORD=.*/DB_PASSWORD=secret/; s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
+          php artisan key:generate --force
+
+      - name: Build .env.e2e (secret-safe)
+        # CI redis is passwordless, so build-env-e2e.sh leaves the EXAMPLE
+        # placeholders (`<same as dev>`) for secrets it could not copy — and
+        # `set -a; source .env.e2e` in e2e-test.sh chokes on the `<...>`
+        # metacharacters (syntax error, first CI run). Clear ONLY lines that
+        # still carry a `<...>` placeholder: a real copied value (e.g.
+        # DB_PASSWORD=secret) must survive — emptying it breaks pg auth
+        # (fe_sendauth, second CI run). Then guard: no `<...>` may remain.
+        run: |
+          bash scripts/build-env-e2e.sh
+          sed -i -E 's/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=.*)<[^>]*>(.*)/\1\3/; s/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=)[[:space:]]*$/\1/' .env.e2e
+          grep -qE '^[^#]*<[^>]*>' .env.e2e && { echo "leftover <...> placeholder in .env.e2e"; exit 1; } || true
+
+      - name: Assert APP_LOCALE=fa in .env.e2e
+        # MANDATORY (issue #867): without it Laravel falls back to `en` and
+        # 11 Persian-text specs fail. Fail fast here, not after a 20-min run.
+        run: grep -q '^APP_LOCALE=fa' .env.e2e
+
+      - name: Verify the isolated e2e database exists
+        # The postgres service creates h_dashboard_e2e from POSTGRES_DB at
+        # startup — no manual CREATE needed (it errors as "already exists").
+        # NEVER point e2e at h_dashboard: scripts/e2e-test.sh runs
+        # migrate:fresh --seed on this database every run.
+        run: PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d h_dashboard_e2e -c "SELECT 1;"
+
+      - name: Cache Playwright chromium (issue #1067)
+        # The browser binary is the only part of `playwright install` that is
+        # worth caching — a ~1-2 min download every run. Keyed on the LOCK
+        # file, not package.json: `@playwright/test` is pinned with a caret
+        # while the downloaded browser revision comes from the exact
+        # `playwright` version in package-lock.json, so package.json would
+        # miss real bumps. restore-keys covers the delta when the lock moves
+        # (an older browser revision stays until it is pruned).
+        # Limits, recorded so nobody re-derives them: `--with-deps` (apt
+        # packages) is NOT cacheable and still runs every time; and a PR from
+        # a fork can read caches but never write one, so it will not hit until
+        # a same-repo run has saved this entry.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright chromium
+        # Kept exactly as it was (issue #1067): on a cache hit the browser
+        # download is a no-op, but `--with-deps` must still install the system
+        # libraries — do not make this step conditional on cache-hit.
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E suite (list + JSON reporters)
+        # Through scripts/e2e-test.sh ONLY — never bare `npx playwright test`:
+        # fixtures.ts needs tests/e2e/.run-state.json, which only this script
+        # writes (migrate:fresh → pwd user → serve :8001 → test → restore).
+        # The script swaps .env, so it must NEVER run in parallel with
+        # anything (not concurrency-safe).
+        #
+        # `set -o pipefail` (#1469 §5a): without it the step's exit code was
+        # `tee`'s, so a red suite exited 0 and the job looked green. The
+        # script already propagates Playwright's exit code; pipefail lets that
+        # reach the step.
+        #
+        # The JSON reporter (#1469 §5b) is the machine-readable source the next
+        # step reads: combined with `--reporter=list` Playwright suppresses the
+        # per-test `✓` lines (measured on 1.65), which is why the old
+        # `grep -cE '✓'` guard was replaced by JSON counts. `tee` keeps a human
+        # log and the artifact keeps the JSON.
+        run: |
+          set -o pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=e2e-results.json \
+            bash scripts/e2e-test.sh --shard=1/3 --reporter=list --reporter=json 2>&1 | tee e2e-list.log
+
+      - name: Report E2E results (failed / flaky / did-not-run)
+        # #1469 §5: this step is the visible truth for the blocking job.
+        # It reads Playwright's own JSON counts, writes the table to the job
+        # summary, annotates every failed test with file+line, and exits
+        # non-zero when failed > 0, flaky > 0, or did_not_run > 0 (a serial
+        # group that swallowed the tests behind a failure).
+        #
+        # `if: always()` so it still runs when the suite step died early; the
+        # script itself fails loudly when the JSON/log is missing, which keeps
+        # the #865 zero-tests guard ("green with no tests is red").
+        if: always()
+        run: php scripts/e2e-report.php e2e-results.json e2e-list.log
+
+      - name: Upload E2E report
+        # The counter history in the job comment above is defined from this
+        # artifact, not from the job conclusion. `if: always()` so a red or
+        # crashed run is diagnosable too.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-results-1
+          path: |
+            e2e-results.json
+            e2e-list.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  e2e-2:
+    # Shard 2 of 3 (split 2026-11-28): the single `e2e` job took 31-38
+    # minutes and already hit its old 35-minute cap once (#1352).
+    # Playwright `--shard` splits the 66 spec files across three jobs,
+    # each with its own runner, database and server, so no test sees
+    # another shard's state. `workers` stays 1 inside a shard: the suite
+    # shares one database per shard and was written serial.
+    name: E2E Tests (Playwright) - Shard 2/3
+    runs-on: ubuntu-latest
+    # #1352: the cap is 45 per the owner's 2026-11-03 decision — attempt 2
+    # of the rebased head was cancelled at the 35-minute cap (35:26), while
+    # attempt 1 finished green inside 35. Supersedes D8's return-to-35.
+    timeout-minutes: 45
+    # BLOCKING job: #867 made this gate real (commit 53291408) — a red shard
+    # fails the PR; never make it informational again. The assert step below
+    # is red whenever a test failed, was flaky, or never ran.
+    #
+    # COUNTER HISTORY (machine-readable, #1469): while this was an
+    # informational ramp, promotion required two CONSECUTIVE runs where,
+    # summed over the three `e2e-*` shards, failed == 0 AND flaky == 0 AND
+    # did_not_run == 0, read from the three JSON artifacts (e2e-results-1,
+    # e2e-results-2, e2e-results-3). The counts, not the job conclusions,
+    # were the source of truth. Recorded runs: run 43397351827 (job
+    # 131791429148) measured 0 failed / 0 flaky / 0 did not run; run #1466
+    # measured 5 failed / 2 flaky / 6 did not run.
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_e2e
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy .env for the app (CI services)
+        run: |
+          cp .env.example .env
+          # CI services: postgres/postgres/secret + passwordless redis.
+          # This .env feeds BOTH the app and scripts/build-env-e2e.sh, which
+          # copies APP_KEY/DB_PASSWORD/REDIS_PASSWORD into .env.e2e without
+          # ever printing the values.
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=postgres/; s/^DB_PASSWORD=.*/DB_PASSWORD=secret/; s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
+          php artisan key:generate --force
+
+      - name: Build .env.e2e (secret-safe)
+        # CI redis is passwordless, so build-env-e2e.sh leaves the EXAMPLE
+        # placeholders (`<same as dev>`) for secrets it could not copy — and
+        # `set -a; source .env.e2e` in e2e-test.sh chokes on the `<...>`
+        # metacharacters (syntax error, first CI run). Clear ONLY lines that
+        # still carry a `<...>` placeholder: a real copied value (e.g.
+        # DB_PASSWORD=secret) must survive — emptying it breaks pg auth
+        # (fe_sendauth, second CI run). Then guard: no `<...>` may remain.
+        run: |
+          bash scripts/build-env-e2e.sh
+          sed -i -E 's/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=.*)<[^>]*>(.*)/\1\3/; s/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=)[[:space:]]*$/\1/' .env.e2e
+          grep -qE '^[^#]*<[^>]*>' .env.e2e && { echo "leftover <...> placeholder in .env.e2e"; exit 1; } || true
+
+      - name: Assert APP_LOCALE=fa in .env.e2e
+        # MANDATORY (issue #867): without it Laravel falls back to `en` and
+        # 11 Persian-text specs fail. Fail fast here, not after a 20-min run.
+        run: grep -q '^APP_LOCALE=fa' .env.e2e
+
+      - name: Verify the isolated e2e database exists
+        # The postgres service creates h_dashboard_e2e from POSTGRES_DB at
+        # startup — no manual CREATE needed (it errors as "already exists").
+        # NEVER point e2e at h_dashboard: scripts/e2e-test.sh runs
+        # migrate:fresh --seed on this database every run.
+        run: PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d h_dashboard_e2e -c "SELECT 1;"
+
+      - name: Cache Playwright chromium (issue #1067)
+        # The browser binary is the only part of `playwright install` that is
+        # worth caching — a ~1-2 min download every run. Keyed on the LOCK
+        # file, not package.json: `@playwright/test` is pinned with a caret
+        # while the downloaded browser revision comes from the exact
+        # `playwright` version in package-lock.json, so package.json would
+        # miss real bumps. restore-keys covers the delta when the lock moves
+        # (an older browser revision stays until it is pruned).
+        # Limits, recorded so nobody re-derives them: `--with-deps` (apt
+        # packages) is NOT cacheable and still runs every time; and a PR from
+        # a fork can read caches but never write one, so it will not hit until
+        # a same-repo run has saved this entry.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright chromium
+        # Kept exactly as it was (issue #1067): on a cache hit the browser
+        # download is a no-op, but `--with-deps` must still install the system
+        # libraries — do not make this step conditional on cache-hit.
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E suite (list + JSON reporters)
+        # Through scripts/e2e-test.sh ONLY — never bare `npx playwright test`:
+        # fixtures.ts needs tests/e2e/.run-state.json, which only this script
+        # writes (migrate:fresh → pwd user → serve :8001 → test → restore).
+        # The script swaps .env, so it must NEVER run in parallel with
+        # anything (not concurrency-safe).
+        #
+        # `set -o pipefail` (#1469 §5a): without it the step's exit code was
+        # `tee`'s, so a red suite exited 0 and the job looked green. The
+        # script already propagates Playwright's exit code; pipefail lets that
+        # reach the step.
+        #
+        # The JSON reporter (#1469 §5b) is the machine-readable source the next
+        # step reads: combined with `--reporter=list` Playwright suppresses the
+        # per-test `✓` lines (measured on 1.65), which is why the old
+        # `grep -cE '✓'` guard was replaced by JSON counts. `tee` keeps a human
+        # log and the artifact keeps the JSON.
+        run: |
+          set -o pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=e2e-results.json \
+            bash scripts/e2e-test.sh --shard=2/3 --reporter=list --reporter=json 2>&1 | tee e2e-list.log
+
+      - name: Report E2E results (failed / flaky / did-not-run)
+        # #1469 §5: this step is the visible truth for the blocking job.
+        # It reads Playwright's own JSON counts, writes the table to the job
+        # summary, annotates every failed test with file+line, and exits
+        # non-zero when failed > 0, flaky > 0, or did_not_run > 0 (a serial
+        # group that swallowed the tests behind a failure).
+        #
+        # `if: always()` so it still runs when the suite step died early; the
+        # script itself fails loudly when the JSON/log is missing, which keeps
+        # the #865 zero-tests guard ("green with no tests is red").
+        if: always()
+        run: php scripts/e2e-report.php e2e-results.json e2e-list.log
+
+      - name: Upload E2E report
+        # The counter history in the job comment above is defined from this
+        # artifact, not from the job conclusion. `if: always()` so a red or
+        # crashed run is diagnosable too.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-results-2
+          path: |
+            e2e-results.json
+            e2e-list.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  e2e-3:
+    # Shard 3 of 3 (split 2026-11-28): the single `e2e` job took 31-38
+    # minutes and already hit its old 35-minute cap once (#1352).
+    # Playwright `--shard` splits the 66 spec files across three jobs,
+    # each with its own runner, database and server, so no test sees
+    # another shard's state. `workers` stays 1 inside a shard: the suite
+    # shares one database per shard and was written serial.
+    name: E2E Tests (Playwright) - Shard 3/3
+    runs-on: ubuntu-latest
+    # #1352: the cap is 45 per the owner's 2026-11-03 decision — attempt 2
+    # of the rebased head was cancelled at the 35-minute cap (35:26), while
+    # attempt 1 finished green inside 35. Supersedes D8's return-to-35.
+    timeout-minutes: 45
+    # BLOCKING job: #867 made this gate real (commit 53291408) — a red shard
+    # fails the PR; never make it informational again. The assert step below
+    # is red whenever a test failed, was flaky, or never ran.
+    #
+    # COUNTER HISTORY (machine-readable, #1469): while this was an
+    # informational ramp, promotion required two CONSECUTIVE runs where,
+    # summed over the three `e2e-*` shards, failed == 0 AND flaky == 0 AND
+    # did_not_run == 0, read from the three JSON artifacts (e2e-results-1,
+    # e2e-results-2, e2e-results-3). The counts, not the job conclusions,
+    # were the source of truth. Recorded runs: run 43397351827 (job
+    # 131791429148) measured 0 failed / 0 flaky / 0 did not run; run #1466
+    # measured 5 failed / 2 flaky / 6 did not run.
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_e2e
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy .env for the app (CI services)
+        run: |
+          cp .env.example .env
+          # CI services: postgres/postgres/secret + passwordless redis.
+          # This .env feeds BOTH the app and scripts/build-env-e2e.sh, which
+          # copies APP_KEY/DB_PASSWORD/REDIS_PASSWORD into .env.e2e without
+          # ever printing the values.
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=postgres/; s/^DB_PASSWORD=.*/DB_PASSWORD=secret/; s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
+          php artisan key:generate --force
+
+      - name: Build .env.e2e (secret-safe)
+        # CI redis is passwordless, so build-env-e2e.sh leaves the EXAMPLE
+        # placeholders (`<same as dev>`) for secrets it could not copy — and
+        # `set -a; source .env.e2e` in e2e-test.sh chokes on the `<...>`
+        # metacharacters (syntax error, first CI run). Clear ONLY lines that
+        # still carry a `<...>` placeholder: a real copied value (e.g.
+        # DB_PASSWORD=secret) must survive — emptying it breaks pg auth
+        # (fe_sendauth, second CI run). Then guard: no `<...>` may remain.
+        run: |
+          bash scripts/build-env-e2e.sh
+          sed -i -E 's/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=.*)<[^>]*>(.*)/\1\3/; s/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=)[[:space:]]*$/\1/' .env.e2e
+          grep -qE '^[^#]*<[^>]*>' .env.e2e && { echo "leftover <...> placeholder in .env.e2e"; exit 1; } || true
+
+      - name: Assert APP_LOCALE=fa in .env.e2e
+        # MANDATORY (issue #867): without it Laravel falls back to `en` and
+        # 11 Persian-text specs fail. Fail fast here, not after a 20-min run.
+        run: grep -q '^APP_LOCALE=fa' .env.e2e
+
+      - name: Verify the isolated e2e database exists
+        # The postgres service creates h_dashboard_e2e from POSTGRES_DB at
+        # startup — no manual CREATE needed (it errors as "already exists").
+        # NEVER point e2e at h_dashboard: scripts/e2e-test.sh runs
+        # migrate:fresh --seed on this database every run.
+        run: PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d h_dashboard_e2e -c "SELECT 1;"
+
+      - name: Cache Playwright chromium (issue #1067)
+        # The browser binary is the only part of `playwright install` that is
+        # worth caching — a ~1-2 min download every run. Keyed on the LOCK
+        # file, not package.json: `@playwright/test` is pinned with a caret
+        # while the downloaded browser revision comes from the exact
+        # `playwright` version in package-lock.json, so package.json would
+        # miss real bumps. restore-keys covers the delta when the lock moves
+        # (an older browser revision stays until it is pruned).
+        # Limits, recorded so nobody re-derives them: `--with-deps` (apt
+        # packages) is NOT cacheable and still runs every time; and a PR from
+        # a fork can read caches but never write one, so it will not hit until
+        # a same-repo run has saved this entry.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright chromium
+        # Kept exactly as it was (issue #1067): on a cache hit the browser
+        # download is a no-op, but `--with-deps` must still install the system
+        # libraries — do not make this step conditional on cache-hit.
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E suite (list + JSON reporters)
+        # Through scripts/e2e-test.sh ONLY — never bare `npx playwright test`:
+        # fixtures.ts needs tests/e2e/.run-state.json, which only this script
+        # writes (migrate:fresh → pwd user → serve :8001 → test → restore).
+        # The script swaps .env, so it must NEVER run in parallel with
+        # anything (not concurrency-safe).
+        #
+        # `set -o pipefail` (#1469 §5a): without it the step's exit code was
+        # `tee`'s, so a red suite exited 0 and the job looked green. The
+        # script already propagates Playwright's exit code; pipefail lets that
+        # reach the step.
+        #
+        # The JSON reporter (#1469 §5b) is the machine-readable source the next
+        # step reads: combined with `--reporter=list` Playwright suppresses the
+        # per-test `✓` lines (measured on 1.65), which is why the old
+        # `grep -cE '✓'` guard was replaced by JSON counts. `tee` keeps a human
+        # log and the artifact keeps the JSON.
+        run: |
+          set -o pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=e2e-results.json \
+            bash scripts/e2e-test.sh --shard=3/3 --reporter=list --reporter=json 2>&1 | tee e2e-list.log
+
+      - name: Report E2E results (failed / flaky / did-not-run)
+        # #1469 §5: this step is the visible truth for the blocking job.
+        # It reads Playwright's own JSON counts, writes the table to the job
+        # summary, annotates every failed test with file+line, and exits
+        # non-zero when failed > 0, flaky > 0, or did_not_run > 0 (a serial
+        # group that swallowed the tests behind a failure).
+        #
+        # `if: always()` so it still runs when the suite step died early; the
+        # script itself fails loudly when the JSON/log is missing, which keeps
+        # the #865 zero-tests guard ("green with no tests is red").
+        if: always()
+        run: php scripts/e2e-report.php e2e-results.json e2e-list.log
+
+      - name: Upload E2E report
+        # The counter history in the job comment above is defined from this
+        # artifact, not from the job conclusion. `if: always()` so a red or
+        # crashed run is diagnosable too.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-results-3
+          path: |
+            e2e-results.json
+            e2e-list.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  csp-enforcing:
+    name: CSP Enforcing Gate (csp.spec.ts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Gate 2 (#1352, decision الف): a SEPARATE, BLOCKING job — no
+    # `continue-on-error` override.
+    # (The `e2e-*` jobs are blocking too since #867.) It runs
+    # tests/e2e/security/csp.spec.ts with CSP_ENFORCING=true:
+    # the specs detect enforcing mode from the `content-security-policy`
+    # header and demand zero enforced violations.
+    # Flipping the whole suite to enforcing is the rollout step (Finding F1),
+    # not this gate. This job must be added to the branch's required status
+    # checks (admin) for the "blocking" part to bite — the workflow alone
+    # cannot require itself.
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_e2e
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy .env for the app (CI services)
+        run: |
+          cp .env.example .env
+          # CI services: postgres/postgres/secret + passwordless redis.
+          # This .env feeds BOTH the app and scripts/build-env-e2e.sh, which
+          # copies APP_KEY/DB_PASSWORD/REDIS_PASSWORD into .env.e2e without
+          # ever printing the values.
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=postgres/; s/^DB_PASSWORD=.*/DB_PASSWORD=secret/; s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
+          php artisan key:generate --force
+
+      - name: Build .env.e2e (secret-safe)
+        run: |
+          bash scripts/build-env-e2e.sh
+          sed -i -E 's/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=.*)<[^>]*>(.*)/\1\3/; s/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=)[[:space:]]*$/\1/' .env.e2e
+          grep -qE '^[^#]*<[^>]*>' .env.e2e && { echo "leftover <...> placeholder in .env.e2e"; exit 1; } || true
+
+      - name: Flip CSP_ENFORCING=true for this gate only
+        # Gate 2 (#1352, C3): the flip step the plan requires — it did not
+        # exist before this job. It touches the GENERATED .env.e2e only;
+        # .env.e2e.example stays `false`, so every other run stays
+        # report-only. Placed after the Build-.env.e2e step by design.
+        run: sed -i 's/^CSP_ENFORCING=.*/CSP_ENFORCING=true/' .env.e2e && grep -q '^CSP_ENFORCING=true' .env.e2e
+
+      - name: Assert APP_LOCALE=fa in .env.e2e
+        run: grep -q '^APP_LOCALE=fa' .env.e2e
+
+      - name: Verify the isolated e2e database exists
+        run: PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d h_dashboard_e2e -c "SELECT 1;"
+
+      - name: Cache Playwright chromium (issue #1067)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run CSP specs in enforcing mode (list reporter proves execution)
+        # Through scripts/e2e-test.sh ONLY (see the `e2e` job's comment).
+        # --timeout=120000: the specs walk 8 pages with networkidle waits;
+        # it took 29.5s on a slow local VM, so the 30s default is marginal
+        # even before CI variance. The timeout is harness headroom, not a
+        # spec change.
+        run: |
+          set -o pipefail
+          bash scripts/e2e-test.sh tests/e2e/security/csp.spec.ts --timeout=120000 --reporter=list 2>&1 | tee csp-gate-list.log
+
+      - name: Assert the gate specs really executed
+        run: |
+          EXECUTED=$(grep -cE '✓|✔|passed \(' csp-gate-list.log || true)
+          echo "csp gate executed-test lines: ${EXECUTED}"
+          grep -qE '[0-9]+ passed' csp-gate-list.log
+          grep -q 'tests/e2e/security/csp.spec.ts' csp-gate-list.log
+          test "${EXECUTED}" -gt 0
+          if grep -q '✘' csp-gate-list.log; then echo "CSP gate: failing tests present in csp-gate-list.log"; exit 1; fi
+
+  smoke:
+    name: Smoke Tests (actions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # BLOCKING job (owner decision 2026-11-08): the ten main journeys in
+    # tests/e2e/smoke/actions-smoke.spec.ts must pass for a PR to merge — no
+    # `continue-on-error` override.
+    # (The `e2e-*` jobs are blocking too since #867.) It runs ONLY the smoke
+    # spec, so it adds ~2 minutes, not the
+    # full suite's ~30. This job must be added to the branch's required
+    # status checks (admin) for the "blocking" part to bite — the workflow
+    # alone cannot require itself (same caveat as `csp-enforcing` above).
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_e2e
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy .env for the app (CI services)
+        run: |
+          cp .env.example .env
+          # CI services: postgres/postgres/secret + passwordless redis.
+          # This .env feeds BOTH the app and scripts/build-env-e2e.sh, which
+          # copies APP_KEY/DB_PASSWORD/REDIS_PASSWORD into .env.e2e without
+          # ever printing the values.
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=postgres/; s/^DB_PASSWORD=.*/DB_PASSWORD=secret/; s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
+          php artisan key:generate --force
+
+      - name: Build .env.e2e (secret-safe)
+        run: |
+          bash scripts/build-env-e2e.sh
+          sed -i -E 's/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=.*)<[^>]*>(.*)/\1\3/; s/^((REDIS_PASSWORD|DB_PASSWORD|DB_USERNAME)=)[[:space:]]*$/\1/' .env.e2e
+          grep -qE '^[^#]*<[^>]*>' .env.e2e && { echo "leftover <...> placeholder in .env.e2e"; exit 1; } || true
+
+      - name: Assert APP_LOCALE=fa in .env.e2e
+        run: grep -q '^APP_LOCALE=fa' .env.e2e
+
+      - name: Verify the isolated e2e database exists
+        run: PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d h_dashboard_e2e -c "SELECT 1;"
+
+      - name: Cache Playwright chromium (issue #1067)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run smoke suite (list reporter proves execution)
+        # Through scripts/e2e-test.sh ONLY (see the `e2e` job's comment).
+        # --workers=1: the suite is 10 tests / ~2 minutes sequential; the
+        # local parallel-workers flake (sidebar.spec.ts) is not worth
+        # re-proving here. --timeout=60000: OSM tile requests can hang and
+        # eat the 30s default on the map legs (seen locally on #1391).
+        # `set -o pipefail` (#1563): the implicit shell is `bash -e` without
+        # pipefail, so Playwright's non-zero exit was swallowed by `tee` and
+        # this blocking job stayed green on a 9-passed/1-failed run. With it,
+        # a failing run reddens this step and the assert step below is skipped
+        # (default `if: success()`). No failure scan on purpose: CI retries
+        # twice, and a flaky-then-passing run exits 0 with no `failed` token.
+        run: |
+          set -o pipefail
+          bash scripts/e2e-test.sh tests/e2e/smoke/actions-smoke.spec.ts --workers=1 --timeout=60000 --reporter=list 2>&1 | tee smoke-list.log
+
+      - name: Assert the smoke suite really executed
+        run: |
+          EXECUTED=$(grep -cE '✓|✔|passed \(' smoke-list.log || true)
+          echo "smoke executed-test lines: ${EXECUTED}"
+          grep -qE '[0-9]+ passed' smoke-list.log
+          test "${EXECUTED}" -gt 0
+
+  # The single `mutation` job ran ~42 minutes with 1004 mutants on
+  # 2026-11-28 and twice hit its cap mid-run, so it is split into three
+  # parallel shards by source directory (2026-11-29, #2003). The shards
+  # partition `app/` — every file belongs to exactly one shard — so the
+  # mutant sets are disjoint and their union is the old single-job set.
+  #
+  # Sharding uses `--ignore=<other shards' directories>`, NOT `--class`:
+  # `--class` bypasses the repo's `@covers` scoping (the mutant count grew
+  # 1004 -> 9134) and pest-plugin-mutate then builds a `--filter` argument
+  # from every covering test, which blew past Linux's 128 KB single-argument
+  # limit (E2BIG). `--ignore` only filters the source files, so `@covers`
+  # and `--covered-only` behave exactly as in the old job.
+  #
+  # Each shard keeps `--min=41` — the measured beta floor (41.84%,
+  # 359/858 mutants on 46f9cbc, #1502) — as a starting ratchet: raise a
+  # shard's floor from its own measured score, never lower it without an
+  # open tracking issue. Blocking: a score below the threshold fails the
+  # shard and the PR. The cap is 45 minutes per shard (the old job's 60 was
+  # sized for the whole mutant set).
+  #
+  # Shard composition is balanced by *measured* mutant score, not by layer
+  # purity: a pure Http/Domain/Support split leaves the support shard at
+  # 36.67% (NormalizePersianText + PersianNormalizer are
+  # mostly untested), below the 41% floor. The three shards below are the
+  # unique directory-atomic partition that clears 41% on every shard with
+  # the widest margin (scores 42.40 / 41.89 / 44.86 on run 46244877278).
+  # They still partition `app/` exactly — every file is in one shard.
+  mutation-http:
+    name: Mutation Testing (HTTP)
+    # Owns app/Http, app/View, app/Policies, app/Providers, app/Exceptions,
+    # app/Observers, app/Models and app/Listeners; ignores the other two
+    # shards' dirs below.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_test
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Assert the lock is present and current
+        run: |
+          test -f composer.lock
+          composer validate --strict --check-lock
+          git diff --exit-code -- composer.lock
+
+      # Issue #1185: no Node, no Vite build. `Tests\TestCase::setUp()` calls
+      # `withoutVite()` for the whole suite and no test reads the Vite manifest
+      # or the built bundle — the build was never asserted on, only paid for.
+      # The `e2e` job still builds: it drives a real browser.
+      - name: Copy .env for testing
+        run: bash scripts/build-env-testing.sh
+
+      - name: Generate application key
+        run: php artisan key:generate --env=testing
+
+      - name: Run migrations
+        run: php artisan migrate --env=testing --force
+
+      - name: Run mutation tests
+        # @covers declarations scope mutations to tested code.
+        # `--ignore` excludes the domain and support shards' directories
+        # (this shard owns Http/View/Policies/Providers/Exceptions/Observers,
+        # Models and Listeners); `--min=41` is the measured beta floor (#1502).
+        # The `=` on both options is load-bearing: a bare `--min 41` is
+        # swallowed by Pest's coverage plugin, so the gate never arms.
+        run: ./vendor/bin/pest --mutate --parallel --covered-only --min=41 --ignore='app/Services,app/Support,app/Console,app/Jobs,app/Rules,app/Traits,app/Exports,app/Imports'
+
+  mutation-domain:
+    name: Mutation Testing (Domain)
+    # Owns app/Services, app/Console, app/Jobs, app/Rules, app/Exports and
+    # app/Imports; ignores the HTTP and support shards' directories below.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_test
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Assert the lock is present and current
+        run: |
+          test -f composer.lock
+          composer validate --strict --check-lock
+          git diff --exit-code -- composer.lock
+
+      # Issue #1185: no Node, no Vite build — see mutation-http above.
+      - name: Copy .env for testing
+        run: bash scripts/build-env-testing.sh
+
+      - name: Generate application key
+        run: php artisan key:generate --env=testing
+
+      - name: Run migrations
+        run: php artisan migrate --env=testing --force
+
+      - name: Run mutation tests
+        # @covers declarations scope mutations to tested code.
+        # `--ignore` excludes the HTTP and support shards' directories (this
+        # shard owns Services/Console/Jobs/Rules/Exports/Imports).
+        # `--min=41` is the measured beta floor (#1502); the `=` on both
+        # options is load-bearing.
+        run: ./vendor/bin/pest --mutate --parallel --processes=6 --profile --covered-only --min=41 --ignore='app/Http,app/View,app/Policies,app/Providers,app/Exceptions,app/Observers,app/Models,app/Support,app/Traits,app/Listeners'
+
+  mutation-support:
+    name: Mutation Testing (Support)
+    # Owns app/Support and app/Traits; ignores the HTTP and domain shards'
+    # directories below. Any new `app/` subdirectory must be added to one of
+    # the three shards, or it is mutated by every shard (the ignore lists are
+    # explicit, not a default).
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_test
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Assert the lock is present and current
+        run: |
+          test -f composer.lock
+          composer validate --strict --check-lock
+          git diff --exit-code -- composer.lock
+
+      # Issue #1185: no Node, no Vite build — see mutation-http above.
+      - name: Copy .env for testing
+        run: bash scripts/build-env-testing.sh
+
+      - name: Generate application key
+        run: php artisan key:generate --env=testing
+
+      - name: Run migrations
+        run: php artisan migrate --env=testing --force
+
+      - name: Run mutation tests
+        # @covers declarations scope mutations to tested code.
+        # `--ignore` excludes the HTTP and domain shards' directories (this
+        # shard owns Support and Traits).
+        # `--min=41` is the measured beta floor (#1502); the `=` on both
+        # options is load-bearing.
+        run: ./vendor/bin/pest --mutate --parallel --covered-only --min=41 --ignore='app/Http,app/View,app/Policies,app/Providers,app/Exceptions,app/Observers,app/Models,app/Services,app/Console,app/Jobs,app/Rules,app/Exports,app/Imports,app/Listeners'
+
+  phpstan:
+    name: PHPStan Static Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          tools: composer:latest
+
+      - name: Cache Composer download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Assert the lock is present and current
+        run: |
+          test -f composer.lock
+          composer validate --strict --check-lock
+          git diff --exit-code -- composer.lock
+
+      # Larastan boots bootstrap/app.php through the console kernel, so the
+      # analysed app needs an encryption key even though no test runs here.
+      # Q3(b) of #1433: only this job gets an .env; no services, no database.
+      - name: Provide an application key for the kernel boot
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --no-progress
+
+  test-php86:
+    name: PHP 8.6 Preview (non-blocking)
+    runs-on: ubuntu-latest
+    # Same suite as `test`, same 7–10 min expected duration: keep the cap at
+    # 15 so a slow runner does not report a false 8.6 regression.
+    timeout-minutes: 15
+    # Informational only: PHP 8.6 went GA on 2026-11-19, but this job is still
+    # non-blocking until the owner promotes it in a separate policy change
+    # (#1945 PR 1 is the migration only). It surfaces 8.6 incompatibilities and
+    # deprecations while there is still time to fix them.
+    continue-on-error: true
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: h_dashboard_test
+        options: >
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+        options: >
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          extensions: pgsql, redis, pcntl, bcmath, zip, curl, mbstring
+          coverage: none
+          tools: composer:latest
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor
+          key: composer-vendor-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-vendor-${{ runner.os }}-
+
+      - name: Install dependencies
+        # The lock resolves on PHP 8.6: brianium/paratest v7.29.0 supports
+        # ~8.4.0 || ~8.5.0 || ~8.6.0, and the #1945 migration regenerated the
+        # lock with Pest 5 (phpunit 13.4.7) so a plain install works without
+        # --ignore-platform-req=php. Keep this install flag-free: it is the
+        # job's whole point to prove the locked test stack really installs on 8.6.
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      # Issue #1185: no Node, no Vite build. `Tests\TestCase::setUp()` calls
+      # `withoutVite()` for the whole suite and no test reads the Vite manifest
+      # or the built bundle — the build was never asserted on, only paid for.
+      # The `e2e` job still builds: it drives a real browser.
+      - name: Copy .env for testing
+        run: bash scripts/build-env-testing.sh
+
+      - name: Generate application key
+        run: php artisan key:generate --env=testing
+
+      - name: Run migrations
+        run: php artisan migrate --env=testing --force
+
+      # Same stale-cache guard as the test job: a bootstrap/cache/routes-v7.php
+      # built with a DIFFERENT APP_KEY silently no-ops Livewire mutations in Pest.
+      - name: Clear cached config/routes before tests
+        run: |
+          php artisan config:clear --env=testing
+          php artisan route:clear --env=testing
+          php artisan view:clear
+
+      - name: Run tests (no coverage gate on 8.6 — coverage gate runs on 8.5)
+        run: ./vendor/bin/pest --parallel

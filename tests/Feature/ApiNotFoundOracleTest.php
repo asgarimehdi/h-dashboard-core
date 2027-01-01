@@ -1,0 +1,189 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\Api\HrStatsController;
+use App\Http\Controllers\Api\OrgChartController;
+use App\Http\Controllers\Api\PersonController;
+use App\Http\Controllers\Api\UnitController;
+use App\Models\Person;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\Concerns\InteractsWithApiTokens;
+use Tests\Support\Concerns\InteractsWithTestSetup;
+use Tests\TestCase;
+
+/**
+ * Issue #2287: API 404 must not be a record-existence oracle.
+ *
+ * An out-of-scope READ answered 404 with a resource-specific message
+ * ("Unit not accessible.", ...) while a missing
+ * record answered 404 "Not Found", letting a caller tell the two apart.
+ * Every API 404 now carries the identical generic body, in debug too.
+ */
+covers(
+    UnitController::class,
+    PersonController::class,
+    OrgChartController::class,
+    HrStatsController::class,
+);
+
+class ApiNotFoundOracleTest extends TestCase
+{
+    use InteractsWithApiTokens;
+    use InteractsWithTestSetup;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Session::flush();
+        $this->seed(PermissionSeeder::class);
+        $this->seedLookupTables();
+    }
+
+    /**
+     * @return array{0: User, 1: string}
+     */
+    private function caller(array $permissions, array $abilities): array
+    {
+        ['user' => $user] = $this->createUserWithUnit($permissions);
+
+        return [$user, $this->createApiToken($user, $abilities)];
+    }
+
+    /**
+     * Pin both the status and the exact body: out-of-scope and missing must
+     * be byte-for-byte the same generic 404.
+     */
+    private function assertSameGenericNotFound(TestResponse $outOfScope, TestResponse $missing): void
+    {
+        $outOfScope->assertNotFound();
+        $missing->assertNotFound();
+
+        $outOfScope->assertExactJson(['message' => 'Not Found']);
+        $missing->assertExactJson(['message' => 'Not Found']);
+
+        $this->assertSame($missing->json(), $outOfScope->json());
+    }
+
+    public function test_unit_show_out_of_scope_is_indistinguishable_from_missing(): void
+    {
+        [, $token] = $this->caller(['organization'], ['units:read']);
+        $foreignUnit = Unit::factory()->create();
+
+        $this->assertSameGenericNotFound(
+            $this->apiGet("/api/units/{$foreignUnit->id}", $token),
+            $this->apiGet('/api/units/999999', $token),
+        );
+    }
+
+    public function test_person_show_out_of_scope_is_indistinguishable_from_missing(): void
+    {
+        [, $token] = $this->caller(['manage_personnel'], ['persons:read']);
+        $foreignUnit = Unit::factory()->create();
+        $foreignPerson = Person::factory()->create(['u_id' => $foreignUnit->id]);
+
+        $this->assertSameGenericNotFound(
+            $this->apiGet("/api/persons/{$foreignPerson->n_code}", $token),
+            $this->apiGet('/api/persons/9999999999', $token),
+        );
+    }
+
+    public function test_hr_reads_out_of_scope_are_indistinguishable_from_missing(): void
+    {
+        [, $token] = $this->caller(['view_hr_dashboard'], ['hr:read']);
+        $foreignUnit = Unit::factory()->create();
+        $foreignPerson = Person::factory()->create(['u_id' => $foreignUnit->id]);
+
+        $this->assertSameGenericNotFound(
+            $this->apiGet("/api/hr/org-chart/subtree/{$foreignUnit->id}", $token),
+            $this->apiGet('/api/hr/org-chart/subtree/999999', $token),
+        );
+
+        $this->assertSameGenericNotFound(
+            $this->apiGet("/api/hr/personnel/{$foreignPerson->n_code}", $token),
+            $this->apiGet('/api/hr/personnel/9999999999', $token),
+        );
+    }
+
+    /**
+     * #2287 follow-up: write-path race branches that re-check the row under a
+     * lock must not become an existence oracle either. Simulate the race
+     * deterministically by removing the bound row right after the route
+     * model binding SELECT, before the controller's locked re-read.
+     */
+    public function test_person_update_locked_missing_branch_answers_generic_404(): void
+    {
+        ['user' => $user, 'unit' => $ownUnit] = $this->createUserWithUnit(['manage_personnel']);
+        $token = $this->createApiToken($user, ['persons:read', 'persons:write']);
+        $person = Person::factory()->create(['u_id' => $ownUnit->id]);
+
+        $response = $this->deleteRowAfterBindingSelect(
+            'persons',
+            $person->id,
+            fn () => $this->apiPut("/api/persons/{$person->n_code}", ['f_name' => 'Edited after delete'], $token),
+        );
+
+        $response->assertNotFound()
+            ->assertExactJson(['message' => 'Not Found']);
+        $this->assertDatabaseMissing('persons', ['id' => $person->id]);
+    }
+
+    private function deleteRowAfterBindingSelect(string $table, int $id, \Closure $request): TestResponse
+    {
+        $deleted = false;
+        DB::listen(function ($query) use (&$deleted, $table, $id): void {
+            if ($deleted) {
+                return;
+            }
+
+            $sql = strtolower(ltrim($query->sql));
+            if (! str_starts_with($sql, 'select') || ! str_contains($sql, 'from "'.$table.'"')) {
+                return;
+            }
+
+            $deleted = true;
+            DB::table($table)->where('id', $id)->delete();
+        });
+
+        $this->forgetGuards();
+        $response = $request();
+
+        $this->assertTrue($deleted, "the binding SELECT on {$table} never ran");
+
+        return $response;
+    }
+
+    /**
+     * Debug mode must not re-open the oracle: previously the API 404 handler
+     * returned the exception message plus class in debug, and abort(404, ...)
+     * call sites passed resource-specific messages.
+     */
+    public function test_api_404_stays_generic_in_debug_mode(): void
+    {
+        config(['app.debug' => true]);
+
+        ['user' => $user] = $this->createUserWithUnit(['organization', 'manage_personnel']);
+        $unitsToken = $this->createApiToken($user, ['units:read']);
+        $personsToken = $this->createApiToken($user, ['persons:read']);
+
+        $foreignUnit = Unit::factory()->create();
+        $foreignPerson = Person::factory()->create(['u_id' => $foreignUnit->id]);
+
+        $this->assertSameGenericNotFound(
+            $this->apiGet("/api/units/{$foreignUnit->id}", $unitsToken),
+            $this->apiGet('/api/units/999999', $unitsToken),
+        );
+
+        $this->assertSameGenericNotFound(
+            $this->apiGet("/api/persons/{$foreignPerson->n_code}", $personsToken),
+            $this->apiGet('/api/persons/9999999999', $personsToken),
+        );
+    }
+}

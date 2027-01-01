@@ -1,0 +1,179 @@
+import { test, expect, login } from '../shared/fixtures';
+import { installThemeHelpers, setTheme, VIEWPORT } from './theme-helpers';
+
+/**
+ * #2393 — maps and the Jalali datepicker must follow the app's light/dark
+ * theme, and a runtime theme switch must apply without a reload.
+ *
+ * Leaflet/Leaflet.Draw/Routing and JalaliDatepicker style themselves with
+ * light-only colors, while the map pages relied on dead `.dark` selectors
+ * (Livewire v4 scopes component <style> under `[wire:name=…]`). The fix is
+ * centralized in app.css and reads daisyUI tokens, so it follows the theme.
+ *
+ * The tile server is not required: every assertion reads computed styles/DOM.
+ */
+
+test.use({ viewport: VIEWPORT });
+
+async function storeLightTheme(page: import('@playwright/test').Page): Promise<void> {
+  await page.evaluate(() => {
+    localStorage.setItem('mary-theme', JSON.stringify('fantasy'));
+    localStorage.setItem('mary-class', JSON.stringify('light'));
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+}
+
+async function storeDarkTheme(page: import('@playwright/test').Page): Promise<void> {
+  await page.evaluate(() => {
+    localStorage.setItem('mary-theme', JSON.stringify('dark'));
+    localStorage.setItem('mary-class', JSON.stringify('dark'));
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+}
+
+async function computed(page: import('@playwright/test').Page, selector: string, property: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((el, prop) => {
+      const style = getComputedStyle(el);
+      return prop.startsWith('--')
+        ? style.getPropertyValue(prop).trim()
+        : (style as unknown as Record<string, string>)[prop];
+    }, property);
+}
+
+test.describe('datepicker theme', () => {
+  test('jalali datepicker uses theme tokens in light and dark', async ({ page }) => {
+    await installThemeHelpers(page);
+    await login(page);
+
+    await page.goto('/activity-log');
+    await page.waitForLoadState('networkidle');
+    await storeLightTheme(page);
+
+    await page.locator('input[data-jdp]').first().click();
+    await expect(page.locator('jdp-container')).toBeVisible();
+
+    const lightBg = await computed(page, 'jdp-container', 'backgroundColor');
+    const lightColor = await computed(page, 'jdp-container .jdp-day', 'color');
+
+    // Switch the active theme while the picker is open: CSS tokens update it
+    // live without reopening (same attribute mutation the app's toggle does).
+    await setTheme(page, 'dark');
+
+    const darkBg = await computed(page, 'jdp-container', 'backgroundColor');
+    const darkColor = await computed(page, 'jdp-container .jdp-day', 'color');
+
+    expect(darkBg).not.toBe(lightBg);
+    expect(darkColor).not.toBe(lightColor);
+    expect(darkBg).not.toBe('rgb(255, 255, 255)');
+  });
+});
+
+test.describe('fresh OS-dark visit (empty storage)', () => {
+  test('boots the unit map dark without a stored theme', async ({ browser }) => {
+    const context = await browser.newContext({ colorScheme: 'dark', viewport: VIEWPORT });
+    const page = await context.newPage();
+
+    await login(page);
+
+    // The no-boundary report map renders the shared header theme toggle. With
+    // empty storage it still boots dark from the `prefers-color-scheme: dark`
+    // fallback, and the map follows that global theme.
+    await page.goto('/reports/map-no-boundary');
+    await page.waitForSelector('.leaflet-container');
+    await expect(page.locator('input.theme-controller')).toHaveCount(1);
+    const map = await page.evaluate(() => {
+      const layer = document.querySelector('.leaflet-layer');
+      const zoom = document.querySelector('.leaflet-control-zoom-in');
+      const container = document.querySelector('.leaflet-container');
+      return {
+        layerFilter: layer ? getComputedStyle(layer).filter : null,
+        zoomBg: zoom ? getComputedStyle(zoom).backgroundColor : null,
+        containerBg: container ? getComputedStyle(container).backgroundColor : null,
+      };
+    });
+    expect(map.layerFilter).toContain('invert');
+    expect(map.zoomBg).not.toBe('rgb(255, 255, 255)');
+    expect(map.containerBg).not.toBe('rgb(255, 255, 255)');
+
+    await context.close();
+  });
+});
+
+test.describe('map theme', () => {
+  test('unit map controls and tiles follow light, dark, and runtime toggle', async ({ page }) => {
+    await installThemeHelpers(page);
+    await login(page);
+
+    await page.goto('/reports/map-no-boundary');
+    await page.waitForSelector('.leaflet-container');
+    await storeLightTheme(page);
+    await page.waitForSelector('.leaflet-container');
+
+    const light = {
+      containerBg: await computed(page, '.leaflet-container', 'backgroundColor'),
+      zoomBg: await computed(page, '.leaflet-control-zoom-in', 'backgroundColor'),
+      zoomColor: await computed(page, '.leaflet-control-zoom-in', 'color'),
+      zoomFilter: await computed(page, '.leaflet-control-zoom-in', 'filter'),
+      attribBg: await computed(page, '.leaflet-control-attribution', 'backgroundColor'),
+      layerFilter: await computed(page, '.leaflet-layer', 'filter'),
+    };
+    expect(light.zoomFilter).toBe('none');
+    expect(light.layerFilter).toBe('none');
+
+    // Runtime switch light -> dark through the real header toggle.
+    await page.locator('input.theme-controller').first().click({ force: true });
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('class'))).toContain('dark');
+
+    const dark = {
+      containerBg: await computed(page, '.leaflet-container', 'backgroundColor'),
+      zoomBg: await computed(page, '.leaflet-control-zoom-in', 'backgroundColor'),
+      zoomColor: await computed(page, '.leaflet-control-zoom-in', 'color'),
+      zoomFilter: await computed(page, '.leaflet-control-zoom-in', 'filter'),
+      attribBg: await computed(page, '.leaflet-control-attribution', 'backgroundColor'),
+      layerFilter: await computed(page, '.leaflet-layer', 'filter'),
+    };
+
+    expect(dark.containerBg).not.toBe(light.containerBg);
+    expect(dark.zoomBg).not.toBe(light.zoomBg);
+    expect(dark.attribBg).not.toBe(light.attribBg);
+    expect(dark.zoomColor).not.toBe(light.zoomColor);
+    // Controls are token-coloured, not inverted; only the raster tiles invert.
+    expect(dark.zoomFilter).toBe('none');
+    expect(dark.layerFilter).toContain('invert');
+  });
+
+  test('unit map surfaces and popup are readable in dark', async ({ page }) => {
+    await installThemeHelpers(page);
+    await login(page);
+
+    await page.goto('/reports/map-no-boundary');
+    await page.waitForSelector('.leaflet-container');
+    await storeDarkTheme(page);
+    await page.waitForSelector('.leaflet-container');
+    await page.waitForTimeout(800);
+
+    await expect(page.locator('.leaflet-container')).toBeVisible();
+    expect(await computed(page, '.leaflet-container', 'filter')).toBe('none');
+    const containerBg = await computed(page, '.leaflet-container', 'backgroundColor');
+    expect(containerBg).not.toBe('rgb(255, 255, 255)');
+    const zoomBg = await computed(page, '.leaflet-control-zoom-in', 'backgroundColor');
+    expect(zoomBg).not.toBe('rgb(255, 255, 255)');
+
+    const marker = page.locator('.leaflet-interactive').first();
+    if (await marker.count()) {
+      await marker.click({ force: true });
+      const wrapper = page.locator('.leaflet-popup-content-wrapper').first();
+      if (await wrapper.count()) {
+        const popupBg = await wrapper.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const popupColor = await wrapper.evaluate((el) => getComputedStyle(el).color);
+        expect(popupBg).not.toBe('rgb(255, 255, 255)');
+        expect(popupColor).not.toBe('rgb(0, 0, 0)');
+      }
+    }
+  });
+});

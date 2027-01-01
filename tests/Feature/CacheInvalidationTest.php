@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Person;
+use App\Models\Unit;
+use App\Services\CacheInvalidationService;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Tests\Support\Concerns\InteractsWithTestSetup;
+use Tests\TestCase;
+
+covers(CacheInvalidationService::class);
+
+uses(InteractsWithTestSetup::class);
+uses(TestCase::class, RefreshDatabase::class);
+
+it('increments cache version on person create', function () {
+    $this->seedLookupTables();
+    $this->assertCacheInvalidated('hr_stats', fn () => Person::factory()->create());
+});
+
+it('invalidates GIS cache on unit create', function () {
+    Cache::set('gis_version', 1);
+    Unit::create(['name' => 'واحد کش GIS']);
+    expect(Cache::get('gis_version'))->toBeGreaterThan(1);
+});
+
+it('detects N+1 queries in person list', function () {
+    // Build the user and rows outside the measured closure: factory setup
+    // issues its own queries which must not count toward the N+1 assertion
+    // for the person list endpoint itself.
+    $this->seed(PermissionSeeder::class);
+    $this->seedLookupTables();
+    ['user' => $user, 'unit' => $unit] = $this->createUserWithUnit(['kargozini']);
+    Person::factory()->count(5)->create(['u_id' => $unit->id]);
+
+    // Expected: permission/scope lookups, person list (paginated count + data)
+    // and the eager-loaded unit. No per-row query => no N+1.
+    $this->assertNoNPlusOne(function () use ($user) {
+        $this->actingAs($user)->getJson('/api/persons')->assertOk();
+    }, 10);
+});
+
+it('increments exactly once outside an explicit transaction', function () {
+    $service = app(CacheInvalidationService::class);
+    $before = $service->getVersion('gis');
+
+    $next = $service->increment('gis');
+
+    expect($next)->toBe($before + 1)
+        ->and($service->getVersion('gis'))->toBe($before + 1);
+});
+
+it('schedules a second bump after an explicit transaction commits', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('gis_version', 10);
+
+    DB::transaction(function () use ($service) {
+        expect($service->increment('gis'))->toBe(11)
+            ->and($service->getVersion('gis'))->toBe(11);
+    });
+
+    expect($service->getVersion('gis'))->toBe(12);
+});
+
+it('does not serve a stale value pinned under the new version before commit', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('gis_version', 10);
+
+    DB::transaction(function () use ($service) {
+        $service->increment('gis');
+
+        $stale = $service->remember('gis', 'scope-a', fn () => 'stale-value', 60);
+        expect($stale)->toBe('stale-value');
+    });
+
+    $fresh = $service->remember('gis', 'scope-a', fn () => 'fresh-value', 60);
+
+    expect($fresh)->toBe('fresh-value');
+});
+
+it('does not bump again when the transaction rolls back', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('gis_version', 10);
+
+    expect(fn () => DB::transaction(function () use ($service) {
+        expect($service->increment('gis'))->toBe(11);
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class);
+
+    expect($service->getVersion('gis'))->toBe(11);
+});
+
+it('defers the second bump until the outermost explicit transaction commits', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('gis_version', 10);
+
+    DB::transaction(function () use ($service) {
+        DB::transaction(function () use ($service) {
+            expect($service->increment('gis'))->toBe(11);
+        });
+
+        expect($service->getVersion('gis'))->toBe(11);
+    });
+
+    expect($service->getVersion('gis'))->toBe(12);
+});
+
+it('does not double bump when DB::afterCommit executes synchronously', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('activity_log_version', 10);
+
+    DB::afterCommit(function () use ($service) {
+        $service->increment('activity_log');
+    });
+
+    expect($service->getVersion('activity_log'))->toBe(11);
+});
+
+it('does not double bump when a DB::afterCommit callback increments the service', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('activity_log_version', 10);
+
+    DB::transaction(function () use ($service) {
+        DB::afterCommit(function () use ($service) {
+            $service->increment('activity_log');
+        });
+
+        expect($service->getVersion('activity_log'))->toBe(10);
+    });
+
+    expect($service->getVersion('activity_log'))->toBe(11);
+});
+
+it('flushes a repeated batch increment once immediately and once after commit', function () {
+    $service = app(CacheInvalidationService::class);
+    Cache::set('report_persons_version', 10);
+    Cache::set('gis_version', 10);
+
+    DB::transaction(function () use ($service) {
+        $service->batch(function () use ($service) {
+            $service->increment('report_persons');
+            $service->increment('report_persons');
+            $service->increment('gis');
+        });
+
+        expect($service->getVersion('report_persons'))->toBe(11)
+            ->and($service->getVersion('gis'))->toBe(11);
+    });
+
+    expect($service->getVersion('report_persons'))->toBe(12)
+        ->and($service->getVersion('gis'))->toBe(12);
+});

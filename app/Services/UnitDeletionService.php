@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\UnitWriteScopeException;
+use App\Models\Person;
+use App\Models\Unit;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * #949 steps 2–3 — the impact report that has to run before any unit delete.
+ *
+ * Four counts, one service, two callers (`units.index::deleteUnit` and
+ * `UnitController::destroy`). It exists so the Livewire list and the JSON API
+ * cannot drift apart on what "safe to delete" means — which is exactly how the
+ * API became strictly weaker than the UI while both claimed to guard deletes.
+ * Since #2272 the count and the delete both live in `delete()`, one transaction
+ * with the unit row locked, so no write can land between the two.
+ *
+ * Both non-RESTRICT inbound constraints are counted below.
+ * The #1791 count (`unit_populations`) is itself `RESTRICT` and stops the
+ * delete at the database, so it is counted here to refuse it with a reason
+ * instead.
+ */
+class UnitDeletionService
+{
+    /**
+     * #2272 (audit #2266 F-01): count the impact and delete in ONE transaction
+     * with the unit row locked.
+     *
+     * `impact()` and `$unit->delete()` used to be two autocommit steps, so a
+     * `persons.u_id` or `user_units` write committing between
+     * them was invisible to the counts and the delete silently NULLed or
+     * CASCADEd it. Every foreign key that references `units` (SET NULL, CASCADE
+     * or RESTRICT) takes a `FOR KEY SHARE` row lock on the referenced unit row
+     * when it is written, and `FOR KEY SHARE` conflicts with `FOR UPDATE`: a
+     * writer in flight when this transaction starts either commits first — and
+     * is then counted by `impact()` — or blocks until this transaction commits,
+     * after which its FK fails. No writer can slip between the count and the
+     * delete.
+     *
+     * Returns the impact: a clear one means the unit was deleted; anything
+     * else means it was refused untouched, with the counts the caller reports.
+     * Both entry points (`units.index::deleteUnit` and `UnitController::destroy`)
+     * use this instead of `impact()` + `$unit->delete()`.
+     *
+     * #2384: every delete takes the hierarchy advisory lock before any row
+     * lock (the same order `UnitReparentService`/`UnitsImport` use) and
+     * re-checks the locked target against the caller's fresh, uncached scope.
+     * A unit moved out of scope while the request waited must not be deleted
+     * on the stale pre-flight snapshot.
+     *
+     * @throws UnitWriteScopeException when the target is outside the actor's
+     *                                 fresh scope once the lock is held
+     */
+    public function delete(Unit $unit, ?User $actor = null): UnitDeletionImpact
+    {
+        return DB::transaction(function () use ($unit, $actor): UnitDeletionImpact {
+            UnitReparentService::lockHierarchy();
+
+            $locked = Unit::query()
+                ->whereKey($unit->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null) {
+                // Another delete won the lock after the caller bound the route.
+                // Nothing is left to count or destroy; report a clear impact,
+                // the same success the old delete on a vanished row produced.
+                return new UnitDeletionImpact(0, 0, 0, 0);
+            }
+
+            $freshScope = app(AccessService::class)->freshUncachedAccessibleUnitIds($actor);
+            $unitId = (int) $locked->getKey();
+
+            if (! in_array($unitId, $freshScope, true)) {
+                throw UnitWriteScopeException::unit($unitId);
+            }
+
+            $impact = $this->impact($locked);
+
+            if ($impact->isClear()) {
+                $locked->delete();
+            }
+
+            return $impact;
+        });
+    }
+
+    public function impact(Unit $unit): UnitDeletionImpact
+    {
+        return new UnitDeletionImpact(
+            children: $unit->children()->count(),
+            // RESTRICT. Only leaf units own a row (unique on unit + year).
+            populations: DB::table('unit_populations')
+                ->where('unit_id', $unit->id)
+                ->count(),
+            persons: Person::query()->where('u_id', $unit->id)->count(),
+            // CASCADE — the only one of the three that destroys the row outright.
+            // `user_units` has a unique index on (user_id, unit_id), so a plain
+            // count is already the number of distinct accounts.
+            accounts: DB::table('user_units')->where('unit_id', $unit->id)->count(),
+        );
+    }
+}

@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Services;
+
+/**
+ * #949 — what deleting one unit would actually destroy.
+ *
+ * `units` has four inbound foreign keys. Two are `RESTRICT` and stop a
+ * delete by themselves (`units_parent_fk` and
+ * `unit_populations.unit_id`). Two are not: `persons.u_id` goes NULL, and
+ * `user_units` rows are CASCADEd away. The old code guarded the two the
+ * database could see and reported that as though the rest were protected.
+ * All four are counted here.
+ *
+ * This is a value object: it counts, it never queries, and it never renders.
+ * The two entry points (`units.index::deleteUnit` and `UnitController::destroy`)
+ * format it in their own language — Persian toast vs. English JSON — which is
+ * why the labels live in the callers and not here. What lives here is the
+ * *identity* of each blocker, so both surfaces name the same tables in the
+ * same order.
+ *
+ * @property-read int $children  child units (`units_parent_fk`, RESTRICT)
+ * @property-read int $populations   yearly population rows (`unit_populations.unit_id`, RESTRICT)
+ * @property-read int $persons   staff rows (`persons.u_id`, SET NULL)
+ * @property-read int $accounts  accounts linked via `user_units` (CASCADE)
+ */
+final readonly class UnitDeletionImpact
+{
+    public function __construct(
+        public int $children,
+        public int $populations,
+        public int $persons,
+        public int $accounts,
+    ) {}
+
+    /**
+     * Every non-zero table, in cascade order, keyed by identity.
+     *
+     * An empty array is the ONLY statement "this delete is safe" — there is no
+     * second, weaker answer.
+     *
+     * Both entry points do check `children` before calling `delete()`, because
+     * their children messages are part of a pinned contract
+     * (`'Cannot delete unit with children.'` is asserted by
+     * `UnitApiTest`). So in production `children` is always 0 here: it is a
+     * completeness backstop, not a live branch, and its label in the callers'
+     * maps is defensive for the same reason. (`delete()` re-counts under the
+     * unit-row lock, so a child that commits in between is still refused —
+     * with this same identity in `blockers()`.)
+     *
+     * @return array<string, int>
+     */
+    public function blockers(): array
+    {
+        return array_filter([
+            'children' => $this->children,
+            'populations' => $this->populations,
+            'persons' => $this->persons,
+            'accounts' => $this->accounts,
+        ], fn (int $count): bool => $count > 0);
+    }
+
+    public function isClear(): bool
+    {
+        return $this->blockers() === [];
+    }
+}

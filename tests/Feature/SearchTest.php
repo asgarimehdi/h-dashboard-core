@@ -1,0 +1,443 @@
+<?php
+
+use App\Models\Person;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Livewire\Features\SupportLifecycleHooks\DirectlyCallingLifecycleHooksNotAllowedException;
+use Livewire\Livewire;
+use Tests\Support\Concerns\InteractsWithTestSetup;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class, InteractsWithTestSetup::class);
+
+beforeEach(function () {
+    $this->seed(PermissionSeeder::class);
+
+    $this->seedLookupTables();
+
+    $this->unit = Unit::create(['name' => 'واحد تست']);
+    $this->person = Person::create([
+        'n_code' => '1234567890',
+        'f_name' => 'تست',
+        'l_name' => 'کاربر',
+        'u_id' => $this->unit->id,
+        's_id' => 1,
+        't_id' => 1,
+        'e_id' => 1,
+        'r_id' => 1,
+    ]);
+
+    $this->user = User::factory()->create([
+        'n_code' => '1234567890',
+        'password' => Hash::make('password'),
+    ]);
+
+    // Membership (`user_units`) is the sole source of scope (#1830, owner
+    // decision D1=B). The fixture must hold it explicitly instead of leaning
+    // on the person's HR `u_id`, which is no longer an access grant.
+    $this->user->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
+});
+
+test('guest is redirected from search page', function () {
+    $this->get('/search')->assertRedirect('/login');
+});
+
+test('authenticated user can load search page', function () {
+    $this->actingAs($this->user);
+    $this->get('/search')->assertStatus(200);
+});
+
+test('search page starts with empty state', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test('search.index')
+        ->assertSet('query', '')
+        ->assertSet('hasSearched', false)
+        ->assertSet('results.users', [])
+        ->assertSet('results.units', []);
+});
+
+/**
+ * #2048 behavioural ratchet. search.index is read-only at the Livewire surface
+ * (it returns projections and writes no rows/dispatches no events), so the
+ * server-side outcome it owns is `mount()` — the lifecycle hook must not be
+ * callable as a remote action on an open tab.
+ */
+test('search mount cannot be called as a client action', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test('search.index')
+        ->assertSet('query', '');
+
+    $this->expectException(DirectlyCallingLifecycleHooksNotAllowedException::class);
+
+    $component->call('mount');
+});
+
+test('single persian letter does not search, and the public method stays guarded', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test('search.index')
+        ->set('query', 'ا')             // 1 character / 2 bytes
+        ->assertSet('hasSearched', false)
+        ->assertSet('results', ['users' => [], 'units' => []]);
+
+    // Snapshot-reachable public method: the second guard must not run the search either.
+    $component->call('search')
+        ->assertSet('hasSearched', false)
+        ->assertSet('results.units', []);
+});
+
+test('two persian letters still search', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo('organization');
+
+    $component = Livewire::test('search.index')->set('query', 'تس');
+
+    expect($component->get('hasSearched'))->toBeTrue()
+        ->and($component->get('results.units.0.name'))->toBe('واحد تست');
+});
+
+test('single ascii letter still does not search', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test('search.index')
+        ->set('query', 'a')
+        ->assertSet('hasSearched', false)
+        ->assertSet('results.units', []);
+});
+
+test('whitespace-only query does not search', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test('search.index')
+        ->set('query', '  ')
+        ->assertSet('hasSearched', false)
+        ->assertSet('results.units', []);
+});
+
+test('percent wildcards do not match every row', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo(['manage_users', 'organization']);
+
+    Unit::create(['name' => 'QwxAlpha', 'parent_id' => $this->unit->id]);
+
+    $component = Livewire::test('search.index')->set('query', '%%')->call('search');
+
+    expect($component->get('hasSearched'))->toBeTrue()
+        ->and($component->get('results'))->toBe([
+            'users' => [], 'units' => [],
+        ]);
+});
+
+test('underscore matches only a literal underscore', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo('organization');
+
+    foreach (['Qwx_One', 'QwxXOne'] as $name) {
+        Unit::create(['name' => $name, 'parent_id' => $this->unit->id]);
+    }
+
+    $units = Livewire::test('search.index')
+        ->set('query', 'Qwx_O')
+        ->call('search')
+        ->get('results.units');
+
+    expect(array_column($units, 'name'))->toBe(['Qwx_One']);
+});
+
+test('escaping does not fold persian variants', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo('organization');
+
+    $zwnj = 'حرفه'."\u{200C}".'ای';   // U+200C inside the word
+    $arabicYeh = 'عل'."\u{064A}";     // U+064A (Arabic yeh)
+
+    Unit::create(['name' => $zwnj, 'parent_id' => $this->unit->id]);
+    Unit::create(['name' => $arabicYeh, 'parent_id' => $this->unit->id]);
+
+    foreach ([$zwnj, $arabicYeh] as $q) {
+        $names = array_column(
+            Livewire::test('search.index')->set('query', $q)->call('search')->get('results.units'),
+            'name'
+        );
+
+        expect($names)->toContain($q);
+    }
+});
+
+test('search page filters units by query', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo('organization');
+
+    Unit::create(['name' => 'واحد جستجو', 'parent_id' => $this->unit->id]);
+
+    Livewire::test('search.index')
+        ->set('query', 'جستجو')
+        ->call('search')
+        ->assertSee('واحد جستجو');
+});
+
+test('account without destination permissions sees no users or units in search', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo('kargozini');
+
+    $colleague = Person::create([
+        'n_code' => '9988776654',
+        'f_name' => 'محرمانه',
+        'l_name' => 'گزارش',
+        'u_id' => $this->unit->id,
+        's_id' => 1,
+        't_id' => 1,
+        'e_id' => 1,
+        'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+    Unit::create(['name' => 'واحد محرمانه', 'parent_id' => $this->unit->id]);
+
+    $results = Livewire::test('search.index')
+        ->set('query', 'محرمانه')
+        ->call('search')
+        ->get('results');
+
+    expect($results['users'])->toBe([])
+        ->and($results['units'])->toBe([])
+        ->and(json_encode($results))->not->toContain('محرمانه');
+});
+
+test('manage_users holder still sees users branch', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo('manage_users');
+
+    $colleague = Person::create([
+        'n_code' => '9988776655',
+        'f_name' => 'QwxKmgmt',
+        'l_name' => 'Testi',
+        'u_id' => $this->unit->id,
+        's_id' => 1,
+        't_id' => 1,
+        'e_id' => 1,
+        'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+
+    Livewire::test('search.index')
+        ->set('query', 'QwxKmgmt')
+        ->call('search')
+        ->assertSee('QwxKmgmt');
+});
+
+test('search payload exposes only projected keys', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo(['manage_users', 'organization']);
+
+    $colleague = Person::create([
+        'n_code' => '1122334455',
+        'f_name' => 'QwxColleague',
+        'l_name' => 'QwxProj',
+        'phone' => '09120000000',
+        'birth_date' => '1990-01-01',
+        'u_id' => $this->unit->id,
+        's_id' => 1,
+        't_id' => 1,
+        'e_id' => 1,
+        'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+
+    $results = Livewire::test('search.index')
+        ->set('query', 'QwxProj')
+        ->call('search')
+        ->get('results');
+
+    $foundUser = collect($results['users'])->firstWhere('id', '<>', $this->user->id)
+        ?? $results['users'][0];
+    expect($foundUser)->toHaveKeys(['id', 'person'])
+        ->and($foundUser)->toHaveCount(2)
+        ->and($foundUser['person'])->toHaveKeys(['f_name', 'l_name', 'semat'])
+        ->and($foundUser['person'])->toHaveCount(3);
+
+    $payload = json_encode($results);
+    expect($payload)->not->toContain('09120000000')
+        ->and($payload)->not->toContain('1122334455')
+        ->and($payload)->not->toContain('1990-01-01');
+
+    $unitResults = Livewire::test('search.index')
+        ->set('query', 'تست')
+        ->call('search')
+        ->get('results');
+
+    expect($unitResults['units'][0])->toHaveKeys(['id', 'name'])
+        ->and($unitResults['units'][0])->toHaveCount(2);
+});
+
+test('global search plucks the in-scope user ids once per scope window', function () {
+    $this->actingAs($this->user);
+
+    // Exact signature of the in-scope user-id pluck (#2008): a bare `id`
+    // projection over users with the two whereHas subqueries. The users
+    // branch itself projects `id`, `n_code`, so it does not match.
+    $plucks = fn (): array => collect(DB::getQueryLog())
+        ->pluck('query')
+        ->filter(fn (string $sql): bool => str_starts_with($sql, 'select "id" from "users"')
+            && str_contains($sql, '"user_units"'))
+        ->values()
+        ->all();
+
+    $component = Livewire::test('search.index');
+
+    DB::enableQueryLog();
+
+    $component->set('query', 'تس');          // keystroke 1 — opens the scope window
+    expect($plucks())->toHaveCount(1);
+
+    DB::flushQueryLog();
+    $component->set('query', 'تست');         // keystroke 2 — different term, same scope
+    expect($plucks())->toHaveCount(0);
+
+    DB::flushQueryLog();
+    $component->call('search');              // same term, results cache hit
+    expect($plucks())->toHaveCount(0);
+});
+
+test('search cache keys keep two different scopes apart', function () {
+    $otherUnit = Unit::create(['name' => 'واحد دوم']);
+
+    $personA = Person::create([
+        'n_code' => '7000000001', 'f_name' => 'QwxScoped', 'l_name' => 'Alpha',
+        'u_id' => $this->unit->id, 's_id' => 1, 't_id' => 1, 'e_id' => 1, 'r_id' => 1,
+    ]);
+    $userA = User::factory()->create(['n_code' => $personA->n_code]);
+    $userA->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
+
+    $personB = Person::create([
+        'n_code' => '7000000002', 'f_name' => 'QwxScoped', 'l_name' => 'Beta',
+        'u_id' => $otherUnit->id, 's_id' => 1, 't_id' => 1, 'e_id' => 1, 'r_id' => 1,
+    ]);
+    $userB = User::factory()->create(['n_code' => $personB->n_code]);
+    $userB->units()->attach($otherUnit->id, ['role' => 'staff', 'is_primary' => true]);
+
+    $userA->givePermissionTo('manage_users');
+    $userB->givePermissionTo('manage_users');
+
+    $idsFor = function (User $viewer): array {
+        $this->actingAs($viewer);
+
+        return array_column(
+            Livewire::test('search.index')->set('query', 'QwxScoped')->call('search')->get('results.users'),
+            'id'
+        );
+    };
+
+    expect($idsFor($userA))->toBe([$userA->id])
+        ->and($idsFor($userB))->toBe([$userB->id]);
+});
+
+test('search cache keys keep two users with the same scope apart', function () {
+    $other = User::factory()->create(['n_code' => '7000000003']);
+    $other->units()->attach($this->unit->id, ['role' => 'staff', 'is_primary' => true]);
+    // Same scope and same query, different destination gates: the cached
+    // payload of one viewer must never serve the other.
+    $this->user->givePermissionTo('manage_users');
+    $other->givePermissionTo('organization');
+
+    $this->unit->update(['name' => 'واحد QwxOwner']);
+    $colleague = Person::create([
+        'n_code' => '7000000004', 'f_name' => 'QwxOwner', 'l_name' => 'همکار',
+        'u_id' => $this->unit->id, 's_id' => 1, 't_id' => 1, 'e_id' => 1, 'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+
+    $resultsFor = function (User $viewer): array {
+        $this->actingAs($viewer);
+
+        return Livewire::test('search.index')->set('query', 'QwxOwner')->call('search')->get('results');
+    };
+
+    $mine = $resultsFor($this->user);
+    expect($mine['users'])->not->toBe([])
+        ->and($mine['units'])->toBe([]);
+
+    $theirs = $resultsFor($other);
+    expect($theirs['users'])->toBe([])
+        ->and($theirs['units'])->not->toBe([]);
+});
+
+test('search result links point to openable destinations', function () {
+    $this->actingAs($this->user);
+    $this->user->givePermissionTo(['manage_users', 'organization']);
+    $this->unit->update(['name' => 'واحد QwxLink']);
+
+    $colleague = Person::create([
+        'n_code' => '7000000101', 'f_name' => 'همکار', 'l_name' => 'QwxLink',
+        'u_id' => $this->unit->id, 's_id' => 1, 't_id' => 1, 'e_id' => 1, 'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+
+    Livewire::test('search.index')
+        ->set('query', 'QwxLink')
+        ->call('search')
+        ->assertSeeHtml('href="/users"')
+        ->assertSeeHtml('href="/units"')
+        ->assertDontSeeHtml('/profile?id=');
+});
+
+test('search branches are gated by their destination permissions', function (
+    array $permissions,
+    ?string $visibleKey,
+    string $seenLink,
+) {
+    $this->actingAs($this->user);
+
+    if ($permissions !== []) {
+        $this->user->givePermissionTo($permissions);
+    }
+
+    $this->unit->update(['name' => 'واحد QwxGate']);
+
+    $colleague = Person::create([
+        'n_code' => '7000000102', 'f_name' => 'همکار', 'l_name' => 'QwxGate',
+        'u_id' => $this->unit->id, 's_id' => 1, 't_id' => 1, 'e_id' => 1, 'r_id' => 1,
+    ]);
+    User::factory()->create(['n_code' => $colleague->n_code]);
+
+    $component = Livewire::test('search.index')
+        ->set('query', 'QwxGate')
+        ->call('search');
+
+    $results = $component->get('results');
+
+    foreach (['users', 'units'] as $key) {
+        if ($key === $visibleKey) {
+            expect($results[$key])->not->toBe([]);
+        } else {
+            expect($results[$key])->toBe([]);
+        }
+    }
+
+    $allLinks = [
+        'users' => 'href="/users"',
+        'profile' => '/profile?id=',
+        'units' => 'href="/units"',
+    ];
+
+    foreach ($allLinks as $name => $link) {
+        if ($name === $seenLink) {
+            $component->assertSeeHtml($link);
+        } else {
+            $component->assertDontSeeHtml($link);
+        }
+    }
+
+    if ($visibleKey === null) {
+        $component->assertSee('نتیجه‌ای یافت نشد');
+    }
+})->with([
+    'no permissions' => [[], null, 'none'],
+    'organization only' => [['organization'], 'units', 'units'],
+    'manage_users only' => [['manage_users'], 'users', 'users'],
+]);

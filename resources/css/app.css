@@ -1,0 +1,1114 @@
+@import "tailwindcss";
+
+/**
+   Highcharts 13 palette variables (#2151).
+
+   Highcharts 13 draws every chart colour from `--highcharts-color-*`,
+   `--highcharts-neutral-color-*` and friends. By default the library
+   injects those variables into a `<style>` element at runtime — with a
+   hard-coded nonce that never matches ours, so CSP enforcing blocks it
+   (style-src-elem violation) and every default fill resolves to black.
+   We ship the same variables through the normal app stylesheet and turn
+   the injection off in `resources/js/highcharts-setup.js`, which is the
+   documented CSP-safe path (`palette.injectCSS: false`). The file comes
+   from the `highcharts` canary package, pinned to the vendored version by
+   `VendoredAssetsVersionTest`.
+*/
+@import "../../node_modules/highcharts/css/highcharts-palette.css";
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+}
+
+/**
+    The lines above are intact.
+    The lines below were added by maryUI installer.
+*/
+
+/** daisyUI */
+/* #1227: every built-in theme, counted explicitly in daisyUI's `themeOrder`.
+   `themes: all` is NOT equivalent — the plugin's branch hard-codes light/dark
+   and drops both flags; the hybrid form makes the plugin treat `all` as an
+   unknown name and silently drops 32 themes. Only the explicit list keeps
+   fantasy on :root and luxury for prefers-color-scheme: dark. */
+@plugin "daisyui" {
+    themes: light, dark, cupcake, bumblebee, emerald, corporate, synthwave, retro,
+        cyberpunk, valentine, halloween, garden, forest, aqua, lofi, pastel,
+        fantasy --default, wireframe, black, luxury --prefersdark, dracula, cmyk,
+        autumn, business, acid, lemonade, night, coffee, winter, dim, nord,
+        sunset, caramellatte, abyss, silk;
+}
+
+/* maryUI */
+@source "../../vendor/robsontenorio/mary/src/View/Components/**/*.php";
+
+/* Theme toggle */
+/* #1224 / #1227: every theme a user can pick as a dark pole must be covered
+   here, or a `dark:` utility silently keeps its light styling on it.
+   The list is exactly the dark family from App\Support\ThemeFamilies (daisyUI
+   declares `color-scheme: dark` for these fourteen). */
+@custom-variant dark (
+    &:where([data-theme=dark], [data-theme=dark] *),
+    &:where([data-theme=synthwave], [data-theme=synthwave] *),
+    &:where([data-theme=coffee], [data-theme=coffee] *),
+    &:where([data-theme=luxury], [data-theme=luxury] *),
+    &:where([data-theme=abyss], [data-theme=abyss] *),
+    &:where([data-theme=aqua], [data-theme=aqua] *),
+    &:where([data-theme=black], [data-theme=black] *),
+    &:where([data-theme=business], [data-theme=business] *),
+    &:where([data-theme=dim], [data-theme=dim] *),
+    &:where([data-theme=dracula], [data-theme=dracula] *),
+    &:where([data-theme=forest], [data-theme=forest] *),
+    &:where([data-theme=halloween], [data-theme=halloween] *),
+    &:where([data-theme=night], [data-theme=night] *),
+    &:where([data-theme=sunset], [data-theme=sunset] *)
+);
+
+
+/**
+* Paginator - Traditional style
+* Because Laravel defaults does not match well the design of daisyUI.
+*/
+
+.mary-table-pagination span[aria-current="page"] > span {
+    @apply bg-primary text-base-100;
+}
+
+.mary-table-pagination button {
+    @apply cursor-pointer;
+}
+
+/* ------------------ */
+/* Alpine's `x-cloak` contract (#1532): one rule for every page — the
+   API-auth banner and every other initially-hidden panel rely on it, and only
+   the auth layout used to define it. It belongs in this stylesheet, not in a
+   nonce'd `<style>` block: Livewire's `wire:navigate` head-merge parses the new
+   page with DOMParser, which strips the nonce, so a block here violates
+   `style-src-elem` with a per-run hash (same ruling as #1496). */
+[x-cloak] {
+    display: none !important;
+}
+
+@font-face {
+    font-family: "Vazirmatn";
+    src: url("/fonts/Vazirmatn-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Vazirmatn";
+    src: url("/fonts/Vazirmatn-Bold.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+#map {
+    z-index: 0;
+}
+#route-info {
+    margin-top: 10px;
+    padding: 10px;
+    text-align: right;
+    direction: rtl;
+}
+
+/* =====================================================================
+   Leaflet + Jalali datepicker theming (#2393).
+
+   `leaflet.css`, `leaflet-routing-machine.css`, `leaflet.draw.css` and
+   `jalalidatepicker.min.css` are vendored and hard-code light colours; the
+   core/datepicker files are also linked in the layout <head> AFTER this
+   stylesheet. Every rule below therefore (a) reads daisyUI design tokens, so
+   it follows any light/dark theme pole immediately at runtime, and (b) adds
+   an extra `.leaflet-container` class (or `html jdp-container`) so its
+   specificity wins regardless of stylesheet order.
+   ===================================================================== */
+
+/* ---------- Leaflet core controls & surfaces ---------- */
+.leaflet-container.leaflet-container {
+    background-color: var(--color-base-200);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container a {
+    color: var(--color-primary);
+}
+.leaflet-container.leaflet-container .leaflet-zoom-box {
+    border-color: var(--color-primary);
+    background-color: color-mix(in oklab, var(--color-primary) 15%, transparent);
+}
+
+/* zoom / control bars */
+.leaflet-container.leaflet-container .leaflet-bar {
+    border-color: var(--color-base-300);
+    box-shadow: 0 1px 5px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-bar a {
+    background-color: var(--color-base-100);
+    border-bottom-color: var(--color-base-300);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-bar a:hover,
+.leaflet-container.leaflet-container .leaflet-bar a:focus {
+    background-color: var(--color-base-200);
+}
+.leaflet-container.leaflet-container .leaflet-bar a.leaflet-disabled {
+    background-color: var(--color-base-200);
+    color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+}
+
+/* layers control */
+.leaflet-container.leaflet-container .leaflet-control-layers,
+.leaflet-container.leaflet-container .leaflet-control-layers-expanded {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    box-shadow: 0 1px 5px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-control-layers-separator {
+    border-top-color: var(--color-base-300);
+}
+
+/* attribution + scale */
+.leaflet-container.leaflet-container .leaflet-control-attribution {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-control-scale-line {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-content);
+    color: var(--color-base-content);
+    text-shadow: none;
+}
+
+/* popups */
+.leaflet-container.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container.leaflet-container .leaflet-popup-tip {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    box-shadow: 0 3px 14px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.leaflet-container.leaflet-container a.leaflet-popup-close-button {
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.leaflet-container.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container.leaflet-container a.leaflet-popup-close-button:focus {
+    color: var(--color-base-content);
+}
+
+/* div icon + tooltips */
+.leaflet-container.leaflet-container .leaflet-div-icon {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-300);
+}
+.leaflet-container.leaflet-container .leaflet-tooltip {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-100);
+    color: var(--color-base-content);
+    box-shadow: 0 1px 3px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-tooltip-top:before {
+    border-top-color: var(--color-base-100);
+}
+.leaflet-container.leaflet-container .leaflet-tooltip-bottom:before {
+    border-bottom-color: var(--color-base-100);
+}
+.leaflet-container.leaflet-container .leaflet-tooltip-left:before {
+    border-left-color: var(--color-base-100);
+}
+.leaflet-container.leaflet-container .leaflet-tooltip-right:before {
+    border-right-color: var(--color-base-100);
+}
+
+/* ---------- leaflet-routing-machine (reusable routing infra) ---------- */
+.leaflet-container.leaflet-container .leaflet-routing-container,
+.leaflet-container.leaflet-container .leaflet-routing-error {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-routing-alt {
+    background-color: var(--color-base-200);
+    font-family: "Vazirmatn", sans-serif;
+}
+.leaflet-container.leaflet-container .leaflet-routing-alt,
+.leaflet-container.leaflet-container .leaflet-routing-geocoders,
+.leaflet-container.leaflet-container .leaflet-routing-error {
+    border-bottom-color: var(--color-base-300);
+}
+.leaflet-container.leaflet-container .leaflet-routing-alt-minimized {
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-routing-alt tr:hover,
+.leaflet-container.leaflet-container .leaflet-routing-geocoder-selected,
+.leaflet-container.leaflet-container .leaflet-routing-geocoder-result tr:hover {
+    background-color: var(--color-base-300);
+}
+.leaflet-container.leaflet-container .leaflet-routing-alt::-webkit-scrollbar-track {
+    background-color: var(--color-base-300);
+}
+.leaflet-container.leaflet-container .leaflet-routing-alt::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-routing-geocoders input {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-300);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-routing-geocoders button {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-300);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-routing-geocoders button:hover {
+    background-color: var(--color-base-200);
+}
+.leaflet-container.leaflet-container .leaflet-routing-geocoder-result table {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-300);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-routing-geocoder-no-results {
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-routing-remove-waypoint:after {
+    background-color: var(--color-base-100);
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-routing-remove-waypoint:hover:after {
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-routing-collapse-btn {
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+
+/* ---------- leaflet.draw (units/map) ---------- */
+.leaflet-container.leaflet-container .leaflet-draw-actions a {
+    background-color: var(--color-base-200);
+    border-left-color: var(--color-base-300);
+    color: var(--color-base-content);
+}
+.leaflet-container.leaflet-container .leaflet-draw-actions a:hover {
+    background-color: var(--color-base-300);
+}
+.leaflet-container.leaflet-container .leaflet-mouse-marker {
+    background-color: var(--color-base-100);
+}
+.leaflet-container.leaflet-container .leaflet-draw-tooltip {
+    background-color: var(--color-neutral);
+    border-color: transparent;
+    color: var(--color-neutral-content);
+}
+.leaflet-container.leaflet-container .leaflet-draw-tooltip:before {
+    border-right-color: var(--color-neutral);
+}
+.leaflet-container.leaflet-container .leaflet-error-draw-tooltip {
+    background-color: var(--color-error);
+    border-color: var(--color-error);
+    color: var(--color-error-content);
+}
+.leaflet-container.leaflet-container .leaflet-error-draw-tooltip:before {
+    border-right-color: var(--color-error);
+}
+.leaflet-container.leaflet-container .leaflet-draw-tooltip-subtext {
+    color: color-mix(in oklab, var(--color-neutral-content) 70%, transparent);
+}
+.leaflet-container.leaflet-container .leaflet-edit-marker-selected {
+    background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    border-color: color-mix(in oklab, var(--color-primary) 60%, transparent);
+}
+
+/* Recolour the Leaflet.draw spritesheet with `currentColor` via a mask so the
+   toolbar icons follow the button foreground token in both light and dark
+   (the vendored SVG is fixed #464646, which disappears on a dark control). */
+.leaflet-container.leaflet-container .leaflet-draw-toolbar a {
+    position: relative;
+    background-image: none;
+}
+.leaflet-container.leaflet-container .leaflet-draw-toolbar a::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: currentColor;
+    -webkit-mask-image: url("/css/leaflet/images/leaflet/spritesheet.svg");
+    mask-image: url("/css/leaflet/images/leaflet/spritesheet.svg");
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 300px 30px;
+    mask-size: 300px 30px;
+    -webkit-mask-position: var(--draw-icon-pos, 0 0);
+    mask-position: var(--draw-icon-pos, 0 0);
+    pointer-events: none;
+}
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-draw-polyline { --draw-icon-pos: -2px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-draw-polygon { --draw-icon-pos: -31px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-draw-rectangle { --draw-icon-pos: -62px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-draw-circle { --draw-icon-pos: -92px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-draw-marker { --draw-icon-pos: -122px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-draw-circlemarker { --draw-icon-pos: -273px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-edit-edit { --draw-icon-pos: -152px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-edit-remove { --draw-icon-pos: -182px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-edit-edit.leaflet-disabled { --draw-icon-pos: -212px -2px; }
+.leaflet-container.leaflet-container .leaflet-draw-toolbar .leaflet-draw-edit-remove.leaflet-disabled { --draw-icon-pos: -242px -2px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-draw-polyline { --draw-icon-pos: 0 -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-draw-polygon { --draw-icon-pos: -29px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-draw-rectangle { --draw-icon-pos: -60px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-draw-circle { --draw-icon-pos: -90px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-draw-marker { --draw-icon-pos: -120px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-draw-circlemarker { --draw-icon-pos: -271px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-edit-edit { --draw-icon-pos: -150px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-edit-remove { --draw-icon-pos: -180px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-edit-edit.leaflet-disabled { --draw-icon-pos: -210px -1px; }
+.leaflet-container.leaflet-container.leaflet-touch .leaflet-draw-toolbar .leaflet-draw-edit-remove.leaflet-disabled { --draw-icon-pos: -240px -2px; }
+
+/* ---------- map filter panel ---------- */
+.controls-panel {
+    padding: 15px;
+    background-color: color-mix(in oklab, var(--color-base-100) 88%, transparent);
+    color: var(--color-base-content);
+    border-radius: 12px;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    width: 270px;
+    box-shadow: 0 0 10px color-mix(in oklab, var(--color-base-content) 20%, transparent);
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+/* ---------- dark tile inversion ----------
+   Only the raster tile layer is inverted; controls/popups are token-coloured
+   and must not be double-inverted. `@variant dark` expands to the 14 dark
+   theme poles from App\Support\ThemeFamilies; the media-query branch covers
+   a first load with no stored theme (`data-theme` unset, daisyUI's
+   `luxury --prefersdark` fallback). */
+@variant dark {
+    .leaflet-container.leaflet-container .leaflet-layer {
+        filter: invert(100%) hue-rotate(180deg) brightness(100%) contrast(100%);
+    }
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .leaflet-container.leaflet-container .leaflet-layer {
+        filter: invert(100%) hue-rotate(180deg) brightness(100%) contrast(100%);
+    }
+}
+
+/* ---------- jalalidatepicker (report/activity filters) ---------- */
+html jdp-container {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    box-shadow: 0 1px 6px color-mix(in oklab, var(--color-base-content) 20%, transparent),
+        0 1px 4px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+html jdp-container .jdp-icon-minus,
+html jdp-container .jdp-icon-plus {
+    border-color: var(--color-base-300);
+    color: var(--color-base-content);
+}
+html jdp-container .jdp-months,
+html jdp-container .jdp-years {
+    fill: currentColor;
+    color: var(--color-base-content);
+}
+html jdp-container .jdp-month,
+html jdp-container .jdp-month input,
+html jdp-container .jdp-month select,
+html jdp-container .jdp-time,
+html jdp-container .jdp-time input,
+html jdp-container .jdp-time select,
+html jdp-container .jdp-year,
+html jdp-container .jdp-year input,
+html jdp-container .jdp-year select {
+    background-color: var(--color-base-100);
+    color: inherit;
+}
+html jdp-container .jdp-day,
+html jdp-container .jdp-day-name {
+    color: var(--color-base-content);
+}
+html jdp-container .jdp-day.today,
+html jdp-container .jdp-day-name.today {
+    border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+}
+html jdp-container .jdp-day.selected,
+html jdp-container .jdp-day-name.selected {
+    background-color: var(--color-primary) !important;
+    color: var(--color-primary-content) !important;
+}
+html jdp-container .jdp-day.holly-day,
+html jdp-container .jdp-day.last-week,
+html jdp-container .jdp-day-name.holly-day,
+html jdp-container .jdp-day-name.last-week {
+    color: var(--color-error);
+}
+html jdp-container .jdp-day:not(.disabled-day):hover {
+    background-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+html jdp-container .jdp-day-name {
+    background-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+html jdp-container .jdp-btn-close,
+html jdp-container .jdp-btn-empty,
+html jdp-container .jdp-btn-today {
+    background-color: var(--color-primary);
+    color: var(--color-primary-content);
+}
+html jdp-container .jdp-time-container .jdp-time select {
+    background-color: var(--color-base-200);
+    color: var(--color-base-content);
+}
+
+/* =====================================================================
+   Stitch-style theme additions (inspired by stitch.withgoogle.com)
+   Keeps maryUI / daisyUI tokens so the theme selector (dark/light) works.
+   ===================================================================== */
+
+/* ---- Reusable entrance animations (respects prefers-reduced-motion) ---- */
+@keyframes stitch-rise {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes stitch-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+@keyframes stitch-float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-14px); }
+}
+@keyframes stitch-drift {
+    0%   { transform: translate(0, 0) scale(1); }
+    33%  { transform: translate(30px, -40px) scale(1.08); }
+    66%  { transform: translate(-25px, 20px) scale(0.95); }
+    100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes stitch-dash {
+    to { stroke-dashoffset: -1000; }
+}
+@keyframes stitch-spin-slow {
+    to { transform: rotate(360deg); }
+}
+@keyframes stitch-hue {
+    0%   { filter: hue-rotate(0deg); }
+    100% { filter: hue-rotate(360deg); }
+}
+@keyframes stitch-shimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.stitch-rise  { animation: stitch-rise 0.8s cubic-bezier(.22,.9,.36,1) both; }
+.stitch-fade  { animation: stitch-fade 1s ease both; }
+.stitch-float { animation: stitch-float 6s ease-in-out infinite; }
+.stitch-drift { animation: stitch-drift 18s ease-in-out infinite; }
+.stitch-spin-slow { animation: stitch-spin-slow 40s linear infinite; }
+
+/* Staggered entrance */
+.stitch-delay-1  { animation-delay: .1s; }
+.stitch-delay-2  { animation-delay: .25s; }
+.stitch-delay-3  { animation-delay: .4s; }
+.stitch-delay-4  { animation-delay: .55s; }
+.stitch-delay-5  { animation-delay: .7s; }
+.stitch-delay-6  { animation-delay: .85s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .stitch-rise, .stitch-fade, .stitch-float, .stitch-drift,
+    .stitch-spin-slow {
+        animation: none !important;
+    }
+}
+
+/* ---- Woven / braided grid background (light + dark aware) ---- */
+.stitch-bg {
+    position: relative;
+}
+.stitch-bg::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-color: #FDFAF3;
+    background-image:
+        linear-gradient(to right, rgba(27,27,24,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(27,27,24,0.05) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(248,184,3,0.10), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(240,172,184,0.12), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(255,117,15,0.08), transparent 45%);
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%, 100% 100%;
+}
+[data-theme="dark"].stitch-bg::before,
+[data-theme="synthwave"].stitch-bg::before,
+.dark .stitch-bg::before {
+    background-color: #140C1E;
+    background-image:
+        linear-gradient(to right, rgba(255,255,255,0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.045) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(167,139,250,0.14), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(34,211,238,0.12), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(255,117,15,0.10), transparent 45%);
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* ---- Stitch thread divider ---- */
+.stitch-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+}
+.stitch-divider::before,
+.stitch-divider::after {
+    content: "";
+    flex: 1;
+    height: 3px;
+    border-radius: 9999px;
+    background-image: linear-gradient(to left, transparent, currentColor 40%, currentColor 60%, transparent);
+    opacity: .4;
+}
+
+/* ---- Animated floating blobs ---- */
+.stitch-blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(60px);
+    opacity: .55;
+    pointer-events: none;
+    will-change: transform;
+}
+
+/* ---- Marquee of thread dots (Canvas-like decoration) ---- */
+.stitch-dots {
+    background-image: radial-gradient(circle, currentColor 2px, transparent 2.5px);
+    background-size: 18px 18px;
+    opacity: .5;
+}
+
+/* ---- Gradient text (Google-style) ---- */
+.stitch-gradient-text {
+    background: linear-gradient(100deg, #F8B803 0%, #FF750F 30%, #F0304E 55%, #7C3AED 80%, #22D3EE 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    background-size: 200% auto;
+    animation: stitch-shimmer 8s linear infinite;
+}
+[data-theme="dark"] .stitch-gradient-text {
+    background: linear-gradient(100deg, #FCD34D 0%, #FB923C 30%, #FF6B81 55%, #A78BFA 80%, #67E8F9 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    background-size: 200% auto;
+    animation: stitch-shimmer 8s linear infinite;
+}
+
+/* ---- Rounded "stitched" card ---- */
+.stitch-card {
+    position: relative;
+    border-radius: 1.75rem;
+    background: color-mix(in oklab, var(--color-base-100) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,.25);
+}
+
+/* Keep scrollbar pretty + consistent in both themes */
+
+/* =====================================================================
+   Glassmorphism (حالت شیشه‌ای) — کل محتوای رابط
+   Uses DaisyUI theme tokens (--color-base-100 / --color-base-content) so
+   the theme selector (dark / light / synthwave / fantasy / luxury) keeps
+   working automatically. color-mix() re-tints the glass for every theme.
+   Applied only to the main "surface" elements (not tiny controls) to
+   stay light — backdrop-filter is GPU-accelerated at a moderate 12px.
+   Add class="glass" anywhere for an extra glass panel.
+   ===================================================================== */
+@layer components {
+    .glass {
+        background-color: color-mix(in oklab, var(--color-base-100) 70%, transparent);
+        -webkit-backdrop-filter: blur(12px) saturate(160%);
+        backdrop-filter: blur(12px) saturate(160%);
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+        box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.28);
+    }
+    .glass-strong {
+        background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
+        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        backdrop-filter: blur(16px) saturate(180%);
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 16%, transparent);
+        box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.34);
+    }
+}
+
+/* Apply glass globally to the major surfaces — no Blade/vendor edits needed.
+   !important overrides maryUI/daisyUI's own bg-base-100 on these elements. */
+.card,
+.modal-box,
+.navbar,
+.dropdown-content,
+.menu,
+.popover,
+.toast,
+.alert,
+.stat,
+.drawer-side {
+    background-color: color-mix(in oklab, var(--color-base-100) 70%, transparent) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+    backdrop-filter: blur(12px) saturate(160%) !important;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent) !important;
+    box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Alert/toast text must stay readable on the glass background above.
+   That rule replaces the variant background (alert-warning etc.) with a
+   base-100 glass panel, but text color stays --color-*-content — which DaisyUI
+   designs FOR the bright variant background. Measured against base-100:
+   error-content 1.01:1, success-content 1.58:1, warning-content 1.71:1 in the
+   dark theme (unreadable); light themes read fine against white, which is why
+   the bug only shows in dark mode.
+   Fix: keep the semantic hue but anchor it to --color-base-content (which every
+   DaisyUI theme guarantees contrast against base-100). 30% variant color was
+   measured across all 7 enabled themes (light, dark, synthwave, coffee,
+   cupcake, fantasy, luxury) — worst case 6.90:1 (coffee/success), all pass
+   WCAG AA (≥4.5). Using the full variant color instead would fix dark themes
+   and break light ones (warning on white = 1.76:1).
+   Covers the toast body (title + description + icon all inherit currentColor)
+   and the dashboard banners. Falls back to base-content for a plain .alert. */
+.toast .alert,
+.alert {
+    color: color-mix(in oklab, var(--alert-color, var(--color-base-content)) 30%, var(--color-base-content)) !important;
+}
+
+/* Keep form controls readable: solid-ish glass, not fully transparent. */
+.input,
+.select,
+.textarea,
+.range,
+.checkbox,
+.radio,
+.toggle,
+.file-input {
+    background-color: color-mix(in oklab, var(--color-base-100) 88%, transparent) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+    backdrop-filter: blur(4px) !important;
+}
+
+/* Unchecked toggle knob. daisyUI paints the knob with --input-color at 50%
+   alpha, which falls under the 3:1 non-text minimum against the glassed track
+   in the dark poles (measured: coffee 2.69, luxury 2.96, synthwave 3.09).
+   80% clears 4.5:1 on all seven enabled themes (worst: coffee 4.79) and leaves
+   the checked state — which sets its own --input-color — untouched. */
+.toggle:not(:checked) {
+    --input-color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+}
+
+/* Checked primary toggle knob. daisyUI switches --input-color to
+   --color-primary, which on the glassed track (base-100 at 88%) measures
+   1.40:1 in cupcake (light mint on near-white). Keep the knob on base-content
+   there; it measures 15.91:1 against the track. */
+[data-theme="cupcake"] .toggle:checked {
+    --input-color: var(--color-base-content);
+}
+
+/* Glass buttons — keep each variant's color identity (primary=emerald,
+   error=red, ...) by glassing the underlying --btn-bg theme var. */
+.btn {
+    background-color: color-mix(in oklab, var(--btn-bg) 72%, transparent) !important;
+    border-color: color-mix(in oklab, var(--btn-bg) 85%, transparent) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
+    backdrop-filter: blur(8px) saturate(140%) !important;
+}
+
+/* ...but a *solid* variant must keep daisyUI's opaque --btn-bg. Glassing it
+   re-tints the background toward the page, which breaks the fg/bg pair daisyUI
+   guarantees: .btn-success measured 3.02:1 in `dark` and 4.19:1 in `synthwave`
+   (WCAG AA needs 4.5). Restoring the token background measures 5.10 / 7.78 and
+   keeps every enabled theme AA. Ghost/outline/link variants carry a transparent
+   --btn-bg, so they stay transparent and the glass rule above still applies to
+   panels around them. */
+.btn:not(.btn-ghost, .btn-outline, .btn-link) {
+    background-color: var(--btn-bg) !important;
+}
+
+/* Glass badges — same idea: glass the badge's theme color var.
+   Outline badges (--badge-color transparent) stay transparent. */
+.badge {
+    background-color: color-mix(in oklab, var(--badge-color, var(--color-base-200)) 70%, transparent) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    backdrop-filter: blur(6px) !important;
+}
+
+/* ...but a *solid* badge must restore daisyUI's opaque --badge-color where the
+   glass re-tint breaks the fg/bg pair. The alpha has to be per theme: synthwave
+   needs ≥0.95 while dark needs ≤0.92, and painting the token pair globally
+   drops dark primary from 6.04 to 4.14 (its own primary/primary-content pair
+   is sub-AA). Matrix measured per variant × theme (#1226):
+     light     primary, secondary opaque
+     dark      info, success, warning, error opaque (primary stays glass, 6.04)
+     synthwave primary, secondary, info, success, warning, error opaque
+     fantasy   primary, secondary, neutral opaque
+     luxury    error opaque
+     coffee / cupcake unchanged — every cell is already ≥4.5
+   Outline/dash/soft/ghost keep their own backgrounds, and backdrop-filter
+   stays for the glass aesthetic (same pattern as the .btn fix above). */
+[data-theme="light"] .badge:is(.badge-primary, .badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="dark"] .badge:is(.badge-info, .badge-success, .badge-warning, .badge-error):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="synthwave"] .badge:is(.badge-primary, .badge-secondary, .badge-info, .badge-success, .badge-warning, .badge-error):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="fantasy"] .badge:is(.badge-primary, .badge-secondary, .badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="luxury"] .badge-error:not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    background-color: var(--badge-color, var(--color-base-200)) !important;
+}
+
+/* Two foreground overrides are part of the same matrix: the default
+   --badge-fg pair stays under AA even on the opaque background. */
+[data-theme="light"] .badge-secondary:not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    /* was 2.21:1 on glass; 4.83:1 on the opaque secondary token */
+    color: var(--color-base-content) !important;
+}
+[data-theme="fantasy"] .badge-secondary:not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    /* was 2.24:1 glass / 3.71:1 opaque with the default fg; 4.86:1 here */
+    color: #fff !important;
+}
+
+/* =====================================================================
+   #1231 — per-theme pairs for the non-core badges (35-theme sweep)
+   =====================================================================
+   `.badge` (above) glasses the variant colour at 70% in oklab. The #1226
+   matrix restored the opaque --badge-color for the five themes it covered
+   (light, dark, synthwave, fantasy, luxury); the other 30 kept the glass
+   re-tint, which left 62 variant cells under AA across 22 of them (plus the
+   10 winter/abyss cells the sweep published as 🧱). This block is purely
+   additive: no rule above is modified and every selector is scoped to the
+   theme × variant pair that was measured below AA.
+
+   Same measurement method as the sweep: rendered pixels + WCAG 2.1 relative
+   luminance (text 4.5:1). Three groups:
+     O    45 selectors  opaque --badge-color; daisyUI's own --badge-fg pair
+                        is already ≥4.5 on the opaque background.
+     OW    4 selectors  opaque + #fff (the token's own fg stays under AA).
+     OB    9 selectors  opaque + #000.
+     BASE  7 selectors  opaque + --color-base-content — the owner's decision
+                        for the eight dual-choice cells (both fg candidates
+                        cleared 4.5; base-content keeps the variant identity).
+   `solid` has no class of its own: the sweep's `badge solid` row measures the
+   first badge on /users, which is the `badge-primary` element, so the primary
+   selectors below fix that row as well. Outline/dash/soft/ghost keep their
+   own backgrounds — same exclusion list as #1226. */
+[data-theme="abyss"] .badge:is(.badge-primary, .badge-secondary, .badge-info, .badge-warning):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="aqua"] .badge:is(.badge-primary, .badge-success, .badge-warning):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="autumn"] .badge:is(.badge-primary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="black"] .badge:is(.badge-error):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="bumblebee"] .badge:is(.badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="business"] .badge:is(.badge-info, .badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="caramellatte"] .badge:is(.badge-neutral, .badge-secondary, .badge-info, .badge-success):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="cmyk"] .badge:is(.badge-neutral, .badge-success):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="corporate"] .badge:is(.badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="dracula"] .badge:is(.badge-error):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="emerald"] .badge:is(.badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="forest"] .badge:is(.badge-error, .badge-secondary, .badge-success):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="garden"] .badge:is(.badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="halloween"] .badge:is(.badge-error, .badge-success, .badge-warning):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="lemonade"] .badge:is(.badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="night"] .badge:is(.badge-error, .badge-info, .badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="nord"] .badge:is(.badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="retro"] .badge:is(.badge-success, .badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="silk"] .badge:is(.badge-neutral, .badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="sunset"] .badge:is(.badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="valentine"] .badge:is(.badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="winter"] .badge:is(.badge-secondary, .badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="wireframe"] .badge:is(.badge-error, .badge-success, .badge-warning, .badge-info):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    background-color: var(--badge-color, var(--color-base-200)) !important;
+}
+
+/* BASE — the eight dual-choice cells (decision الف): opaque variant background
+   with --color-base-content as fg. Measured 4.64/5.22 (corporate), 4.99
+   (garden), and 9.24–12.90 (pastel). */
+[data-theme="corporate"] .badge:is(.badge-info, .badge-success):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="garden"] .badge:is(.badge-primary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="pastel"] .badge:is(.badge-info, .badge-success, .badge-warning, .badge-error):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    background-color: var(--badge-color, var(--color-base-200)) !important;
+    color: var(--color-base-content) !important;
+}
+
+/* OW — opaque background, but the variant's own fg still stays under AA. */
+[data-theme="autumn"] .badge:is(.badge-error, .badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="pastel"] .badge:is(.badge-neutral):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="winter"] .badge:is(.badge-primary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    background-color: var(--badge-color, var(--color-base-200)) !important;
+    color: #fff !important;
+}
+
+/* OB — opaque background + #000. */
+[data-theme="abyss"] .badge:is(.badge-error):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="corporate"] .badge:is(.badge-primary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="emerald"] .badge:is(.badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="retro"] .badge:is(.badge-error, .badge-info, .badge-warning):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost),
+[data-theme="valentine"] .badge:is(.badge-error, .badge-primary, .badge-secondary):not(.badge-outline, .badge-dash, .badge-soft, .badge-ghost) {
+    background-color: var(--badge-color, var(--color-base-200)) !important;
+    color: #000 !important;
+}
+
+/* =====================================================================
+   #1231 — non-badge surfaces that failed outside the core seven
+   =====================================================================
+   Each rule is scoped to the theme (and, where the failure was one control,
+   the exact variant) that was measured under AA. The seven blocking themes
+   are untouched. */
+
+/* solid button: the opaque --btn-bg is already restored above, but corporate
+   and pastel ship a variant fg that does not clear AA on it (3.29 / 3.62).
+   base-content measures 5.22 / 12.90 there. Black has no passing dark fg —
+   the only green candidate is #fff (5.13; base-content 3.53 and #000 4.09). */
+[data-theme="corporate"] .btn-success,
+[data-theme="pastel"] .btn-success {
+    color: var(--color-base-content) !important;
+}
+[data-theme="black"] .btn-success {
+    color: #fff !important;
+}
+
+/* help button (x-help:button) — `text-base-content/80` on base-content stays at
+   4.36:1 in valentine and 4.13:1 in luxury (measured on the /units stitch
+   backdrop); the full-alpha pair measures 5.43 / 5.53. Scoped to the help
+   button's own utility so no other ghost button changes. */
+[data-theme="valentine"] .btn-ghost.text-base-content\/80,
+[data-theme="luxury"] .btn-ghost.text-base-content\/80 {
+    color: var(--color-base-content) !important;
+}
+
+/* toast: valentine's alert text is a 30% mix of --alert-color (line 326),
+   which lands at 3.52/3.59/4.17 for info/success/warning. Darkening the same
+   mix toward black at 55% measures 5.94/6.23/8.29 and leaves error (4.91,
+   already AA) and every other theme untouched. */
+[data-theme="valentine"] .alert.alert-info,
+[data-theme="valentine"] .alert.alert-success,
+[data-theme="valentine"] .alert.alert-warning {
+    color: color-mix(in oklab, var(--alert-color) 55%, #000) !important;
+}
+
+/* menu + submenu header: MaryUI's <x-menu> paints the active item with the
+   neutral pair (#1220 decision), and in autumn/pastel neutral/neutral-content
+   measures 3.84/3.82. A 22%-black neutral background with white measures
+   8.41/8.18. MaryUI puts `bg-neutral text-neutral-content` utilities on the
+   <a>/<summary> elements themselves, so utility classes — not the daisyUI
+   active variables — must be overridden here. #1220's neutral pair on
+   <x-menu> is left as-is. */
+[data-theme="autumn"] .menu,
+[data-theme="pastel"] .menu {
+    --menu-active-bg: color-mix(in oklab, var(--color-neutral) 78%, #000);
+    --menu-active-fg: #fff;
+}
+[data-theme="autumn"] .menu a.mary-active-menu,
+[data-theme="pastel"] .menu a.mary-active-menu,
+[data-theme="autumn"] .menu details[open] > summary,
+[data-theme="pastel"] .menu details[open] > summary {
+    background-color: var(--menu-active-bg) !important;
+    color: var(--menu-active-fg) !important;
+}
+
+/* #1529: MaryUI on every menu anchor/summary puts `hover:text-inherit`.
+   On the ACTIVE item that keyword resolves to the page text colour and
+   lands on the neutral background (light 1.12, fantasy 1.00). daisyUI
+   already skips `[aria-current]` in its own hover rule, so the pair must
+   be pinned here, in the same unlayered block as the autumn/pastel
+   override — no theme's resting state changes. */
+.menu a.mary-active-menu:hover,
+.menu details[open] > summary:has(+ ul > li > a.mary-active-menu):hover {
+    color: var(--menu-active-fg);
+    background-color: var(--menu-active-bg);
+}
+
+/* glass modal: valentine's dark-ish base-content on the 70% glass measures
+   4.00. Raising the glass to 88% and darkening the content by 25% measures
+   8.29 (visual review: screenshots in the PR/issue). */
+[data-theme="valentine"] .modal-box {
+    background-color: color-mix(in oklab, var(--color-base-100) 88%, transparent) !important;
+    color: color-mix(in oklab, var(--color-base-content) 75%, #000) !important;
+}
+
+/* =====================================================================
+   Charts (Highcharts) — follow the theme instead of a white box
+   Highcharts defaults to a hardcoded white background; force transparent
+   so the glassy card + animated background show through on every theme.
+   Also theme the gridlines / axis text so they're readable on dark themes.
+   ===================================================================== */
+.highcharts-background {
+    fill: transparent !important;
+}
+.highcharts-grid-line,
+.highcharts-axis-line,
+.highcharts-tick {
+    stroke: color-mix(in oklab, var(--color-base-content) 16%, transparent) !important;
+}
+.highcharts-axis-title,
+.highcharts-axis-labels text,
+.highcharts-legend-item text,
+.highcharts-tooltip text {
+    fill: var(--color-base-content) !important;
+}
+
+/* =====================================================================
+   Stitch-style animated background additions
+   Works with DaisyUI theme system (data-theme on <html>)
+   ===================================================================== */
+
+/* ---- Fixed woven grid background (replaces body bg-base-200) ---- */
+.stitch-bg-fixed {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    /* Light theme (fantasy/light) */
+    background-color: #FDFAF3;
+    background-image:
+        linear-gradient(to right, rgba(27,27,24,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(27,27,24,0.05) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(248,184,3,0.10), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(240,172,184,0.12), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(255,117,15,0.08), transparent 45%);
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%, 100% 100%;
+    transition: background-color 0.3s ease, background-image 0.3s ease;
+}
+
+/* Dark theme (dark/synthwave/coffee). #1224: `coffee` is a dark pole (daisyUI
+   declares color-scheme: dark) but had no rule here, so it fell through to the
+   light cream base above and washed out every glass surface — measured glass
+   card 2.60:1 and glass modal 4.25:1. With this group: 7.05:1. */
+[data-theme="dark"] .stitch-bg-fixed,
+[data-theme="synthwave"] .stitch-bg-fixed,
+[data-theme="coffee"] .stitch-bg-fixed,
+.dark .stitch-bg-fixed {
+    background-color: #140C1E;
+    background-image:
+        linear-gradient(to right, rgba(255,255,255,0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.045) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(167,139,250,0.14), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(34,211,238,0.12), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(255,117,15,0.10), transparent 45%);
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* Fantasy theme (light theme variant) */
+[data-theme="fantasy"] .stitch-bg-fixed {
+    background-color: #FDFAF3;
+    background-image:
+        linear-gradient(to right, rgba(27,27,24,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(27,27,24,0.05) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(248,184,3,0.12), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(240,172,184,0.14), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(255,117,15,0.10), transparent 45%);
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* Luxury theme */
+[data-theme="luxury"] .stitch-bg-fixed {
+    background-color: #1a1a2e;
+    background-image:
+        linear-gradient(to right, rgba(255,215,0,0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,215,0,0.06) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(255,215,0,0.15), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(255,100,100,0.12), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(100,200,255,0.10), transparent 45%);
+    background-size: 44px 44px, 44px 44px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* ---- Floating blobs container ---- */
+.stitch-blobs {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+/* ---- Individual blob (generated via JS) ---- */
+.stitch-blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    opacity: 0.4;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: stitch-drift 20s ease-in-out infinite;
+}
+
+/* Blob color variants for light themes.
+   #1227: list every dark theme in the :not() chain explicitly. The chain's
+   specificity beats the `.dark` rule below, so a dark theme missing here paints
+   the warm light blobs on its dark page even with the maryUI `dark` class set.
+   The chain is anchored on `html` on purpose: an unanchored `:not(…)` also
+   matches `body` (which never carries `data-theme`), so it matched on every
+   dark theme and no list of names could ever turn it off. */
+html:not([data-theme="dark"]):not([data-theme="synthwave"]):not([data-theme="coffee"]):not([data-theme="luxury"]):not([data-theme="abyss"]):not([data-theme="aqua"]):not([data-theme="black"]):not([data-theme="business"]):not([data-theme="dim"]):not([data-theme="dracula"]):not([data-theme="forest"]):not([data-theme="halloween"]):not([data-theme="night"]):not([data-theme="sunset"]) .stitch-blob.blob-1 {
+    background: radial-gradient(circle at 30% 30%, #F8B803, #FF750F);
+}
+[data-theme="light"] .stitch-blob.blob-2,
+[data-theme="fantasy"] .stitch-blob.blob-2,
+html:not([data-theme="dark"]):not([data-theme="synthwave"]):not([data-theme="coffee"]):not([data-theme="luxury"]):not([data-theme="abyss"]):not([data-theme="aqua"]):not([data-theme="black"]):not([data-theme="business"]):not([data-theme="dim"]):not([data-theme="dracula"]):not([data-theme="forest"]):not([data-theme="halloween"]):not([data-theme="night"]):not([data-theme="sunset"]) .stitch-blob.blob-2 {
+    background: radial-gradient(circle at 30% 30%, #F0304E, #7C3AED);
+}
+[data-theme="light"] .stitch-blob.blob-3,
+[data-theme="fantasy"] .stitch-blob.blob-3,
+html:not([data-theme="dark"]):not([data-theme="synthwave"]):not([data-theme="coffee"]):not([data-theme="luxury"]):not([data-theme="abyss"]):not([data-theme="aqua"]):not([data-theme="black"]):not([data-theme="business"]):not([data-theme="dim"]):not([data-theme="dracula"]):not([data-theme="forest"]):not([data-theme="halloween"]):not([data-theme="night"]):not([data-theme="sunset"]) .stitch-blob.blob-3 {
+    background: radial-gradient(circle at 30% 30%, #22D3EE, #7C3AED);
+}
+
+/* Blob color variants for dark theme */
+[data-theme="dark"] .stitch-blob.blob-1,
+[data-theme="synthwave"] .stitch-blob.blob-1,
+[data-theme="coffee"] .stitch-blob.blob-1,
+.dark .stitch-blob.blob-1 {
+    background: radial-gradient(circle at 30% 30%, #A78BFA, #67E8F9);
+}
+[data-theme="dark"] .stitch-blob.blob-2,
+[data-theme="synthwave"] .stitch-blob.blob-2,
+[data-theme="coffee"] .stitch-blob.blob-2,
+.dark .stitch-blob.blob-2 {
+    background: radial-gradient(circle at 30% 30%, #FB923C, #FF6B81);
+}
+[data-theme="dark"] .stitch-blob.blob-3,
+[data-theme="synthwave"] .stitch-blob.blob-3,
+[data-theme="coffee"] .stitch-blob.blob-3,
+.dark .stitch-blob.blob-3 {
+    background: radial-gradient(circle at 30% 30%, #FCD34D, #A78BFA);
+}
+
+/* Blob color variants for luxury theme */
+[data-theme="luxury"] .stitch-blob.blob-1 {
+    background: radial-gradient(circle at 30% 30%, #FFD700, #FFA500);
+}
+[data-theme="luxury"] .stitch-blob.blob-2 {
+    background: radial-gradient(circle at 30% 30%, #FF6B6B, #FFD700);
+}
+[data-theme="luxury"] .stitch-blob.blob-3 {
+    background: radial-gradient(circle at 30% 30%, #00D4FF, #FFD700);
+}
+
+/* Drift animation with different delays for each blob */
+.stitch-blob.blob-1 { animation-delay: 0s; animation-duration: 22s; }
+.stitch-blob.blob-2 { animation-delay: -7s; animation-duration: 28s; }
+.stitch-blob.blob-3 { animation-delay: -14s; animation-duration: 34s; }
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+    .stitch-blob {
+        animation: none !important;
+    }
+    .stitch-bg-fixed {
+        transition: none !important;
+    }
+}
+
+/* Ensure body content stays above background */
+.stitch-bg {
+    position: relative;
+    z-index: 1;
+}
+
+@import "./compact.css";

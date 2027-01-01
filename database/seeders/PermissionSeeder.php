@@ -1,0 +1,51 @@
+<?php
+
+namespace Database\Seeders;
+
+// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+class PermissionSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // Reset cached roles and permissions
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
+
+        // create permissions
+        Permission::firstOrCreate(['name' => 'kargozini', 'label' => 'کارگزینی']);
+        Permission::firstOrCreate(['name' => 'organization', 'label' => 'ساختار سازمانی']);
+        Permission::firstOrCreate(['name' => 'op-cache', 'label' => 'دسترسی به کش سرور']);
+        // مدیریت کاربران و نقش‌ها (فقط مدیر کل)
+        Permission::firstOrCreate(['name' => 'manage_users', 'label' => 'مدیریت کاربران']);
+        Permission::firstOrCreate(['name' => 'manage_roles', 'label' => 'مدیریت نقش‌ها و دسترسی‌ها']);
+        // داشبورد منابع انسانی (Issue #223)
+        Permission::firstOrCreate(['name' => 'view_hr_dashboard', 'label' => 'مشاهده داشبورد منابع انسانی']);
+        Permission::firstOrCreate(['name' => 'manage_personnel', 'label' => 'مدیریت پرسنل']);
+        Permission::firstOrCreate(['name' => 'manage_org_chart', 'label' => 'مدیریت چارت سازمانی']);
+        // The admin ROLE — tests
+        // each had to firstOrCreate it; centralizing here keeps that convention
+        // in one place. RoleSeeder re-syncs every permission onto this role;
+        // here we only grant what a *newly added* permission needs so that
+        // `db:seed --class=PermissionSeeder` alone still leaves admins with
+        // full access.
+        $adminRole = Role::firstOrCreate(
+            ['name' => 'admin', 'guard_name' => 'web'],
+            ['label' => 'مدیر سیستم']
+        );
+
+        // givePermissionTo (not syncPermissions) — sync would REPLACE every
+        // permission the role already has, silently stripping admins of
+        // access to the other sections.
+        // گزارش‌ها پشت `manage_personnel` است؛ بدون این grant، یک اجرای
+        // تک‌کلاسه‌ی PermissionSeeder ادمین را از گزارش‌ها می‌اندازد
+        // (RoleSeeder همگام‌سازی کامل را انجام می‌دهد).
+        $adminRole->givePermissionTo('manage_personnel');
+        // update cache to know about the newly created permissions (required if using WithoutModelEvents in seeders)
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
+
+    }
+}

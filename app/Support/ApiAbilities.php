@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Support;
+
+use Spatie\Permission\Contracts\Permission as PermissionContract;
+
+/**
+ * Single source of truth for the Spatie permission → Sanctum token ability
+ * mapping.
+ *
+ * `User::getApiTokenAbilities()` is the only production caller: every token
+ * minted at login or rotated by `/api/token/refresh` receives exactly this
+ * set. Keeping the mapping here means a permission and the API ability it
+ * implies can no longer drift apart across `routes/api.php`.
+ *
+ * Every permission seeded by `PermissionSeeder` must be either a key in
+ * {@see self::MAP} or an explicitly justified key in {@see self::EXEMPTIONS}.
+ * `ApiAbilitiesTest` pins that invariant, so adding a permission without a
+ * mapping decision fails the suite instead of silently granting nothing.
+ */
+final class ApiAbilities
+{
+    /**
+     * Abilities every authenticated token carries, independent of the
+     * holder's permissions. Currently none: abilities are purely
+     * permission-derived (see {@see self::MAP}), so a plain user's token
+     * may carry an empty ability set.
+     *
+     * @var list<string>
+     */
+    public const ALWAYS = [];
+
+    /**
+     * Permission name → abilities it grants.
+     *
+     * `manage_org_chart` grants `hr:read` (issue #1632 / API audit): the org
+     * chart is an HR read surface. The route group additionally gates the
+     * dashboard-only endpoints on `view_hr_dashboard`, so the ability alone
+     * never exposes `/hr/stats`.
+     *
+     * @var array<string, list<string>>
+     */
+    public const MAP = [
+        'organization' => ['units:read', 'units:write', 'gis:read'],
+        'kargozini' => ['persons:read'],
+        'manage_personnel' => ['persons:read', 'persons:write', 'reports:read'],
+        'view_hr_dashboard' => ['hr:read'],
+        'manage_org_chart' => ['hr:read'],
+    ];
+
+    /**
+     * Permissions that deliberately grant no API ability.
+     *
+     * Each entry names a web-only capability: there is no `/api/*` route
+     * behind it, or the API route that touches the same data is deliberately
+     * gated by a different, read-only permission. The justification travels
+     * with the exemption so a future reader does not have to re-derive it.
+     *
+     * @var array<string, string>
+     */
+    public const EXEMPTIONS = [
+        'op-cache' => 'Web-only opcache dashboard; no /api route consumes this permission.',
+        'manage_users' => 'User administration is web-only; no /api route exposes it.',
+        'manage_roles' => 'Role/permission administration is web-only; no /api route exposes it.',
+    ];
+
+    /**
+     * Canonical output order for the ability set.
+     *
+     * Login and refresh expose the array verbatim, and the existing tests
+     * pin this order. Keeping it stable is part of the token contract, so a
+     * future permission addition must not reshuffle unrelated abilities.
+     *
+     * @var list<string>
+     */
+    private const ORDER = [
+        'units:read', 'units:write',
+        'persons:read', 'persons:write',
+        'hr:read',
+        'gis:read',
+        'reports:read',
+    ];
+
+    /**
+     * Resolve the complete ability set for the given permission names/models.
+     *
+     * @param  iterable<string|PermissionContract>  $permissions
+     * @return list<string>
+     */
+    public static function forPermissions(iterable $permissions): array
+    {
+        $abilities = self::ALWAYS;
+
+        foreach ($permissions as $permission) {
+            $name = $permission instanceof PermissionContract
+                ? $permission->name
+                : (string) $permission;
+
+            foreach (self::MAP[$name] ?? [] as $ability) {
+                $abilities[] = $ability;
+            }
+        }
+
+        $abilities = array_values(array_unique($abilities));
+
+        // Stable canonical order: keep the token contract's existing sequence
+        // for known abilities and append anything a future mapping introduces.
+        $ordered = [];
+
+        foreach (self::ORDER as $ability) {
+            if (in_array($ability, $abilities, true)) {
+                $ordered[] = $ability;
+            }
+        }
+
+        foreach ($abilities as $ability) {
+            if (! in_array($ability, $ordered, true)) {
+                $ordered[] = $ability;
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * Permissions with an explicit ability mapping.
+     *
+     * @return list<string>
+     */
+    public static function mappedPermissions(): array
+    {
+        return array_keys(self::MAP);
+    }
+
+    /**
+     * Permissions with a documented exemption.
+     *
+     * @return list<string>
+     */
+    public static function exemptPermissions(): array
+    {
+        return array_keys(self::EXEMPTIONS);
+    }
+
+    /**
+     * Whether a permission has an explicit mapping decision.
+     */
+    public static function isClassified(string $permission): bool
+    {
+        return array_key_exists($permission, self::MAP)
+            || array_key_exists($permission, self::EXEMPTIONS);
+    }
+}

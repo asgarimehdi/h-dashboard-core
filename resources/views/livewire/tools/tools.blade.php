@@ -1,0 +1,124 @@
+<?php
+
+use App\Jobs\ArchiveActivityLogsJob;
+use App\Models\ActivityLog;
+use App\Models\User;
+use Livewire\Component;
+use Mary\Traits\Toast;
+
+return new class extends Component
+{
+    use \Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+    use Toast;
+
+    public array $stats = [];
+
+    public int $activityDays = 90;
+
+    public bool $showHelpModal = false;
+
+    public function mount(): void
+    {
+        $this->authorize('manage_users');
+        $accessibleIds = app(\App\Services\AccessService::class)->accessibleUnitIds();
+        $userIds = User::query()
+            ->withTrashed()
+            ->where(function ($q) use ($accessibleIds) {
+                $q->whereHas('person', fn ($p) => $p->whereIn('u_id', $accessibleIds))
+                    ->orWhereHas('units', fn ($u) => $u->whereIn('units.id', $accessibleIds));
+            })
+            ->pluck('id')
+            ->toArray();
+
+        // Issue #1348: versioned read — 60 seconds is 1 minute. Both input
+        // lists ride in the extra as order-independent hashes (the raw lists
+        // arrive unordered, and serializing them would split one scope into
+        // many keys). Bump wiring: ActivityLog creation (provider) and
+        // invalidateStatsCache().
+        // Async window, accepted with the 1-minute bound: the purge job runs
+        // after the bump + re-read, so the pre-job counts stay cached until
+        // the TTL lapses.
+        $this->stats = app(\App\Services\CacheInvalidationServiceInterface::class)->remember('tools_stats', \App\Support\ScopeCacheKey::hash($accessibleIds), function () use ($userIds) {
+            return [
+                'old_activities' => ActivityLog::whereIn('user_id', $userIds)
+                    ->where('created_at', '<', now()->subDays(90))
+                    ->count(),
+                'total_activities' => ActivityLog::whereIn('user_id', $userIds)->count(),
+            ];
+        }, 1, ['units' => \App\Support\ScopeCacheKey::hash($accessibleIds), 'users' => \App\Support\ScopeCacheKey::hash($userIds)]);
+    }
+
+    public function cleanActivities(): void
+    {
+        // Issue #892: the route gate does not run on `/livewire/update`, so
+        // this mutator re-checks the same permission mount() uses. A revoked
+        // holder must not be able
+        // to dispatch the activity-log purge.
+        $this->authorize('manage_users');
+
+        $this->validate([
+            'activityDays' => 'required|integer|min:30|max:365',
+        ]);
+
+        // Issue #950 — purge exactly what the counters above counted. The job
+        // reads an empty array as "org-wide" (`$unitIds ?: allUnitIds()`, #836),
+        // so an empty scope must NOT be dispatched — that is this repo's
+        // fail-open trap in a new spelling: `[]` here would delete every unit's
+        // logs instead of none.
+        $accessibleIds = app(\App\Services\AccessService::class)->accessibleUnitIds();
+
+        if ($accessibleIds === []) {
+            $this->error('هیچ واحدی در دامنهٔ دسترسی شما نیست؛ پاک‌سازی انجام نشد.');
+
+            return;
+        }
+
+        ArchiveActivityLogsJob::dispatch($this->activityDays, $accessibleIds);
+        $this->success('پاک‌سازی لاگ‌ها در صف اجرا شد.');
+        $this->invalidateStatsCache();
+        $this->mount();
+    }
+
+    private function invalidateStatsCache(): void
+    {
+        // Issue #1348: a version bump replaces the old key-forget. The key
+        // is derived from the scope, so no list recomputation is needed.
+        app(\App\Services\CacheInvalidationServiceInterface::class)->increment('tools_stats');
+    }
+};
+?>
+
+<div>
+    <x-header title="🔧 ابزارهای مدیریتی" separator progress-indicator>
+        <x-slot:actions>
+            <x-help:button section="tools" wireModel="showHelpModal" />
+            <x-theme-selector />
+        </x-slot:actions>
+    </x-header>
+
+    <x-help:modal wireModel="showHelpModal" section="tools" />
+
+    {{-- آمار --}}
+    <div class="grid grid-cols-1 gap-4 mb-6">
+        <x-stat title="لاگ‌های قدیمی (۹۰+ روز)" value="{{ $stats['old_activities'] }}" icon="o-document-text" color="text-info" />
+    </div>
+
+    {{-- ابزارها --}}
+    <div class="grid grid-cols-1 gap-4">
+        {{-- پاک‌سازی لاگ‌ها --}}
+        <x-card shadow>
+            <div class="card-body">
+                <h2 class="card-title text-sm">🗑️ پاک‌سازی لاگ‌ها</h2>
+                <p class="text-xs text-base-content/60">لاگ‌های قدیمی فعالیت رو پاک کن</p>
+                <x-form wire:submit.prevent="cleanActivities" class="space-y-2">
+                    <x-input type="number" wire:model="activityDays" min="30" max="365" placeholder="تعداد روز" />
+                    <x-button type="submit" label="پاک کن" class="btn-info btn-sm w-full" spinner />
+                </x-form>
+            </div>
+        </x-card>
+    </div>
+
+    <div class="mt-6 text-center">
+        <a href="/" class="btn btn-ghost btn-sm">← بازگشت به داشبورد</a>
+    </div>
+</div>

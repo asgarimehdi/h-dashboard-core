@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ActivityLog;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\Support\Concerns\InteractsWithTestSetup;
+use Tests\TestCase;
+
+covers(User::class);
+
+class SettingsProfileTest extends TestCase
+{
+    use InteractsWithTestSetup;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PermissionSeeder::class);
+        $this->seedLookupTables();
+    }
+
+    // ==================== Settings Page ====================
+
+    public function test_settings_page_loads(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        $this->actingAs($user);
+
+        Livewire::test('settings.index')
+            ->assertStatus(200);
+    }
+
+    public function test_settings_mount_loads_user_settings(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        $user->update(['settings' => [
+            'dashboard_refresh' => 30,
+            'compact_mode' => true,
+        ]]);
+        $this->actingAs($user);
+
+        Livewire::test('settings.index')
+            ->assertSet('dashboardRefresh', 30)
+            ->assertSet('compactMode', true);
+    }
+
+    public function test_settings_mount_defaults_when_no_settings(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        $this->actingAs($user);
+
+        Livewire::test('settings.index')
+            ->assertSet('dashboardRefresh', 0)
+            ->assertSet('compactMode', false);
+    }
+
+    public function test_settings_save_persists_to_database(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        $this->actingAs($user);
+
+        Livewire::test('settings.index')
+            ->set('dashboardRefresh', 60)
+            ->set('compactMode', true)
+            ->call('save');
+
+        $user->refresh();
+        $this->assertEquals(60, $user->settings['dashboard_refresh']);
+        $this->assertEquals(true, $user->settings['compact_mode']);
+    }
+
+    public function test_guest_redirected_from_settings(): void
+    {
+        $this->get('/settings')->assertRedirect('/login');
+    }
+
+    // ==================== Profile Page ====================
+
+    public function test_profile_page_loads(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        $this->actingAs($user);
+
+        Livewire::test('profile.index')
+            ->assertStatus(200);
+    }
+
+    public function test_profile_mount_loads_user_data(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        $this->actingAs($user);
+
+        Livewire::test('profile.index')
+            ->assertSet('user.id', $user->id);
+    }
+
+    public function test_profile_shows_only_the_viewers_own_activities(): void
+    {
+        ['user' => $user] = $this->createUserWithUnit();
+        ['user' => $other] = $this->createUserWithUnit();
+
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'type' => 'created',
+            'description' => 'فعالیت خودم',
+        ]);
+        ActivityLog::create([
+            'user_id' => $other->id,
+            'type' => 'created',
+            'description' => 'فعالیت دیگری',
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('profile.index')
+            ->assertSee('فعالیت خودم')
+            ->assertDontSee('فعالیت دیگری');
+    }
+
+    public function test_guest_redirected_from_profile(): void
+    {
+        $this->get('/profile')->assertRedirect('/login');
+    }
+}
