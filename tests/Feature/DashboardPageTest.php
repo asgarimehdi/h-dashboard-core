@@ -194,13 +194,16 @@ test('dashboard renders expected sections', function () {
         ->assertSee('فعالیت کل');
 });
 
-test('dashboard ships the Highcharts core and accessibility modules', function () {
-    $response = $this->actingAs($this->user)->get('/dashboard');
+test('dashboard ships no chart bundles while the HR dashboard still ships Highcharts core', function () {
+    $dashboard = $this->actingAs($this->user)->get('/dashboard');
+    $dashboard->assertOk();
+    $dashboard->assertDontSee('js/chart/highcharts.js');
+    $dashboard->assertDontSee('js/chart/accessibility.js');
 
-    // accessibility.js is load-bearing: Highcharts v12 ships a11y separately
-    // and its core warns at runtime when the module is absent (#957).
-    $response->assertSee('js/chart/highcharts.js');
-    $response->assertSee('js/chart/accessibility.js');
+    $this->user->givePermissionTo('view_hr_dashboard');
+    $hr = $this->actingAs($this->user)->get('/hr-dashboard');
+    $hr->assertOk();
+    $hr->assertSee('js/chart/highcharts.js');
 });
 
 test('dashboard does not ship the unused treemap, treegraph and exporting modules', function () {

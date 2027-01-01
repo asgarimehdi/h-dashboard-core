@@ -177,7 +177,8 @@ test('an admin restores a 600-row table from an uploaded zip', function () {
         ->call('restoreBackup')
         ->assertHasNoErrors();
 
-    expect(DB::table('activity_logs')->count())->toBe(600);
+    // 600 restored rows plus the restore audit row written after the replacement.
+    expect(DB::table('activity_logs')->count())->toBe(600 + 1);
 });
 
 test('a broken zip fails with a persian error and changes nothing', function () {
@@ -396,7 +397,8 @@ test('#2047: restore with the correct password proceeds and a later restore prom
         ->call('restoreBackup')
         ->assertHasNoErrors();
 
-    expect(DB::table('activity_logs')->count())->toBe(count($rows));
+    // Restored rows plus the restore audit row written after the replacement.
+    expect(DB::table('activity_logs')->count())->toBe(count($rows) + 1);
 
     // Owner decision #1: restore is confirmed fresh each time, not once per
     // session timeout.
