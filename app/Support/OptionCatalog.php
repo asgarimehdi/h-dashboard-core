@@ -90,5 +90,4 @@ final class OptionCatalog
 
         return $rows;
     }
-
 }

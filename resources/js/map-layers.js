@@ -39,6 +39,9 @@ const defaultIcon = '/icons/default.svg';
 
 // Perf: one L.icon per type (was: a fresh L.icon for every marker).
 const iconCache = new Map();
+
+// The boundaryUpdated Livewire listener is registered once per page load.
+let boundaryListenerRegistered = false;
 /** @param {number} typeId */
 export function getIcon(typeId) {
   let icon = iconCache.get(typeId);

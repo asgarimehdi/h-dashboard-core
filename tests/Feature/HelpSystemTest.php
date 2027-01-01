@@ -106,7 +106,6 @@ function routedLivewirePageComponents(): array
  * directly @includes (recursively, so an included partial's own includes
  * count too). Only literal `@include('...')` calls are followed — no page
  * includes a button-bearing partial dynamically.
- *
  */
 function helpButtonCount(string $path, array &$seen = []): int
 {

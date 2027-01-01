@@ -99,7 +99,6 @@ function revokedReauthorizationTab(string $component, array $abilities, array $p
 /**
  * One row per component named in #2288 finding 1: the component, the gate its
  * route uses, and a probe that forces an update request.
- *
  */
 dataset('reauthorizedComponents', [
     'users.index' => ['users.index', ['manage_users'], fn (Testable $c) => $c->set('search', 'x')],

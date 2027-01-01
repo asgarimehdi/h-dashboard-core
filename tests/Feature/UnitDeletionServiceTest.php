@@ -193,5 +193,4 @@ class UnitDeletionServiceTest extends TestCase
         $this->assertSame(1, $impact->blockers()['populations']);
         $this->assertFalse($impact->isClear());
     }
-
 }

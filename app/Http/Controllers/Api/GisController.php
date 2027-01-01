@@ -14,6 +14,7 @@ class GisController extends Controller
 {
     public function __construct(
         protected CacheInvalidationServiceInterface $cache
+    ) {}
 
     /**
      * Apply bbox spatial filter using lat/lng columns (works without geom column).

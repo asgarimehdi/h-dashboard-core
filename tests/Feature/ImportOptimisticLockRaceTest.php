@@ -112,7 +112,7 @@ class ImportOptimisticLockRaceTest extends TestCase
                 'parent_id' => $fixture['root']->id,
                 'region_id' => null,
                 'is_active' => true,
-                    'description' => 'توضیح هم‌زمان',
+                'description' => 'توضیح هم‌زمان',
             ]);
 
             touch($dir.'/go');

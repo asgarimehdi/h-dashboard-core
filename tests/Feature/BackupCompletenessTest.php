@@ -2,8 +2,8 @@
 
 use App\Console\Commands\PruneStaleCache;
 use App\Exceptions\BackupValidationException;
-use App\Models\BackupRun;
 use App\Models\ActivityLog;
+use App\Models\BackupRun;
 use App\Models\Person;
 use App\Models\Unit;
 use App\Models\UnitType;

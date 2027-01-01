@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Api\PersonsExportController;
 use App\Http\Requests\UnitScopedRequest;
-use App\Models\Semat;
 use App\Models\Person;
+use App\Models\Semat;
 use App\Models\Unit;
 use App\Traits\PersianNormalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -212,6 +212,7 @@ class FoldedColumnsTest extends TestCase
     }
 
     // ==================== 3. Result parity ====================
+
     /**
      * The behavioural gate a plan-shape test cannot give: on the same fixture,
      * the old per-row fold and the new stored columns must select the identical
@@ -285,6 +286,7 @@ class FoldedColumnsTest extends TestCase
     }
 
     // ==================== 4. Plan pins ====================
+
     /**
      * The person-name predicate (the OR every person search site builds) must
      * be a bitmap OR over the folded trigram indexes plus the n_code trigram

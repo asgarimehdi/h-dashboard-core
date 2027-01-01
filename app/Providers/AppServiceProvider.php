@@ -49,7 +49,6 @@ class AppServiceProvider extends ServiceProvider
         // (so a long-running worker or Octane never carries a stale access array
         // into the next request).
         $this->app->scoped(AccessService::class);
-
     }
 
     public function boot(): void
@@ -222,7 +221,6 @@ class AppServiceProvider extends ServiceProvider
         });
         Person::deleted(fn () => $invalidate(['activity_log']));
         ActivityLog::created(fn () => $invalidate(['activity_log', 'tools_stats']));
-
 
         // Issue #951: the vendored maryUI upload endpoint is not mounted. See
         // App\Support\VendorRouteGuard for why the route has to be stripped

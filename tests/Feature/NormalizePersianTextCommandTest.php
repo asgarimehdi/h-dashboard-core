@@ -35,7 +35,6 @@ test('normalize:persian-text command normalizes Arabic characters in database', 
         'r_id' => $rId,
     ]);
 
-
     // Run the command
     $this->artisan('normalize:persian-text')
         ->assertExitCode(0);
@@ -46,5 +45,4 @@ test('normalize:persian-text command normalizes Arabic characters in database', 
         'f_name' => 'علی',
         'l_name' => 'احمدی',
     ]);
-
 });

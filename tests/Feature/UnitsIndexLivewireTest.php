@@ -518,11 +518,6 @@ class UnitsIndexLivewireTest extends TestCase
         $this->assertDatabaseMissing('units', ['name' => 'نام جدید']);
     }
 
-
-
-
-
-
     // ==================== Validation errors ====================
 
     public function test_validation_errors(): void
@@ -715,7 +710,6 @@ class UnitsIndexLivewireTest extends TestCase
 
         $this->assertSame($unrelated->id, $a->fresh()->parent_id);
     }
-
 
     // ==================== #817: delete with children refused ====================
 
@@ -1073,7 +1067,6 @@ class UnitsIndexLivewireTest extends TestCase
 
         $this->assertDatabaseMissing('units', ['name' => 'واحد استان نامعتبر']);
     }
-
 
     // ==================== #949 step 1: deactivation is the primary path ====================
 

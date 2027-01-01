@@ -111,7 +111,7 @@ class SeederGuardTest extends TestCase
 
         $seeders = [
             PersonUserFromDeviceSeeder::class,
-                    ActivityLogSeeder::class,
+            ActivityLogSeeder::class,
         ];
 
         foreach ($seeders as $seeder) {
@@ -258,7 +258,7 @@ class SeederGuardTest extends TestCase
         // unique name and are not idempotent — unchanged by #2322.)
         foreach ([
             PersonUserFromDeviceSeeder::class,
-                    ActivityLogSeeder::class,
+            ActivityLogSeeder::class,
         ] as $seeder) {
             try {
                 $this->artisan('db:seed', [

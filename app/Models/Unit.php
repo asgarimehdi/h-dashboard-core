@@ -542,5 +542,4 @@ class Unit extends Model
             $q->whereRaw('ST_DistanceSphere(boundary, ST_GeomFromText(?, 4326)) <= ?', [$pointWkt, $radiusMeters]);
         });
     }
-
 }

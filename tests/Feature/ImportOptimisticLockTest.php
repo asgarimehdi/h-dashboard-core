@@ -68,8 +68,8 @@ class ImportOptimisticLockTest extends TestCase
 
     private function personsCsv(array $rows): string
     {
-        $csv = "n_code	f_name	l_name	t_id	e_id	s_id	r_id	u_id
-";
+        $csv = 'n_code	f_name	l_name	t_id	e_id	s_id	r_id	u_id
+';
         foreach ($rows as [$nCode, $fName, $lName, $unitId]) {
             $csv .= "{$nCode}	{$fName}	{$lName}	1	1	1	1	{$unitId}
 ";
