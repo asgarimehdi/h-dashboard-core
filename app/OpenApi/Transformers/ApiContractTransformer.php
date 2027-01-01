@@ -7,13 +7,11 @@ use Dedoc\Scramble\OpenApiContext;
 use Dedoc\Scramble\Support\Generator\Combined\AnyOf;
 use Dedoc\Scramble\Support\Generator\Components;
 use Dedoc\Scramble\Support\Generator\Header;
-use Dedoc\Scramble\Support\Generator\MediaType;
 use Dedoc\Scramble\Support\Generator\MissingValue;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Operation;
 use Dedoc\Scramble\Support\Generator\Parameter;
 use Dedoc\Scramble\Support\Generator\Reference;
-use Dedoc\Scramble\Support\Generator\RequestBodyObject;
 use Dedoc\Scramble\Support\Generator\Response;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Server;
@@ -118,15 +116,6 @@ final class ApiContractTransformer implements DocumentTransformer
      * @var list<string>
      */
     private const N_CODE_PATH_PARAMETERS = ['person', 'n_code'];
-
-    /**
-     * Request-body date fields validated with Laravel's `date` rule; Scramble
-     * does not infer the `date` format from it and defaults to `date-time`.
-     *
-     * @var array<string, array<string, list<string>>>
-     */
-    private const REQUEST_DATE_FIELDS = [
-    ];
 
     /**
      * Operations whose route is a closure rather than a controller action, so
@@ -484,7 +473,6 @@ final class ApiContractTransformer implements DocumentTransformer
         $this->repointProjectedSchemas($operation, $path, $components);
         $this->pinPaginationParameters($operation, $key);
         $this->pinQueryParameterSemantics($operation, $key);
-        $this->pinRequestDateFormats($operation, $key);
         $this->pinPathParameterConstraints($operation);
         $this->pinResponseShapes($operation, $key);
         $this->documentResponseHeaders($operation);
@@ -769,51 +757,6 @@ final class ApiContractTransformer implements DocumentTransformer
     }
 
     /**
-     * Pin request-body date fields to `format: date` (validated with Laravel's
-     * `date` rule).
-     */
-    private function pinRequestDateFormats(Operation $operation, string $key): void
-    {
-        $mediaFields = self::REQUEST_DATE_FIELDS[$operation->method.' '.$key] ?? null;
-
-        if ($mediaFields === null) {
-            return;
-        }
-
-        $body = $operation->requestBodyObject;
-
-        if (! $body instanceof RequestBodyObject) {
-            return;
-        }
-
-        foreach ($mediaFields as $media => $fields) {
-            if (! array_key_exists($media, $body->content)) {
-                continue;
-            }
-
-            $content = $body->getContent($media);
-
-            if (! $content instanceof MediaType || ! $content->schema instanceof Schema) {
-                continue;
-            }
-
-            $schema = $content->schema->type;
-
-            if (! $schema instanceof ObjectType) {
-                continue;
-            }
-
-            foreach ($fields as $field) {
-                $property = $schema->properties[$field] ?? null;
-
-                if ($property instanceof Type) {
-                    $property->format('date');
-                }
-            }
-        }
-    }
-
-    /**
      * Numeric route parameters are constrained by `->where(…, '[0-9]{1,18}')`
      * and `{person}`/`{n_code}` are 10-character national codes.
      */
@@ -919,13 +862,6 @@ final class ApiContractTransformer implements DocumentTransformer
         }
     }
 
-    private function propertyObject(ObjectType $object, string $name): ?ObjectType
-    {
-        $property = $object->properties[$name] ?? null;
-
-        return $property instanceof ObjectType ? $property : null;
-    }
-
     private function findObjectWithProperty(Type $type, string $property): ?ObjectType
     {
         if ($type instanceof ObjectType) {
@@ -956,21 +892,6 @@ final class ApiContractTransformer implements DocumentTransformer
         return null;
     }
 
-    private function jsonObjectType(Response $response): ?ObjectType
-    {
-        if (! array_key_exists('application/json', $response->content)) {
-            return null;
-        }
-
-        $schema = $response->getContent('application/json');
-
-        if ($schema instanceof Schema && $schema->type instanceof ObjectType) {
-            return $schema->type;
-        }
-
-        return null;
-    }
-
     /**
      * @return list<Parameter>
      */
@@ -987,15 +908,6 @@ final class ApiContractTransformer implements DocumentTransformer
         }
 
         return $matches;
-    }
-
-    private function setTypeFormat(Parameter $parameter, string $format): void
-    {
-        $schema = $parameter->schema;
-
-        if ($schema instanceof Schema) {
-            $schema->type->format($format);
-        }
     }
 
     private function setIntegerBoundsAndDefault(Parameter $parameter, int $min, int $max, int $default): void
@@ -1033,21 +945,6 @@ final class ApiContractTransformer implements DocumentTransformer
             $type->nullable = false;
             $type->enum($values);
             $type->default($default);
-        }
-    }
-
-    /**
-     * @param  list<string>  $values
-     */
-    private function setStringEnumIfPresent(Operation $operation, string $name, array $values): void
-    {
-        foreach ($this->queryParameters($operation, $name) as $parameter) {
-            $schema = $parameter->schema;
-            $type = $schema instanceof Schema ? $schema->type : null;
-
-            if ($type instanceof StringType) {
-                $type->enum($values);
-            }
         }
     }
 

@@ -324,7 +324,7 @@ return new class extends Component
             // #1922 — the unit id keeps same-named units in separate buckets;
             // a bare-name key silently overwrote one of them.
             ->mapWithKeys(function ($item): array {
-                $label = $item->unit?->name ?? 'نامشخص';
+                $label = $item->unit->name;
                 $unitId = $item->u_id;
 
                 return [($unitId > 0 ? "{$label} ({$unitId})" : $label) => $item->count];

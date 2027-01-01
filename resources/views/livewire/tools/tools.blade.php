@@ -38,7 +38,7 @@ return new class extends Component
         // Async window, accepted with the 1-minute bound: the purge job runs
         // after the bump + re-read, so the pre-job counts stay cached until
         // the TTL lapses.
-        $this->stats = app(\App\Services\CacheInvalidationServiceInterface::class)->remember('tools_stats', \App\Support\ScopeCacheKey::hash($accessibleIds), function () use ($accessibleIds, $userIds) {
+        $this->stats = app(\App\Services\CacheInvalidationServiceInterface::class)->remember('tools_stats', \App\Support\ScopeCacheKey::hash($accessibleIds), function () use ($userIds) {
             return [
                 'old_activities' => ActivityLog::whereIn('user_id', $userIds)
                     ->where('created_at', '<', now()->subDays(90))
